@@ -39,6 +39,13 @@
 // for figures or keyword data (src/lib/aio-study.js holds the words). Bars
 // still draw at once; figures wait for the worker's answer.
 //
+// 1.15.0, Rank reading: with a site listed in Options, a group in the panel
+// offers one button per site, "Save #N for <site>" or "Save: <site> not in pages
+// 1 to N", that saves the reading to the account, on a click and with the
+// person's yes (src/lib/serp-reading.js; the worker's 'serpReadingSave'). A
+// listed site that is not in the results says so ("<site> is not in these N
+// results"), here and in the popup. Nothing is sent without that click.
+//
 // Analyze (1.10.2, owner 2026-11-01: "Stay on Google") hands the result to
 // the worker, which opens it in a background tab, analyzes that tab and
 // sends the outcome back here: one line under the result with the page's
@@ -715,6 +722,7 @@
       updateToolbarCounts(rows.length);
       showUnreadNotice(rows.length);
       renderStudy(rows.length);
+      scheduleReading();
     }
     if (settings.figuresOn && (settings.load === 'auto' || figuresWanted)) loadFigures(false);
   }
@@ -1022,6 +1030,7 @@
     if (n) n.textContent = String(collected.rows.length);
     const has = collected.rows.length > 0;
     toolbarEl.querySelectorAll('[data-collect-needs-rows]').forEach((b) => { b.disabled = !has; });
+    scheduleReading();
   }
 
   function collectButton(label, onClick) {
@@ -1353,6 +1362,7 @@
   function onStudyKnown() {
     if (!studyInfo) return;
     renderAllFigures();
+    renderReading(); // no Rank reading in a study tab
     // The bars and the panel, even with "Show on Google results" off: the
     // scan that init ran when it read that setting stood down.
     if (!settings.overlay) processResults();
@@ -1370,6 +1380,382 @@
         studyTimer = setTimeout(() => renderStudy(), DEBOUNCE_MS);
       }).observe(document.body, { childList: true, subtree: true });
     }
+  }
+
+  // ---------- rank reading (1.15.0) ----------
+  //
+  // "Rank reading": for each site listed in Options, one button that saves
+  // where that site stands in the results this person has open or added to
+  // Collect, as their own reading for their own place (src/lib/serp-reading.js
+  // has the words and the route). The numbers are Collect's: the worker adds
+  // the open page to the pages added so far without storing it ('serpCollect',
+  // op 'peek') and the group reads the exact absolute position from that, so
+  // nothing is recounted here. A position that is not exact (an earlier page
+  // was skipped) is not offered: the group says which pages to add.
+  //
+  // Sent only on a click, only with a key and the yes to `rankReading`; a
+  // click a page script made (`isTrusted` false) sends and says yes to
+  // nothing. Nothing here fetches a page or starts by itself: the one thing
+  // asked without a click is whether a reading could be saved, which the
+  // worker answers from storage ('serpReadingReady').
+  const R = globalThis.SBWSerpReading;
+  let readingPlan = null;
+  let readingSig = '';
+  let readingSeq = 0;
+  let readingTimer = null;
+  let readingReady = null;       // { hasKey, accepted } from the worker, or null
+  let readingAsked = false;
+  let readingEpoch = 0;          // raised when the account changes: older answers are dropped
+  let readingConsent = null;     // the site whose Save waits for the disclosure's yes
+  // site → { sig, state, code?, retryAfter?, trackers?, limit? }: the last
+  // answer for one reading; an answer for another page or position is not shown.
+  const readingState = new Map();
+
+  const READING_NOTE = 'A reading is this page of results as Google showed it to you, for your place. It is saved to your account only when you click Save, and apart from your rank tracker’s own checks.';
+
+  function readingOn() {
+    return !!R && !studyInfo && overlayOn() && settings.ownSites.length > 0 && !!globalThis.SBWSerpKeywords;
+  }
+
+  // The search as the rank tracker takes a keyword (lowercase, punctuation
+  // kept), or '' for one it cannot track.
+  function readingKeyword() {
+    const K = globalThis.SBWSerpKeywords;
+    return K ? K.keywordOf(currentQuery()) : '';
+  }
+
+  function entryFor(site) {
+    return (readingPlan && readingPlan.sites.find((x) => x.site === site)) || null;
+  }
+
+  function scheduleReading() {
+    if (readingTimer) clearTimeout(readingTimer);
+    readingTimer = setTimeout(() => { readingTimer = null; refreshReading(); }, 120);
+  }
+
+  // Asks the worker what the open page and Collect add up to, and draws the
+  // group. Read only: nothing is sent to SEO Bandwagon.
+  function refreshReading() {
+    if (!toolbarEl) return;
+    if (!readingOn()) { renderReading(); return; }
+    askReadingReady();
+    const rows = S.parseResults(document);
+    const ctx = S.searchContext(window.location, document);
+    const sig = [settings.ownSites.join(','), ctx.start, rows.map((r) => r._key || r.url).join('|'),
+      JSON.stringify((collected.summary && collected.summary.pages) || [])].join('#');
+    if (sig === readingSig && readingPlan) { renderReading(); return; }
+    const seq = ++readingSeq;
+    collectAsk('peek', {
+      page: rows.length ? {
+        start: ctx.start,
+        // Only what a position is counted from: never a title or snippet.
+        rows: rows.map((r) => ({ position: r.position, url: r.url, domain: r.domain, urlResolved: r.urlResolved, siteUnknown: r.siteUnknown, link: r._href || r.url })),
+        context: S.collectContext(ctx)
+      } : undefined
+    }).then((reply) => {
+      if (seq !== readingSeq) return;
+      if (!reply || reply.error === 'unavailable' || reply.error === 'no-query') {
+        readingPlan = null;
+        readingSig = '';
+      } else {
+        readingPlan = R.plan({ combined: { rows: reply.rows || [], summary: reply.summary }, sites: settings.ownSites });
+        readingSig = sig;
+      }
+      renderReading();
+    });
+  }
+
+  function askReadingReady() {
+    if (readingAsked) return;
+    readingAsked = true;
+    const mine = readingEpoch;
+    send({ action: 'serpReadingReady' }, (reply) => {
+      if (mine !== readingEpoch) return;
+      readingReady = reply && typeof reply.hasKey === 'boolean' ? reply : null;
+      // Said yes in Options while the disclosure was open: it closes, and
+      // the click on Save is still the person's to make.
+      if (readingConsent && readingReady && readingReady.hasKey && readingReady.accepted) {
+        const entry = entryFor(readingConsent);
+        readingConsent = null;
+        if (entry) setReading(entry, { state: 'turned_on' }); else renderReading();
+        return;
+      }
+      renderReading();
+    });
+  }
+
+  // A new account, or the yes given or withdrawn elsewhere (Options).
+  function readingAccountChanged(changes) {
+    if (changes.sbwAccountEpoch) {
+      readingEpoch += 1;
+      readingState.clear();
+      readingConsent = null;
+    }
+    readingAsked = false;
+    readingReady = null;
+    scheduleReading();
+  }
+
+  function setReading(entry, patch) {
+    readingState.set(entry.site, Object.assign({ sig: R.entrySig(entry, readingPlan) }, patch));
+    renderReading();
+  }
+
+  function readingButton(label, onClick, cls) {
+    const b = el('button', cls || 'sbw-btn', label);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function renderReading() {
+    if (!toolbarEl) return;
+    const g = toolbarEl.querySelector('[data-group="reading"]');
+    const box = g && g.querySelector('[data-role="reading-body"]');
+    if (!g || !box) return;
+    const on = readingOn();
+    g.hidden = !on;
+    box.textContent = '';
+    if (!on) return;
+    box.appendChild(el('p', 'sbw-figures-line', READING_NOTE));
+    // A search with an operator (site:, inurl:) is no keyword anyone tracks.
+    if (!readingKeyword()) { box.appendChild(el('p', 'sbw-figures-line', R.errorWords('not_a_keyword').text + '.')); return; }
+    if (!readingPlan) { box.appendChild(el('p', 'sbw-figures-line', 'Reading this page…')); return; }
+    if (!readingPlan.results) { box.appendChild(el('p', 'sbw-figures-line', 'No results to read on this page.')); return; }
+    readingPlan.sites.forEach((entry) => box.appendChild(readingRow(entry)));
+  }
+
+  function readingRow(entry) {
+    const row = el('div', 'sbw-reading-site');
+    row.setAttribute('data-site', entry.site);
+    row.setAttribute('data-offer', entry.offer);
+    const st = readingState.get(entry.site);
+    const mine = st && st.sig === R.entrySig(entry, readingPlan) ? st : null;
+    const line = el('p', 'sbw-figures-line', R.siteLine(entry, readingPlan));
+    line.setAttribute('data-role', 'reading-line');
+    row.appendChild(line);
+
+    const label = R.buttonLabel(entry, readingPlan);
+    if (label) {
+      const done = !!mine && (mine.state === 'saved' || mine.state === 'replaced' || mine.state === 'kept');
+      const working = !!mine && mine.state === 'working';
+      const btn = readingButton(done ? 'Saved' : working ? 'Saving…' : label, (e) => onSaveReading(entry.site, e), 'sbw-btn sbw-reading-save');
+      btn.setAttribute('data-role', 'reading-save');
+      btn.title = 'Saves this reading to your SEO Bandwagon account: this search and its market, the site and its position, the pages covered, the time and the place. Nothing is sent until you click.';
+      btn.disabled = done || working;
+      row.appendChild(btn);
+    } else {
+      const why = R.blockedWords(entry);
+      if (why) {
+        const p = el('p', 'sbw-figures-line', why);
+        p.setAttribute('data-role', 'reading-blocked');
+        row.appendChild(p);
+      }
+    }
+
+    const msg = el('div', 'sbw-reading-status');
+    msg.setAttribute('data-role', 'reading-status');
+    msg.setAttribute('role', 'status');
+    readingStatus(msg, entry, mine);
+    if (msg.childNodes.length) row.appendChild(msg);
+    return row;
+  }
+
+  // What the last click answered, in words, with the one button that helps.
+  function readingStatus(box, entry, mine) {
+    if (!mine) return;
+    const K = globalThis.SBWSerpKeywords;
+    const say = (text) => box.appendChild(el('span', null, text));
+    const open = (label, page, cls) => box.appendChild(readingButton(label, () => send({ action: 'serpOpen', page }), cls || 'sbw-btn'));
+    const w = (code) => R.errorWords(code);
+    switch (mine.state) {
+      case 'saved':
+      case 'replaced':
+      case 'kept':
+        say(R.savedWords(mine.state, entry, readingPlan));
+        open('Open rank tracker', 'rank-tracker', 'sbw-serp-act');
+        break;
+      case 'consent': box.appendChild(readingDisclosure(entry.site)); break;
+      case 'declined': say('Nothing was sent.'); break;
+      case 'turned_on': say('Saving readings is on. Click Save to save this one.'); break;
+      case 'needs_options':
+        say('Your browser asks for itself first: turn on saving readings in Settings, then click Save.');
+        open('Open Settings', 'reading-settings');
+        break;
+      case 'no_key':
+        say(w('no_key').text + '.');
+        open('Connect free', 'connect');
+        break;
+      case 'not_tracked':
+        say(R.TRACK_WORDS.not_tracked);
+        // The 409 names the tracker the keyword belongs in.
+        box.appendChild(readingButton('Add to my keywords', (e) => onAddKeyword(entry.site, mine.trackerId === undefined ? null : mine.trackerId, e), 'sbw-btn sbw-reading-add'));
+        break;
+      case 'no_tracker':
+        say(R.TRACK_WORDS.no_tracker);
+        open('Add the site on your dashboard', 'rank-tracker');
+        break;
+      case 'adding': say('Adding to your rank tracker…'); break;
+      case 'added': say(R.TRACK_WORDS.added); break;
+      case 'add_choose':
+        say('Add it to which rank tracker?');
+        (mine.trackers || []).forEach((t) => {
+          const name = t.label && t.label.toLowerCase() !== t.domain ? `${t.label} (${t.domain})` : t.domain;
+          box.appendChild(readingButton(name, (e) => onAddKeyword(entry.site, t.id, e), 'sbw-btn sbw-reading-tracker'));
+        });
+        break;
+      case 'add_no_tracker':
+        say(K ? K.ADD_WORDS.no_tracker + '.' : R.TRACK_WORDS.no_tracker);
+        open('Create a rank tracker', 'rank-tracker');
+        break;
+      case 'add_full':
+        say(`Your rank tracker is at your plan’s keyword limit${mine.limit ? ` (${mine.limit})` : ''}, so it was not added.`);
+        open('Upgrade for more keywords', 'upgrade');
+        break;
+      case 'add_gone': say('That rank tracker is gone. Add it again to choose another.'); break;
+      case 'add_consent':
+        say('Adding keywords needs keyword data turned on: it sends the search to SEO Bandwagon, and asks you first.');
+        open('Keyword data settings', 'keyword-settings');
+        // Turned on there, it can be asked again from here.
+        box.appendChild(readingButton('Add to my keywords', (e) => onAddKeyword(entry.site, mine.trackerId === undefined ? null : mine.trackerId, e), 'sbw-btn sbw-reading-add'));
+        break;
+      case 'add_error': say(`Not added. ${K ? K.errorWords(mine.code).text.replace(/keyword data/, 'keywords') : 'Try again'}.`); break;
+      case 'error': {
+        const words = w(mine.code);
+        say(words.text + '.');
+        if (words.action === 'connect') open('Reconnect', 'connect');
+        break;
+      }
+      default: break;
+    }
+  }
+
+  function readingDisclosure(site) {
+    const d = el('div', 'sbw-reading-disclosure');
+    d.setAttribute('data-role', 'reading-disclosure');
+    d.appendChild(el('p', 'sbw-reading-disclosure-title', R.DISCLOSURE.title));
+    d.appendChild(el('p', null, R.DISCLOSURE.sends));
+    d.appendChild(el('p', null, R.DISCLOSURE.why + ' You can stop it in Settings at any time.'));
+    const actions = el('div', 'sbw-reading-actions');
+    const yes = readingButton('Yes, save this reading', (e) => onReadingYes(site, e), 'sbw-btn sbw-reading-yes');
+    yes.setAttribute('data-role', 'reading-yes');
+    actions.appendChild(yes);
+    actions.appendChild(readingButton('Not now', () => {
+      readingConsent = null;
+      const entry = entryFor(site);
+      if (entry) setReading(entry, { state: 'declined' });
+    }));
+    actions.appendChild(readingButton('Privacy and settings', () => send({ action: 'serpOpen', page: 'reading-settings' }), 'sbw-serp-act'));
+    d.appendChild(actions);
+    return d;
+  }
+
+  function onSaveReading(site, e) {
+    if (!trusted(e) || !readingOn()) return;
+    const entry = entryFor(site);
+    if (!entry || !R.buttonLabel(entry, readingPlan)) return;
+    const cur = readingState.get(site);
+    if (cur && cur.state === 'working') return;
+    if (readingReady && !readingReady.hasKey) { setReading(entry, { state: 'no_key' }); return; }
+    if (readingReady && !readingReady.accepted) { openReadingDisclosure(entry); return; }
+    saveReading(entry);
+  }
+
+  // Inside the person's own click, so the focus may move to the yes.
+  function openReadingDisclosure(entry) {
+    readingConsent = entry.site;
+    setReading(entry, { state: 'consent' });
+    const yes = toolbarEl && toolbarEl.querySelector('[data-role="reading-yes"]');
+    if (yes) yes.focus();
+  }
+
+  // Only the person's own click says yes.
+  function onReadingYes(site, e) {
+    if (!trusted(e)) return;
+    const mine = readingEpoch;
+    send({ action: 'serpReadingAccept' }, (reply) => {
+      if (mine !== readingEpoch) return;
+      const entry = entryFor(site);
+      readingConsent = null;
+      if (reply && reply.ok) {
+        readingReady = Object.assign({}, readingReady || {}, { accepted: true });
+        if (entry) saveReading(entry); else renderReading();
+      } else if (entry) {
+        // The browser asks for itself (Firefox): Options' button does it.
+        setReading(entry, { state: 'needs_options' });
+        send({ action: 'serpOpen', page: 'reading-settings' });
+      }
+    });
+  }
+
+  function saveReading(entry) {
+    const K = globalThis.SBWSerpKeywords;
+    const ctx = S.searchContext(window.location, document);
+    const reading = R.reading(entry, readingPlan, {
+      keyword: readingKeyword(),
+      market: K.marketOf(window.location, document),
+      place: R.placeOf(document, ctx.place),
+      signedIn: R.signedInOf(document),
+      now: new Date().toISOString()
+    });
+    if (!reading) return;
+    const mine = readingEpoch;
+    setReading(entry, { state: 'working' });
+    send({ action: 'serpReadingSave', reading }, (reply, failed) => {
+      if (mine !== readingEpoch) return;
+      const r = failed || !reply ? { state: 'error', code: 'reloaded' } : reply;
+      if (r.state === 'needs_consent') {
+        readingReady = Object.assign({}, readingReady || {}, { accepted: false });
+        readingConsent = entry.site;
+        setReading(entry, { state: 'consent' });
+      } else if (r.state === 'no_key') {
+        readingReady = Object.assign({}, readingReady || {}, { hasKey: false });
+        setReading(entry, { state: 'no_key' });
+      } else {
+        setReading(entry, { state: r.state, code: r.code, retryAfter: r.retryAfter, trackerId: r.trackerId });
+      }
+    });
+  }
+
+  // "Add to my keywords" for the search, after a 409: the same flow and the
+  // same worker action as the keyword strip's, with its own consent.
+  function onAddKeyword(site, trackerId, e) {
+    if (!trusted(e) || !readingOn()) return;
+    const entry = entryFor(site);
+    const K = globalThis.SBWSerpKeywords;
+    if (!entry || !K) return;
+    const g = K.marketOf(window.location, document);
+    const msg = { action: 'serpKeywordAdd', keyword: readingKeyword(), gl: g.gl, hl: g.hl };
+    if (trackerId !== null && trackerId !== undefined) msg.trackerId = trackerId;
+    const mine = readingEpoch;
+    // The tracker the 409 named stays with every answer, so a retry (after
+    // turning keyword data on) still goes to it.
+    const put = (patch) => setReading(entry, Object.assign({ trackerId: trackerId === undefined ? null : trackerId }, patch));
+    put({ state: 'adding' });
+    send(msg, (reply, failed) => {
+      if (mine !== readingEpoch) return;
+      const r = failed || !reply ? { state: 'error', code: 'reloaded' } : reply;
+      if (r.state === 'added' || r.state === 'already') put({ state: 'added' });
+      else if (r.state === 'choose_tracker') put({ state: 'add_choose', trackers: r.trackers });
+      else if (r.state === 'no_tracker') put({ state: 'add_no_tracker' });
+      else if (r.state === 'tracker_full') put({ state: 'add_full', limit: r.limit });
+      else if (r.state === 'tracker_gone') put({ state: 'add_gone' });
+      else if (r.state === 'needs_consent') put({ state: 'add_consent' });
+      else if (r.state === 'no_key') put({ state: 'no_key' });
+      else put({ state: 'add_error', code: r.code });
+    });
+  }
+
+  // The listed sites that are not in the results covered, for the popup.
+  function absentSites() {
+    const sites = settings.ownSites || [];
+    if (!sites.length) return [];
+    if (readingPlan && readingPlan.results) {
+      return readingPlan.sites.filter((x) => !x.found).map((x) => ({ site: x.site, results: readingPlan.results }));
+    }
+    const rows = S.parseResults(document);
+    if (!rows.length) return [];
+    return sites.filter((site) => !rows.some((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, [site]))).map((site) => ({ site, results: rows.length }));
   }
 
   // ---------- Analyze top 10, the table, AI Overview sources (1.12.0) ----------
@@ -1801,6 +2187,14 @@
     body.appendChild(group('paa', 'People also ask', paaBtn));
 
     body.appendChild(group('collect', 'Collect pages', buildCollectControl()));
+    // 1.15.0: shown when "Your sites" lists one (renderReading).
+    if (R) {
+      const readingBody = el('div', 'sbw-reading');
+      readingBody.setAttribute('data-role', 'reading-body');
+      const readingGroup = group('reading', 'Rank reading', readingBody);
+      readingGroup.hidden = true;
+      body.appendChild(readingGroup);
+    }
     body.appendChild(group('location', 'Location', buildLocationControl()));
     toolbarEl.appendChild(body);
 
@@ -1810,6 +2204,7 @@
     renderAnalyzeLine();
     ensureStudyGroup();
     scheduleTable();
+    scheduleReading();
   }
 
   function updateToolbarCounts(resultCount) {
@@ -1856,6 +2251,7 @@
     setCollapsed(studyInfo ? false : settings.collapsed);
     renderAllFigures();
     scheduleTable();
+    scheduleReading();
     if (settings.figuresOn && settings.load === 'auto') loadFigures(false);
   }
 
@@ -1926,6 +2322,7 @@
             // Figures accepted or withdrawn in Options, or an account
             // connected: the open page asks again, without a reload. A new
             // account never shows the old one's figures (its checklist).
+            readingAccountChanged(changes);
             askedKeys.clear();
             if (changes.sbwAccountEpoch) figuresByKey.clear();
             retries = 0;
@@ -1978,6 +2375,9 @@
         features: S.detectFeatures(document),
         aiCitations: S.aiOverviewCitations(document).length,
         ownSites: rows.filter((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, settings.ownSites)).map((r) => r.position),
+        // 1.15.0: the listed sites that are not in the results covered, each with
+        // how many results that is (the popup says so).
+        ownAbsent: absentSites(),
         // 1.13.3: a tab the AI Overview study opened (the popup says figures
         // and keyword data are off there, and offers no Load figures).
         study: !!studyInfo,

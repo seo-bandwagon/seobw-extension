@@ -202,6 +202,10 @@ async function initGoogleResults() {
   // a browser that must ask for itself (Firefox).
   initKeywordConsent();
   if (location.hash === '#keyword-data') document.getElementById('keyword-data').scrollIntoView();
+  // 1.15.0: the yes to saving a rank reading, and where the disclosure in the
+  // panel on Google sends a browser that must ask for itself (Firefox).
+  initReadingConsent();
+  if (location.hash === '#rank-reading') document.getElementById('rank-reading').scrollIntoView();
 
   const status = document.getElementById('serpConsentStatus');
   const accept = document.getElementById('serpConsentAccept');
@@ -273,6 +277,38 @@ function initKeywordConsent() {
   });
   withdraw.addEventListener('click', async () => {
     await SBWConsent.withdraw('keywordData');
+    paint();
+  });
+  paint();
+}
+
+/* Rank readings (1.15.0): a reading leaves the browser only after this yes (or
+   the same yes in its disclosure on Google), and only on a click of Save. Its
+   own flow: no switch beside it, so nothing else turns it on or off. */
+function initReadingConsent() {
+  const status = document.getElementById('rrConsentStatus');
+  const accept = document.getElementById('rrConsentAccept');
+  const withdraw = document.getElementById('rrConsentWithdraw');
+  if (!status || !accept || !withdraw) return;
+  async function paint() {
+    const record = await SBWConsent.acceptance('rankReading');
+    const hasKey = await SBW.hasApiKey();
+    accept.hidden = !!record;
+    withdraw.hidden = !record;
+    if (record) {
+      const when = record.acceptedAt ? new Date(record.acceptedAt).toLocaleDateString() : '';
+      status.textContent = `On since ${when}: a reading is sent only when you click Save.` +
+        (hasKey ? '' : ' Connect your account above to save one.');
+    } else {
+      status.textContent = 'Not turned on: no reading is sent.';
+    }
+  }
+  accept.addEventListener('click', async () => {
+    await SBWConsent.accept('rankReading');
+    paint();
+  });
+  withdraw.addEventListener('click', async () => {
+    await SBWConsent.withdraw('rankReading');
     paint();
   });
   paint();

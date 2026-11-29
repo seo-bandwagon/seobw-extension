@@ -6,7 +6,7 @@
 // lists the same files before this one, read from these calls by
 // scripts/targets/firefox.mjs, so they are loaded already.
 
-if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js');
+if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-reading-service.js');
 
 // 1.13.7: the account key and the API address (chrome.storage.sync) are for
 // the extension's own pages and this worker only. By default every content
@@ -591,6 +591,33 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  // 1.15.0: "Save" on the results panel's Rank reading group. The panel sends
+  // one reading (SBWSerpReading.reading()) on a click of the person's; the
+  // service sends nothing without a key and the person's yes to `rankReading`,
+  // and sends only the fields the route takes (src/lib/serp-reading-service.js).
+  // Only from a Google results page the overlay runs on, never from a study tab.
+  if (request.action === 'serpReadingSave' && sender.tab && isOverlaySearchUrl(sender.url || sender.tab.url)) {
+    unlessStudyTab(sender.tab.id, () => serpReading.save(request.reading))
+      .then(sendResponse, () => sendResponse({ state: 'error', code: 'error' }));
+    return true;
+  }
+
+  // Whether a reading could be saved (a key, and the yes): read here, nothing
+  // sent, so a signed-out panel says "Connect free" up front.
+  if (request.action === 'serpReadingReady' && sender.tab) {
+    serpReading.ready().then(sendResponse, () => sendResponse({ hasKey: false, accepted: false }));
+    return true;
+  }
+
+  // The yes of the first-use disclosure on a results page (a trusted click
+  // there; the panel checks `isTrusted`). On Firefox the browser's own prompt
+  // can't open from here, so it answers false and the panel sends the person
+  // to Options' button.
+  if (request.action === 'serpReadingAccept' && sender.tab && isOverlaySearchUrl(sender.url || sender.tab.url)) {
+    SBWConsent.accept('rankReading').then((ok) => sendResponse({ ok }), () => sendResponse({ ok: false }));
+    return true;
+  }
+
   // A bar's or the panel's link to one of our pages. A page on google.com
   // can't link to the extension's own pages (nothing is web-accessible), so
   // the worker opens them, and seobandwagon.com's, beside the results.
@@ -655,6 +682,8 @@ async function openSerpPage(page, tab) {
     url = chrome.runtime.getURL('src/options/options.html#google-results');
   } else if (page === 'keyword-settings') {
     url = chrome.runtime.getURL('src/options/options.html#keyword-data');
+  } else if (page === 'reading-settings') {
+    url = chrome.runtime.getURL('src/options/options.html#rank-reading');
   } else if (Object.prototype.hasOwnProperty.call(SERP_SITE_PAGES, page)) {
     const settings = await SBW.getApiSettings();
     const origin = new URL(settings.apiUrl).origin;
@@ -683,6 +712,16 @@ const serpKeywords = SBWSerpKeywordsService.createSerpKeywordsService({
   add: (body) => SBW.addKeyword(body),
   account: async () => (await SBW.getApiSettings()).apiKey || '',
   storage: chrome.storage.session
+});
+
+// 1.15.0: a saved rank reading. One POST, only on a click, only with a key and
+// the person's yes to `rankReading`.
+const serpReading = SBWSerpReadingService.createSerpReadingService({
+  reading: SBWSerpReading,
+  hasKey: () => SBW.hasApiKey(),
+  consent: (flow, opts) => SBWConsent.check(flow, opts),
+  post: (body) => SBW.saveReading(body),
+  account: async () => (await SBW.getApiSettings()).apiKey || ''
 });
 
 // 1.13.3: the study opens each term in a private window or not at all, and
@@ -846,6 +885,11 @@ async function serpCollectHandle(req) {
       await chrome.storage.session.set({ [storeKey]: collection });
       await pruneSerpCollections(storeKey);
     }
+  } else if (req.op === 'peek') {
+    // 1.15.0: what the pages added so far and the open one add up to, for the
+    // Rank reading group. Nothing is stored: the open page is not added.
+    const peeked = req.page ? SBWSerpCollect.addPage(collection, req.page) : { error: 'empty' };
+    if (!peeked.error) collection = peeked.collection;
   } else if (req.op === 'remove') {
     collection = SBWSerpCollect.removePage(collection, Number(req.start) || 0);
     await chrome.storage.session.set({ [storeKey]: collection });

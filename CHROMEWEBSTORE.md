@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — SEO Bandwagon
 
-> Last Updated: 2026-11-16
+> Last Updated: 2026-11-29
 
 Single source of truth for the Chrome Web Store dashboard fields. Lives at the
 repo root, outside `extension/`, so `npm run zip` never ships it. Update it on
@@ -311,7 +311,10 @@ Google search with its related searches and People also ask questions, after
 the user says yes to keyword data; from 1.13.3, for an invited tester of the
 AI Overview study, a study search and that results page's export, and a
 note that Google stopped them, after the study's own yes in Options and a
-click on Send to study or Google stopped me
+click on Send to study or Google stopped me; from 1.15.0, a saved rank
+reading (one listed site's position on a Google results page the user
+opened, with the search, its market, the pages covered, the time and the
+place Google lists), after the rank reading's own yes and a click on Save
 (`src/lib/consent.js` checks each before every send). Signed out, it sends
 nothing at all.
 
@@ -328,10 +331,10 @@ install id, setting or usage leaves with either, so no data-use answer changes.
 | Financial info | No | — | — | No |
 | Authentication info | Yes | Yes, to seobandwagon.com only | The user's own API key, as a Bearer header | No |
 | Personal communications | No | — | — | No |
-| Location | No | — | — | No |
-| Web history | Yes | Yes, to seobandwagon.com only | URL + timestamp of pages the user chose to analyze. From 1.13.0, after the user says yes to keyword data, the query of a Google search the user makes, with that Google's country and language, for its keyword figures, and a query the user adds to their rank tracker (Chrome has no search-terms category; Firefox's `searchTerms`). From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, the study's search term, on Send to study, and a record that Google stopped them that day, on Google stopped me; both to the study, apart from the account | No |
+| Location | Yes (from 1.15.0) | Yes, to seobandwagon.com only | From 1.15.0, after the user says yes to rank readings, and only on a click of Save: the place name Google lists for the search, as Google shows it (the location line in the footer, such as a city or ZIP code, or the place of a location the user chose in the extension), with the reading. The extension never asks the browser for the user's location. Never sent without that click | No |
+| Web history | Yes | Yes, to seobandwagon.com only | URL + timestamp of pages the user chose to analyze. From 1.13.0, after the user says yes to keyword data, the query of a Google search the user makes, with that Google's country and language, for its keyword figures, and a query the user adds to their rank tracker (Chrome has no search-terms category; Firefox's `searchTerms`). From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, the study's search term, on Send to study, and a record that Google stopped them that day, on Google stopped me; both to the study, apart from the account. From 1.15.0, after the user says yes to rank readings, on a click of Save: the search, that Google's country and language, the time and whether the user was signed in to Google, with one listed site's position, for the account's rank reading | No |
 | User activity | No | — | — | No |
-| Website content | Yes | Yes, to seobandwagon.com only | Extracted metadata of analyzed pages (title, meta, headings, links, images, structured-data type and property names, technical facts). Never structured-data values. From 1.11.0, after the user accepts it in the extension's settings, the result links on a Google results page the user opens, for the figures under each result; never the search with them. From 1.13.0, after the user says yes to keyword data, the related searches and People also ask questions shown on that page, with its query, for their keyword figures; never a result link with them. From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, on Send to study, that results page's export (the results' positions, addresses, sites, titles, snippets, breadcrumbs, dates and ratings, the page's features, related searches and People also ask questions, the result count, the AI Overview's text and sources, Google's country and language, the capture time, the extension version), to the study apart from the account, with no figures or keyword data | No |
+| Website content | Yes | Yes, to seobandwagon.com only | Extracted metadata of analyzed pages (title, meta, headings, links, images, structured-data type and property names, technical facts). Never structured-data values. From 1.11.0, after the user accepts it in the extension's settings, the result links on a Google results page the user opens, for the figures under each result; never the search with them. From 1.13.0, after the user says yes to keyword data, the related searches and People also ask questions shown on that page, with its query, for their keyword figures; never a result link with them. From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, on Send to study, that results page's export (the results' positions, addresses, sites, titles, snippets, breadcrumbs, dates and ratings, the page's features, related searches and People also ask questions, the result count, the AI Overview's text and sources, Google's country and language, the capture time, the extension version), to the study apart from the account, with no figures or keyword data. From 1.15.0, after the user says yes to rank readings, on a click of Save: the site the user listed in Options, whether it is among the results the user has open or added, its position and its page address, and the Google page numbers covered; never another result's address, title or snippet | No |
 
 Reasoning for each row: `docs/CWS-LISTING.md` §5.
 
@@ -357,6 +360,7 @@ action first; until then none of it is sent:
 |---|---|
 | 1.11.0 | Full result URLs on a Google results page (from 1.10.2 nothing; before it, bare domains), for the figures under each result and, from 1.12.0, the results table; signed in only. **Built in 1.11.0:** accepted with "Send result addresses and show figures" in Options; the table above, `docs/CWS-LISTING.md` §5 and seobandwagon.com/privacy say so |
 | 1.13.0 | The search text, for keyword volume and difficulty, and from 1.17.0 (1.15.0 until 2026-11-17) for the user's own Search Console figures for that search. **Built in 1.13.0:** the query with its related searches and People also ask questions, after keyword data's own yes (its first-use disclosure on the results page, or "Send my searches for keyword data" in Options); the table above, `docs/CWS-LISTING.md` §5 and the in-extension words say so; seobandwagon.com/privacy is the website's to change before the combined submission |
+| 1.15.0 | One site's position on a Google results page the user opened, saved to their account only on a click of Save in the panel's Rank reading group: the search (its words), that Google's country and language, the listed site, whether it is in the pages covered, its position and page address, the page numbers, the time, the place Google lists (the footer's location line) and whether the user was signed in to Google. Never another result's address, title or snippet. **Built in 1.15.0:** after rank reading's own yes (its first-use disclosure on the results page, or "Save rank readings to my account" in Options), withdrawable in Options and listed on "Your data"; signed in only. The table above says so, **and the Location answer changes to Yes with it** (the place name), so the dashboard's data-use answers and seobandwagon.com/privacy change in the release that ships it (owner's step; nothing is submitted from this repo) |
 | 1.18.0 | For an AI explanation and fix, on a click, the page's extracted content and the issue, to seobandwagon.com, which passes them to Anthropic; so the "Shared with Third Parties" answer and seobandwagon.com/privacy change, in the owner's words. After the title opt-in (off by default), the search, result URL, displayed title and position of the user's own result on a Google results page; on "Check titles", the other results' titles, descriptions and H1s (moved from 1.14.0, which this table did not list) |
 | 1.19.0 | An analyzed page's URL to the site for field Core Web Vitals; robots.txt and the share image fetched from the page's own host on a click (nothing from them sent to us) |
 | 1.21.0 | A citation's proof screenshot, uploaded on a click and stored with the citation |
@@ -401,8 +405,35 @@ For the dashboard draft when submission F (1.14.0 and 1.15.0) is cut, from
    so the text pasted to fix the live listing describes what the store
    serves; F's description is written when F is cut.
 
-No permission, host or data-use answer changes: nothing new leaves the
-device.
+1.14.0 changes no permission, host or data-use answer: nothing new leaves
+the device with it. 1.15.0 (the rank reading) changes the data-use answers
+and no permission or host:
+
+3. **Privacy practices → data use (1.15.0):** the table under "Data
+   Collection" above is the answer. **Location: Yes** (was No): the place
+   name Google lists for the search, sent only on a click of Save after the
+   rank reading's own yes. Web history and Website content keep Yes, with the
+   new sends added to their rows. The "Data Use Certification" boxes are
+   unchanged: it is used only for the extension's disclosed purpose, saving
+   the person's own rank reading, and is never sold or shared. If the owner
+   would rather keep Location at No, the place name is the one field to drop
+   (`placeName` in `src/lib/serp-reading.js`); nothing else changes.
+4. **Permission justifications (1.15.0):** none change. No permission, host
+   or content-script match is added: the worker's one new call goes to
+   `https://seobandwagon.com/*`, already in `host_permissions`, and the
+   results overlay's content script gains one library
+   (`src/lib/serp-reading.js`) on the thirty Google hosts it already runs
+   on. It reads the results page the user opened and Collect's pages they
+   added by hand, and fetches nothing from Google.
+5. **Test instructions (§7), 1.15.0:** add: "Rank reading (1.15.0): in the
+   extension's Settings, under Google results, list a site under Your sites
+   and search Google for a term it ranks for. The panel on the results page
+   has a Rank reading group: 'Save #N for <site>', or 'Save: <site> not in
+   page 1' when it is absent. Nothing is sent until you click Save, and the
+   first click asks 'Save rank readings to your account?' with exactly what
+   is sent; without an account it says Connect free. Page 2 offers a save
+   only after page 1 was added with 'Add page 1'."
+
 
 ## Submission D's texts (1.13.8)
 
@@ -858,6 +889,7 @@ not a fault in the package. Both theme descriptions now say so.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 1.15.0 | 2026-11-29 | **Save a rank reading from a Google results page.** A listed site's position on a results page you opened can be saved to your account, on a click and after its own yes. With a site under Your sites, the panel's new **Rank reading** group shows one button for each: **"Save #N for <site>"** when it is on the pages covered, **"Save: <site> not in pages 1 to N"** when it is not; the position is Collect's exact absolute one (page 1 alone counts), and a position that is not exact (a page left out before it) is not offered: the group names the pages to add. A site that is not in the results now says so, in the panel and the popup: **"<site> is not in these N results"**. **Consent:** a new flow, `rankReading` (`src/lib/consent.js`), off until the person says yes in the group's first-use disclosure or "Save rank readings to my account" in Options; withdrawable there and listed on Your data. **Sent:** POST `/api/v1/keywords/readings` (key scope `readings`; a key made earlier answers 403 and the group says Reconnect) with the search, its country and language, the site, found, position, page address, the page numbers, the time, the place Google lists and whether the user was signed in to Google; never another result's address, title or snippet. A 409 (the search is not in the rank tracker) offers "Add to my keywords", then Save again. Nothing is fetched from Google and nothing is sent without the click. No permission or host change. **Not submitted:** the dashboard's Location answer (Yes) and seobandwagon.com/privacy change first, the owner's step. | Not submitted |
 | 1.14.0 | 2026-11-17 | **The first run: the popup explains itself.** The first screen shows the score with its letter grade, "N of M checks passed" (M: the checks that apply, with how many don't), a line on what the score is ("an on-page checklist: 100 minus the points the issues cost. It doesn't measure or predict rankings") and what each sub-score covers; then the **top 3 problems**, worst first (noindex first, then the points each costs), each with why it matters and what to change, "All N issues" and **Copy issues**. Every other section and the five checks panels fold under **All checks**, with a jump to each. "+ Add as outlet" and the tools links moved under Copy JSON and Export. A **first-run guide** on the first popup open after a fresh install (not an update), reopened from About. **Your data**, a page of the extension's own (`src/your-data/`): what stays on the device, what is sent, when and to whom (one row per `consent.js` flow, with its real switch), what seobandwagon.com keeps and for how long, and what the browser syncs (the account key and the API address only). Each of the 26 issue labels gained a why line. No permission, host, content-script or data-use change: each packaged manifest differs from 1.13.10's only in `version` and `version_name`, and `getPermissionWarningsByManifest` (Playwright's Chromium 156.0.8078.4) gives the same warnings for 1.13.10's and 1.14.0's packages: Chrome's four, "Read and change your data on search.google.com, seobandwagon.com, and www.google.com", "Replace the page you see when opening a new tab", "Read your browsing history", "Manage your apps, extensions, and themes"; Edge's two, the first and the third. `web-ext lint` on the Firefox package: 0 errors, 65 warnings, as 1.13.10. Store text: the reviewer notes (§7; "Submission F's texts" above); the description is unchanged. | Not submitted |
 | 1.13.10 | 2026-11-16 | 1.13.9 plus **one way to open either panel** and **the Firefox package, for 2.0.0**. **Panels:** Citations' "Page checks →" and the checks panel's "Citations & link building →" both call `openPanel()` (`src/lib/panels.js`), which calls `sidePanel.setOptions()` then `sidePanel.open()` with no await before it, inside the click; Citations keeps the tab in front as it changes instead of awaiting `tabs.query()` in the click. Measured in Chromium 156.0.8078.4: `open()` after awaiting `tabs.query()` or 1 s still opened, after 6 s Chrome refused it, so 1.13.9's panels opened in Chrome; Firefox's sidebar (2.0.0) loses the click at the first await (MDN, "User actions"). `tests/e2e/panels.spec.mjs` opens each panel from the other's button and reads the open panel document. **Firefox package:** `npm run zip -- --target firefox`, linted with `web-ext lint` in CI, not attached to releases (ROADMAP, 1.13.10). For Chrome, the worker skips `importScripts` where there is none (Firefox's background page) and the shortcut buttons open the browser's shortcuts page through one helper; nothing a Chrome user sees changes. No permission, host, content-script or data-use change for Chrome or Edge: each packaged manifest differs from 1.13.9's only in `version` and `version_name`, and `getPermissionWarningsByManifest` (Playwright's Chromium 156.0.8078.4) gives the same warnings for 1.13.9's and 1.13.10's: Chrome's four, "Read and change your data on search.google.com, seobandwagon.com, and www.google.com", "Replace the page you see when opening a new tab", "Read your browsing history", "Manage your apps, extensions, and themes"; Edge's two, the first and the third. Store text: none to change. | Published (submission E, submitted 2026-11-17 as a staged publish, run `44178890544`); Google's update server served 1.13.10 on 2026-11-18 |
 | 1.13.9 | 2026-11-16 | 1.13.8 plus **Check NAP reads the listing, not the directory it is on.** On SEO Bandwagon's MapQuest listing, 1.13.5 to 1.13.8 read the business as MapQuest's own Organization (4235 Redwood Ave., Marina Del Rey, no phone), which comes before the listing's LocalBusiness and carries an address, and scored it 19%. A business node is now the directory's own when its `url` or `@id` is the site's home page or its name is the site's name (WebSite, `og:site_name`), and is passed over for the listing's; with nothing else on the page, the old pick stands (a business's own website). Live on that listing: name, phone and website 100%, the address 28% (the listing still has the old Seattle address). No permission, host, content-script or data-use change: the manifest changes only `version` and `version_name`, so the install warnings are the same four. Store text: none to change. | Published in submission E (the 1.13.10 upload); Google's update server served 1.13.10 on 2026-11-18 |
