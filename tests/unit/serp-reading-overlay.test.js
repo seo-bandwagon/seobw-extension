@@ -354,6 +354,12 @@ describe('every answer', () => {
     expect(status('beta.example')).toContain('Saved again: today’s earlier reading is replaced with #2 for beta.example.');
   });
 
+  it('kept: a newer reading for the day is already saved, and the button is done', async () => {
+    await saved({ state: 'kept' });
+    expect(status('beta.example')).toContain('A newer reading for this search is already saved for today, so this older one was not kept.');
+    expect(saveButton('beta.example').textContent).toBe('Saved');
+  });
+
   it('a key made before readings existed (403) says Reconnect, and Save stays', async () => {
     await saved({ state: 'error', code: 'forbidden' });
     expect(status('beta.example')).toContain('Reconnect to save readings: your key was made before readings existed.');
@@ -400,11 +406,35 @@ describe('every answer', () => {
       expect(saveButton('beta.example').textContent).toBe('Saved');
     });
 
-    it('no_tracker: a link to making one', async () => {
+    it('no_tracker: a link to adding the site on the dashboard', async () => {
       await conflict('no_tracker');
-      expect(status('beta.example')).toContain('You have no rank tracker yet. Create one on your dashboard, then save the reading again.');
-      await person(buttonNamed(rowFor('beta.example'), 'Create a rank tracker'));
+      expect(status('beta.example')).toContain('You have no rank tracker for this site in this country and language. Add the site on your dashboard, then save the reading again.');
+      await person(buttonNamed(rowFor('beta.example'), 'Add the site on your dashboard'));
       expect(sent.at(-1)).toEqual({ action: 'serpOpen', page: 'rank-tracker' });
+    });
+
+    it('the 409 names the tracker, so the add goes to it without asking which', async () => {
+      replies.serpReadingSave = { state: 'not_tracked', trackerId: 'trk_7' };
+      freshDom('q=best+crm&gl=us&hl=en', ['alpha.example', 'beta.example']);
+      await load();
+      await person(saveButton('beta.example'));
+      sent.length = 0;
+      replies.serpKeywordAdd = { state: 'added', trackerId: 'trk_7' };
+      await person(buttonNamed(rowFor('beta.example'), 'Add to my keywords'));
+      expect(sent.find((m) => m.action === 'serpKeywordAdd')).toEqual({ action: 'serpKeywordAdd', keyword: 'best crm', gl: 'us', hl: 'en', trackerId: 'trk_7' });
+    });
+
+    it('a retry after keyword data was turned on still goes to the tracker the 409 named', async () => {
+      replies.serpReadingSave = { state: 'not_tracked', trackerId: 'trk_7' };
+      freshDom('q=best+crm&gl=us&hl=en', ['alpha.example', 'beta.example']);
+      await load();
+      await person(saveButton('beta.example'));
+      replies.serpKeywordAdd = { state: 'needs_consent' };
+      await person(buttonNamed(rowFor('beta.example'), 'Add to my keywords'));
+      sent.length = 0;
+      replies.serpKeywordAdd = { state: 'added', trackerId: 'trk_7' };
+      await person(buttonNamed(rowFor('beta.example'), 'Add to my keywords'));
+      expect(sent.find((m) => m.action === 'serpKeywordAdd').trackerId).toBe('trk_7');
     });
 
     it('with several trackers it asks which, and sends the choice', async () => {

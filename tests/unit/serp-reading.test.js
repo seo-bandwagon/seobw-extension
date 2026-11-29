@@ -195,6 +195,15 @@ describe('the reading and the body that is sent', () => {
     expect(R.body(null)).toEqual({ ok: false, reason: 'not_a_keyword' });
   });
 
+  it('the site takes a page read in the last 7 days: an older one is stale, and a clock a little fast reads as now', () => {
+    const base = { keyword: 'crm', domain: 'me.example', found: false, position: null, pages: [1] };
+    const now = '2026-11-29T19:00:00.000Z';
+    expect(R.body({ ...base, capturedAt: '2026-11-21T18:59:00.000Z' }, now)).toEqual({ ok: false, reason: 'stale' });
+    expect(R.body({ ...base, capturedAt: '2026-11-22T19:01:00.000Z' }, now).ok).toBe(true);
+    expect(R.body({ ...base, capturedAt: '2026-11-29T19:02:00.000Z' }, now).body.capturedAt).toBe(now);
+    expect(R.errorWords('stale').text).toMatch(/more than 7 days ago/);
+  });
+
   it('a market that is not two letters and a language, or a time that is not one, is left out or replaced', () => {
     const out = R.body({ keyword: 'crm', gl: 'USA', hl: 'english!', domain: 'me.example', found: false, position: null, pages: [1], capturedAt: 'yesterday' }, '2026-11-29T19:00:00.000Z');
     expect(out.body).toMatchObject({ capturedAt: '2026-11-29T19:00:00.000Z' });
@@ -206,15 +215,19 @@ describe('the reading and the body that is sent', () => {
 describe('what the route answered', () => {
   const res = (status, data, code, extra) => Object.assign({ ok: status >= 200 && status < 300, status, data, code: code || (status < 300 ? 'ok' : 'error'), retryAfter: null }, extra);
 
-  it('201 saved; 200 replaced the same UTC day', () => {
-    expect(R.saveResult(res(201, { id: 'r1' }))).toEqual({ state: 'saved' });
+  it('201 saved; 200 replaced the same UTC day; 200 kept when the stored reading is newer', () => {
+    expect(R.saveResult(res(201, { status: 'saved', trackerId: 't1' }))).toEqual({ state: 'saved' });
+    expect(R.saveResult(res(200, { status: 'replaced' }))).toEqual({ state: 'replaced' });
     expect(R.saveResult(res(200, { replaced: true }))).toEqual({ state: 'replaced' });
     expect(R.saveResult(res(200, {}))).toEqual({ state: 'replaced' });
+    expect(R.saveResult(res(200, { status: 'kept' }))).toEqual({ state: 'kept' });
+    expect(R.savedWords('kept', { offer: 'found', position: 2, site: 'me.example' }, { pages: [1] })).toBe('A newer reading for this search is already saved for today, so this older one was not kept.');
   });
 
-  it('409 no_tracker or not_tracked, so "Add to my keywords" is offered', () => {
+  it('409 no_tracker or not_tracked (with the tracker to add to), so "Add to my keywords" is offered', () => {
     expect(R.saveResult(res(409, { error: 'no_tracker' }, 'conflict'))).toEqual({ state: 'no_tracker' });
-    expect(R.saveResult(res(409, { error: 'not_tracked' }, 'conflict'))).toEqual({ state: 'not_tracked' });
+    expect(R.saveResult(res(409, { error: 'not_tracked', trackerId: 'trk_7', keyword: 'crm' }, 'conflict'))).toEqual({ state: 'not_tracked', trackerId: 'trk_7' });
+    expect(R.saveResult(res(409, { error: 'not_tracked' }, 'conflict'))).toEqual({ state: 'not_tracked', trackerId: null });
     expect(R.saveResult(res(409, { error: 'something_else' }, 'conflict'))).toEqual({ state: 'error', code: 'error' });
   });
 
@@ -342,7 +355,8 @@ describe('the worker\'s send', () => {
   it('answers each of the route\'s answers', async () => {
     const answers = [
       [{ ok: true, status: 200, data: {}, code: 'ok' }, { state: 'replaced' }],
-      [{ ok: false, status: 409, data: { error: 'not_tracked' }, code: 'conflict' }, { state: 'not_tracked' }],
+      [{ ok: true, status: 200, data: { status: 'kept' }, code: 'ok' }, { state: 'kept' }],
+      [{ ok: false, status: 409, data: { error: 'not_tracked', trackerId: 'trk_1' }, code: 'conflict' }, { state: 'not_tracked', trackerId: 'trk_1' }],
       [{ ok: false, status: 409, data: { error: 'no_tracker' }, code: 'conflict' }, { state: 'no_tracker' }],
       [{ ok: false, status: 403, data: { error: 'insufficient_scope' }, code: 'forbidden' }, { state: 'error', code: 'forbidden' }],
       [{ ok: false, status: 404, data: null, code: 'error' }, { state: 'error', code: 'not_available' }],

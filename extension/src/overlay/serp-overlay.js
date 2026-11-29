@@ -1537,7 +1537,7 @@
 
     const label = R.buttonLabel(entry, readingPlan);
     if (label) {
-      const done = !!mine && (mine.state === 'saved' || mine.state === 'replaced');
+      const done = !!mine && (mine.state === 'saved' || mine.state === 'replaced' || mine.state === 'kept');
       const working = !!mine && mine.state === 'working';
       const btn = readingButton(done ? 'Saved' : working ? 'Saving…' : label, (e) => onSaveReading(entry.site, e), 'sbw-btn sbw-reading-save');
       btn.setAttribute('data-role', 'reading-save');
@@ -1571,6 +1571,7 @@
     switch (mine.state) {
       case 'saved':
       case 'replaced':
+      case 'kept':
         say(R.savedWords(mine.state, entry, readingPlan));
         open('Open rank tracker', 'rank-tracker', 'sbw-serp-act');
         break;
@@ -1587,11 +1588,12 @@
         break;
       case 'not_tracked':
         say(R.TRACK_WORDS.not_tracked);
-        box.appendChild(readingButton('Add to my keywords', (e) => onAddKeyword(entry.site, null, e), 'sbw-btn sbw-reading-add'));
+        // The 409 names the tracker the keyword belongs in.
+        box.appendChild(readingButton('Add to my keywords', (e) => onAddKeyword(entry.site, mine.trackerId === undefined ? null : mine.trackerId, e), 'sbw-btn sbw-reading-add'));
         break;
       case 'no_tracker':
         say(R.TRACK_WORDS.no_tracker);
-        open('Create a rank tracker', 'rank-tracker');
+        open('Add the site on your dashboard', 'rank-tracker');
         break;
       case 'adding': say('Adding to your rank tracker…'); break;
       case 'added': say(R.TRACK_WORDS.added); break;
@@ -1615,7 +1617,7 @@
         say('Adding keywords needs keyword data turned on: it sends the search to SEO Bandwagon, and asks you first.');
         open('Keyword data settings', 'keyword-settings');
         // Turned on there, it can be asked again from here.
-        box.appendChild(readingButton('Add to my keywords', (e) => onAddKeyword(entry.site, null, e), 'sbw-btn sbw-reading-add'));
+        box.appendChild(readingButton('Add to my keywords', (e) => onAddKeyword(entry.site, mine.trackerId === undefined ? null : mine.trackerId, e), 'sbw-btn sbw-reading-add'));
         break;
       case 'add_error': say(`Not added. ${K ? K.errorWords(mine.code).text.replace(/keyword data/, 'keywords') : 'Try again'}.`); break;
       case 'error': {
@@ -1710,7 +1712,7 @@
         readingReady = Object.assign({}, readingReady || {}, { hasKey: false });
         setReading(entry, { state: 'no_key' });
       } else {
-        setReading(entry, { state: r.state, code: r.code, retryAfter: r.retryAfter });
+        setReading(entry, { state: r.state, code: r.code, retryAfter: r.retryAfter, trackerId: r.trackerId });
       }
     });
   }
@@ -1726,18 +1728,21 @@
     const msg = { action: 'serpKeywordAdd', keyword: readingKeyword(), gl: g.gl, hl: g.hl };
     if (trackerId !== null && trackerId !== undefined) msg.trackerId = trackerId;
     const mine = readingEpoch;
-    setReading(entry, { state: 'adding' });
+    // The tracker the 409 named stays with every answer, so a retry (after
+    // turning keyword data on) still goes to it.
+    const put = (patch) => setReading(entry, Object.assign({ trackerId: trackerId === undefined ? null : trackerId }, patch));
+    put({ state: 'adding' });
     send(msg, (reply, failed) => {
       if (mine !== readingEpoch) return;
       const r = failed || !reply ? { state: 'error', code: 'reloaded' } : reply;
-      if (r.state === 'added' || r.state === 'already') setReading(entry, { state: 'added' });
-      else if (r.state === 'choose_tracker') setReading(entry, { state: 'add_choose', trackers: r.trackers });
-      else if (r.state === 'no_tracker') setReading(entry, { state: 'add_no_tracker' });
-      else if (r.state === 'tracker_full') setReading(entry, { state: 'add_full', limit: r.limit });
-      else if (r.state === 'tracker_gone') setReading(entry, { state: 'add_gone' });
-      else if (r.state === 'needs_consent') setReading(entry, { state: 'add_consent' });
-      else if (r.state === 'no_key') setReading(entry, { state: 'no_key' });
-      else setReading(entry, { state: 'add_error', code: r.code });
+      if (r.state === 'added' || r.state === 'already') put({ state: 'added' });
+      else if (r.state === 'choose_tracker') put({ state: 'add_choose', trackers: r.trackers });
+      else if (r.state === 'no_tracker') put({ state: 'add_no_tracker' });
+      else if (r.state === 'tracker_full') put({ state: 'add_full', limit: r.limit });
+      else if (r.state === 'tracker_gone') put({ state: 'add_gone' });
+      else if (r.state === 'needs_consent') put({ state: 'add_consent' });
+      else if (r.state === 'no_key') put({ state: 'no_key' });
+      else put({ state: 'add_error', code: r.code });
     });
   }
 

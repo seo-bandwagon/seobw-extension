@@ -35,9 +35,15 @@
 //              location line, or the place of a location chosen in the
 //              extension), or null
 //     signedInToGoogle  true, false, or null when the page does not say
-//   → 201 saved · 200 replaced (same UTC day) · 409 { error: 'no_tracker' } or
-//     { error: 'not_tracked' } (offer "Add to my keywords", then save again) ·
-//     403 · 400 · 429 · 404 from a site without the route yet.
+//   → 201 { status: 'saved' } · 200 { status: 'replaced' } (the same keyword
+//     and UTC day again) or { status: 'kept' } (the stored reading is newer) ·
+//     409 { error: 'no_tracker' } or { error: 'not_tracked', trackerId } (offer
+//     "Add to my keywords" to that tracker, then save again) · 403 · 400 · 429
+//     (30 a minute) · 404 from a site without the route yet.
+//   The site holds a reading on the person's tracker for `domain` (the exact
+//   host, no subdomain matching) in that market, and `capturedAt` must be within
+//   the last 7 days and at most 5 minutes ahead; `gl` and `hl` left out count
+//   for the account's United States, English tracker.
 // Nothing else is sent: never another result's address, title or snippet.
 //
 // Dual-export pattern (see src/lib/sync-state.js): attaches to
@@ -59,6 +65,7 @@
   const MAX_PAGES = 10;
   const MAX_POSITION = 1000;
   const MAX_PLACE = 120;
+  const MAX_AGE_MS = 7 * 86400000;
 
   // The libraries this one reads are looked up when a function runs, not when
   // this file loads: in the content script serp-keywords.js loads after the
@@ -298,9 +305,17 @@
       return { ok: false, reason: 'invalid' };
     }
 
+    const here = Date.parse(now);
     const at = Date.parse(r.capturedAt);
-    const when = Number.isFinite(at) ? at : Date.parse(now);
+    let when = Number.isFinite(at) ? at : here;
     if (!Number.isFinite(when)) return { ok: false, reason: 'invalid' };
+    // The site takes a page read within the last 7 days and no more than 5
+    // minutes ahead of its clock: a page added a week ago is stale, and a
+    // slightly fast clock is read as now.
+    if (Number.isFinite(here)) {
+      if (when < here - MAX_AGE_MS) return { ok: false, reason: 'stale' };
+      if (when > here) when = here;
+    }
 
     const out = { keyword };
     if (typeof r.gl === 'string' && /^[a-z]{2}$/.test(r.gl)) out.gl = r.gl;
@@ -331,8 +346,9 @@
 
   /**
    * An sbwFetch result as the panel needs it:
-   *   { state: 'saved' } · { state: 'replaced' } · { state: 'no_tracker' } ·
-   *   { state: 'not_tracked' } · { state: 'error', code, retryAfter? }
+   *   { state: 'saved' } · { state: 'replaced' } · { state: 'kept' } ·
+   *   { state: 'no_tracker' } · { state: 'not_tracked', trackerId } ·
+   *   { state: 'error', code, retryAfter? }
    * with code 'forbidden' (a key made before readings existed: Reconnect),
    * 'unauthorized', 'invalid' (400), 'rate_limited' (429), 'not_available'
    * (404: the site has no such route yet), 'unavailable', 'network', 'error'.
@@ -341,11 +357,15 @@
     if (!res) return { state: 'error', code: 'error' };
     const d = res.data && typeof res.data === 'object' ? res.data : {};
     if (res.ok) {
+      if (d.status === 'kept') return { state: 'kept' };
       return res.status === 200 || d.replaced === true || d.status === 'replaced' ? { state: 'replaced' } : { state: 'saved' };
     }
     if (res.status === 409) {
       if (d.error === 'no_tracker') return { state: 'no_tracker' };
-      if (d.error === 'not_tracked') return { state: 'not_tracked' };
+      if (d.error === 'not_tracked') {
+        // The tracker the keyword belongs in, so "Add to my keywords" goes there.
+        return { state: 'not_tracked', trackerId: typeof d.trackerId === 'string' || typeof d.trackerId === 'number' ? d.trackerId : null };
+      }
       return { state: 'error', code: 'error' };
     }
     if (res.status === 404) return { state: 'error', code: 'not_available' };
@@ -365,6 +385,7 @@
     network: { text: 'Offline: the reading was not saved', action: 'retry' },
     not_available: { text: 'Saving readings is not available on SEO Bandwagon yet. Nothing was saved', action: null },
     invalid: { text: 'SEO Bandwagon could not take this reading. Nothing was saved', action: null },
+    stale: { text: 'This page was read more than 7 days ago. Add it again to save a reading. Nothing was saved', action: null },
     not_a_keyword: { text: 'A search with an operator such as site: cannot be saved as a reading', action: null },
     error: { text: 'The reading was not saved', action: 'retry' },
     reloaded: { text: 'SEO Bandwagon was updated. Reload this page to save a reading', action: null }
@@ -377,13 +398,14 @@
   /** What a saved answer says. */
   function savedWords(state, entry, thePlan) {
     const what = entry.offer === 'found' ? `#${entry.position} for ${entry.site}` : `${entry.site} not in ${pagesPhrase(thePlan.pages)}`;
+    if (state === 'kept') return 'A newer reading for this search is already saved for today, so this older one was not kept.';
     if (state === 'replaced') return `Saved again: today’s earlier reading is replaced with ${what}.`;
     return `Saved: ${what}, as your own reading for this place, not as your rank tracker’s check.`;
   }
 
   const TRACK_WORDS = {
     not_tracked: 'This search is not in your rank tracker yet. Add it, then save the reading again.',
-    no_tracker: 'You have no rank tracker yet. Create one on your dashboard, then save the reading again.',
+    no_tracker: 'You have no rank tracker for this site in this country and language. Add the site on your dashboard, then save the reading again.',
     added: 'Added to your rank tracker. Save the reading again.'
   };
 

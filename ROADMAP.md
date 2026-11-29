@@ -435,12 +435,17 @@ says "not available on SEO Bandwagon yet" while the route is missing).
   dropped. `placeName` is Google's footer location line or the place of a
   location chosen in the extension; `signedInToGoogle` is read from the account
   button without its name or address.
-- **Every answer is read:** 201 saved; 200 "Saved again: today's earlier
-  reading is replaced"; 409 `no_tracker` or `not_tracked` offers "Add to my
-  keywords" (the keyword strip's own add flow and consent) and then Save again
-  (the group never resends by itself); 403 "Reconnect to save readings"; 400,
-  429, 401, 503 and offline each have words; 404 "not available on SEO
-  Bandwagon yet", never an error page.
+- **Every answer is read** (the route as the website built it, vault
+  `Active_Sprint_Log` 2026-11-29): 201 `saved`; 200 `replaced` ("Saved again:
+  today's earlier reading is replaced") or `kept` ("a newer reading for this
+  search is already saved for today"); 409 `no_tracker` ("Add the site on your
+  dashboard") or `not_tracked`, which names the tracker and offers "Add to my
+  keywords" to it (the keyword strip's own add flow and consent) and then Save
+  again (the group never resends by itself); 403 "Reconnect to save readings";
+  400, 429 (30 a minute), 401, 503 and offline each have words; 404 "not
+  available on SEO Bandwagon yet", never an error page. The site takes a page
+  read in the last 7 days, so an older one says "Add it again"; the site must be
+  one of the account's trackers in that market, by its exact host.
 - **Policy.** The extension adds nothing automatic: a person opens each page
   and adds each page by hand, nothing fetches Google, and the only message
   sent without a click is whether a reading could be saved (read from

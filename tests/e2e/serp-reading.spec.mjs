@@ -20,7 +20,7 @@
 //      the route's fields, never a result's title or another result's address.
 //   6. Withdrawing the yes in Options: the page asks again and sends nothing.
 //   7. A not-found reading goes with a null position and address.
-//   8. Every answer: replaced (200), a key without the scope (403), rate
+//   8. Every answer: replaced and kept (200), a key without the scope (403), rate
 //      limited, no route yet (404), refused (400), offline, and the 409s, which
 //      offer "Add to my keywords" (its own yes) and then Save again.
 //   9. Page 2 alone: no save, the page to add is named; with page 1 added, the
@@ -79,13 +79,14 @@ test('rank reading: the group, the yes, the one request, every answer, page 2', 
       if (url.pathname === '/api/v1/keywords/readings') {
         readingCalls.push({ body: JSON.parse(req.postData() || '{}'), auth: req.headers().authorization });
         if (mode === 'offline') return route.abort('internetdisconnected');
-        if (mode === 'replaced') return json(200, { replaced: true });
+        if (mode === 'replaced') return json(200, { status: 'replaced', trackerId: 'trk_1', keyword: QUERY, date: '2026-11-29', found: true, position: 1 });
+        if (mode === 'kept') return json(200, { status: 'kept', trackerId: 'trk_1', keyword: QUERY, date: '2026-11-29', found: true, position: 1 });
         if (mode === 'forbidden') return json(403, { error: 'insufficient_scope', required: 'readings' });
         if (mode === 'rate_limited') return json(429, { error: 'rate_limited' }, { 'Retry-After': '30' });
         if (mode === 'no_route') return json(404, { error: 'not_found' });
         if (mode === 'invalid') return json(400, { error: 'invalid', details: { position: 'must be 1 or more' } });
-        if (mode === 'not_tracked') return json(409, { error: 'not_tracked' });
-        if (mode === 'no_tracker') return json(409, { error: 'no_tracker' });
+        if (mode === 'not_tracked') return json(409, { error: 'not_tracked', trackerId: 'trk_9', keyword: QUERY, message: 'This site is tracked, but not for this search.' });
+        if (mode === 'no_tracker') return json(409, { error: 'no_tracker', message: 'You have no rank tracker for this site in this country and language.' });
         return json(201, { id: 'rd_1' });
       }
       if (url.pathname === '/api/v1/keywords') {
@@ -230,11 +231,19 @@ test('rank reading: the group, the yes, the one request, every answer, page 2', 
       expect(readingCalls).toHaveLength(2);
     });
 
-    await test.step('replaced the same UTC day', async () => {
+    await test.step('replaced the same UTC day (200 `replaced`)', async () => {
       mode = 'replaced';
       await open();
       await save(SITE).click();
       await expect(statusOf(SITE)).toContainText(`Saved again: today’s earlier reading is replaced with #${position} for ${SITE}.`);
+    });
+
+    await test.step('kept (200): a newer reading for the day is already saved, and the button is done', async () => {
+      mode = 'kept';
+      await open();
+      await save(SITE).click();
+      await expect(statusOf(SITE)).toContainText('A newer reading for this search is already saved for today, so this older one was not kept.');
+      await expect(save(SITE)).toHaveText('Saved');
     });
 
     for (const [name, answer, words] of [
@@ -266,7 +275,8 @@ test('rank reading: the group, the yes, the one request, every answer, page 2', 
       await rowFor(SITE).getByRole('button', { name: 'Add to my keywords' }).click();
       await expect(statusOf(SITE)).toHaveText('Added to your rank tracker. Save the reading again.');
       expect(addCalls).toHaveLength(1);
-      expect(addCalls[0]).toMatchObject({ keyword: QUERY });
+      // The 409 named the tracker: the add goes to it without asking which.
+      expect(addCalls[0]).toMatchObject({ keyword: QUERY, trackerId: 'trk_9' });
       const before = readingCalls.length;
       mode = 'saved';
       await save(SITE).click();
@@ -278,8 +288,8 @@ test('rank reading: the group, the yes, the one request, every answer, page 2', 
       mode = 'no_tracker';
       await open();
       await save(SITE).click();
-      await expect(statusOf(SITE)).toContainText('You have no rank tracker yet. Create one on your dashboard, then save the reading again.');
-      await rowFor(SITE).getByRole('button', { name: 'Create a rank tracker' }).click();
+      await expect(statusOf(SITE)).toContainText('You have no rank tracker for this site in this country and language. Add the site on your dashboard, then save the reading again.');
+      await rowFor(SITE).getByRole('button', { name: 'Add the site on your dashboard' }).click();
       // The tab is the dashboard's (read from the browser: whether a route sees an
       // extension-opened tab's navigation depends on the Chromium build).
       await expect.poll(() => worker.evaluate(async () => (await chrome.tabs.query({})).some((t) => /seobandwagon\.com\/dashboard\/rank-tracker/.test(t.url || t.pendingUrl || '')))).toBe(true);
