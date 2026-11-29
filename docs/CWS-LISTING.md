@@ -437,7 +437,18 @@ with the reasoning behind each:
   `seobandwagon.com` only — never to any other host, never to a page being
   analyzed.
 - **Personal communications — No.**
-- **Location — No.**
+- **Location — No** up to 1.14.0. **Yes from 1.15.0.** After the user says
+  yes to rank readings, and only on a click of Save in the results panel's
+  Rank reading group, the place name Google lists for that search, as Google
+  shows it (the location line in the results page's footer, such as a city or
+  ZIP code, or the place of a location the user chose with the extension's
+  Location control), goes with the reading to `seobandwagon.com`, so a
+  reading is never mistaken for another place's. The extension never asks the
+  browser for the user's location. Also from 1.15.0, under Web history and
+  Website content: the search, its Google country and language, the time, the
+  listed site, its position and page address, the page numbers covered and
+  whether the user was signed in to Google, on that same click; never another
+  result's address, title or snippet.
 - **Web history — Yes.** Each synced capture carries the URL and timestamp of
   a page the user chose to analyze. (Until 1.10.2 the results overlay also
   sent the bare domain names of the results shown on a Google results page;

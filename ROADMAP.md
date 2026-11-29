@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.14.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.15.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -291,7 +291,23 @@ website work.
 - [x] Moved from the popup release (1.16.0, now 1.19.0): issues by severity, jump to section, Copy issues, the grade with what the score measures
 - [x] No permission, host or data flow; install warning measured unchanged (`getPermissionWarningsByManifest`)
 
+### 1.15.0: save a rank reading from the results page (new 2026-11-29)
+The free live rank check (owner, 2026-11-29: "Live rank check is on free but
+the user does it with the extension"; "Yes, start both", the extension's half
+and the website's route). Until now the extension marked a listed site with its
+position on a results page opened by hand and sent none of it, and said
+nothing when the site was absent. Plan `Rank_Tracker_D1_And_Packs_Plan`, vault
+`Extension_Live_Rank_Check_Demo_2026-11`; a reading is one person's page for
+their place, never the tracker's US desktop position
+(`Extension_vs_DataForSEO_Rank_Readings_2026-11`).
+- [x] A "Rank reading" group in the results panel with a site under Your sites: "Save #N for <site>" or "Save: <site> not in pages 1 to N", per site, on a click only; the position is Collect's exact absolute one (page 1 alone counts), and one that is not exact is not offered (`src/lib/serp-reading.js`; the worker's `peek` adds the open page to Collect's pages without storing it)
+- [x] A listed site that is not in the results says so: "<site> is not in these N results", in the panel and the popup
+- [x] Its own consent flow, `rankReading`: off until the person says yes (the group's first-use disclosure, or Options), withdrawable in Options, listed on Your data
+- [x] `saveReading` in `src/lib/api.js` (POST `/api/v1/keywords/readings`, key scope `readings`, 403 shows Reconnect), routed through the worker next to the keyword handlers; a 409 offers "Add to my keywords", then Save again
+- [ ] Website: the route and scope (keepkalm/platform; owner's step to merge), `seobandwagon.com/privacy` and the dashboard's Location answer (the place name), before the store submission
+
 ### 1.15.0: onboarding after feature releases (the first half of 1.14.0 until 2026-11-17)
+*Renumbering pending (owner): the rank reading shipped as 1.15.0 on 2026-11-29, so this release and each one after it takes the next number. The headings below are not changed yet.*
 The approved design (vault `Extension_Onboarding_And_Fixes_Design`, part 3),
 split on 2026-11-17 (owner) so it waits only on website part 1, the onboarding
 page, live since 2026-10-23. The opt-in to record how Google shows the user's
@@ -374,6 +390,72 @@ AI citation and entity analysis beyond 1.16.0's structured-data checks
 after 2.0.0 and built on the AI Overview study's results (owner, 2026-11-17).
 
 ---
+
+## Changelog — v1.15.0 (2026-11-29)
+
+Save a rank reading: the extension's half of the free live rank check. A
+person opens a Google results page by hand, lists their site in Options, and
+saves where it stands, on a click and after its own yes. The website's route
+is a sibling PR in keepkalm/platform; the two merge in either order (the group
+says "not available on SEO Bandwagon yet" while the route is missing).
+
+- **The Rank reading group** (`src/overlay/serp-overlay.js`, the words and the
+  numbers in `src/lib/serp-reading.js`): shown when "Your sites" has an entry;
+  one row for each listed site with a button, "Save #N for <site>" when the
+  site is on the pages covered, "Save: <site> not in pages 1 to N" ("page 1"
+  for one page) when it is not.
+  - The position is `Absolute position` from Collect, never recounted:
+    the worker's new `peek` op (`serpCollectHandle`) adds the open page to the
+    pages added so far and combines them without storing anything. Page 1 alone
+    counts. If an earlier page was skipped the position is not exact, so no
+    save is offered and the group says "Add page 1 to save a reading, so the
+    position is exact." A "not in pages 1 to N" claim needs every page from 1
+    to N, and every result's site readable, or it is not offered either.
+  - The address sent is the ranking page's own, and only on the listed site;
+    null when Google hid the page behind a redirect (`urlResolved: false`).
+  - A search with an operator (`site:`) is no keyword: "cannot be saved as a
+    reading".
+- **A site that is absent says so.** "<site> is not in these N results" in the
+  group and in the popup (`serpStatus` gains `ownAbsent`; `featuresHtml` prints
+  the first three), where the popup printed nothing for it before.
+- **Consent.** A new flow, `rankReading` (`src/lib/consent.js`): its own yes,
+  version 1, Firefox's `searchTerms` and `websiteContent`, no switch beside it.
+  Asked in the group's disclosure on first Save (the worker's `serpReadingAccept`
+  for a trusted click) or by "Save rank readings to my account" in Options
+  (card `#rank-reading`); withdrawn there ("Stop saving rank readings"); a row
+  on Your data with its words, and a "Rank readings you save" row for what the
+  site keeps. The disclosure's words are `SBWSerpReading.DISCLOSURE`, and a
+  test keeps them the same as the consent table's.
+- **The send.** `SBW.saveReading` (`src/lib/api.js`) short-circuits with no key.
+  `src/lib/serp-reading-service.js` (worker): no key, no yes, nothing sent; the
+  body is cleaned by `SBWSerpReading.body()` to exactly `keyword`, `gl`, `hl`
+  (left out when unknown), `domain`, `found`, `position`, `url`, `pages`,
+  `capturedAt`, `placeName`, `signedInToGoogle`, so a title or snippet cannot
+  ride along; one POST, once, per click; an answer for another account is
+  dropped. `placeName` is Google's footer location line or the place of a
+  location chosen in the extension; `signedInToGoogle` is read from the account
+  button without its name or address.
+- **Every answer is read:** 201 saved; 200 "Saved again: today's earlier
+  reading is replaced"; 409 `no_tracker` or `not_tracked` offers "Add to my
+  keywords" (the keyword strip's own add flow and consent) and then Save again
+  (the group never resends by itself); 403 "Reconnect to save readings"; 400,
+  429, 401, 503 and offline each have words; 404 "not available on SEO
+  Bandwagon yet", never an error page.
+- **Policy.** The extension adds nothing automatic: a person opens each page
+  and adds each page by hand, nothing fetches Google, and the only message
+  sent without a click is whether a reading could be saved (read from
+  storage, nothing leaves the browser). No test queries Google.
+- **Store.** `CHROMEWEBSTORE.md`: the Data Collection table and its road row,
+  the Version History row and Submission F's texts (one answer changes:
+  Location, for the place name); `docs/CWS-LISTING.md` §5. Not submitted:
+  that is the owner's step, after `seobandwagon.com/privacy` says it.
+- **Tests.** `tests/unit/serp-reading.test.js` (the plan, the body, every
+  answer, the page readers, the words), `tests/unit/serp-reading-overlay.test.js`
+  (the group, the click rules, the consent flow, every answer, the popup line),
+  `tests/e2e/serp-reading.spec.mjs` (a real browser, saved Google pages, a
+  stubbed site), and additions to the consent, API and Your data tests.
+- No permission, host or content-script match changes; the overlay's content
+  script gains one library.
 
 ## Changelog — v1.14.0 (2026-11-17)
 

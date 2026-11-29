@@ -142,3 +142,33 @@ describe('SBW.keywordMetrics and SBW.addKeyword (1.13.0)', () => {
   });
 });
 
+
+describe('SBW.saveReading (1.15.0)', () => {
+  const body = { keyword: 'crm', domain: 'me.example', found: true, position: 2, url: 'https://me.example/p', pages: [1], capturedAt: '2026-11-29T18:00:00.000Z', placeName: null, signedInToGoogle: null };
+
+  it('posts the one reading to /v1/keywords/readings with the key', async () => {
+    chromeWith({ local: { sbwKeyStatus: 'valid' } });
+    globalThis.fetch.mockResolvedValue({ ok: true, status: 201, json: async () => ({}), headers: { get: () => null } });
+    expect(await SBW.saveReading(body)).toMatchObject({ ok: true, status: 201 });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('https://seobandwagon.com/api/v1/keywords/readings');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer sbw_test');
+    expect(JSON.parse(init.body)).toEqual(body);
+  });
+
+  it('sends nothing without a key', async () => {
+    chromeWith({ apiKey: '' });
+    expect(await SBW.saveReading(body)).toMatchObject({ code: 'no_key' });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('a key without the readings scope answers 403: "forbidden"; a 409 is "conflict" with its error in data', async () => {
+    chromeWith();
+    globalThis.fetch.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: 'insufficient_scope', required: 'readings' }), headers: { get: () => null } });
+    expect(await SBW.saveReading(body)).toMatchObject({ ok: false, code: 'forbidden' });
+    globalThis.fetch.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: 'not_tracked' }), headers: { get: () => null } });
+    expect(await SBW.saveReading(body)).toMatchObject({ ok: false, code: 'conflict', data: { error: 'not_tracked' } });
+  });
+});
