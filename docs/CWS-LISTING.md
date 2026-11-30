@@ -1,6 +1,12 @@
-# Chrome Web Store listing text — next submission: F (1.14.0, with 1.15.0)
+# Chrome Web Store listing text — next submission: G (after 1.15.0)
 
 The listing text for the next store submission, kept current with `main`.
+**2026-11-30:** submission F (1.14.0 with 1.15.0) is in review, submitted as
+a staged publish (run `46486344983`; "Published now: PUBLISHED (1.13.10)").
+Its dashboard changes: Location ticked (§5) and a short test-instructions
+text. **The dashboard's Test instructions field takes 500 characters**
+(owner, 2026-11-30): §7 is the long reference, not the text to paste; what
+was pasted is in `CHROMEWEBSTORE.md` under "Submission F's texts".
 **2026-11-18:** the store serves 1.13.10 (submission E, published; Google's
 update server served 1.13.10 that day). Nothing is in review.
 **2026-11-17, 1.14.0** (the first run; it goes with 1.15.0 as submission F):
@@ -701,6 +707,11 @@ blocks within the store's limit by dropping the oldest lines first.
 
 ## 7. Reviewer test notes
 
+The dashboard's Test instructions field takes 500 characters (owner,
+2026-11-30), so this section is the reference behind that text, not the text
+itself: write each submission's short text from it, under 500 characters, and
+record it with that submission's texts in `CHROMEWEBSTORE.md`.
+
 On a first install one tab opens at our welcome page
 (`https://seobandwagon.com/seo-chrome-extension/welcome`); an update opens
 nothing. Removing the extension opens a one-question survey page on
@@ -798,6 +809,14 @@ use only `activeTab` and `scripting`, which the features below also exercise.
   there, Send to study (a real click) posts that results page's CSV export,
   without figures or keyword data, to the study, and Google stopped me posts
   a stop record. Figures and keyword data are off in that tab.
+- **Rank reading (1.15.0)**: in the extension's Settings, under Google
+  results, list a site under Your sites and search Google for a term it
+  ranks for. The panel on the results page has a Rank reading group: 'Save
+  #N for <site>', or 'Save: <site> not in page 1' when it is absent. Nothing
+  is sent until you click Save, and the first click asks 'Save rank readings
+  to your account?' with exactly what is sent; without an account it says
+  Connect free. Page 2 offers a save only after page 1 was added with 'Add
+  page 1'.
 - An API key (free to create at seobandwagon.com) is only needed for the
-  figures, keyword data and AI Overview study in the overlay and to sync captures/citations/
+  figures, keyword data, rank readings and AI Overview study in the overlay and to sync captures/citations/
   link-building data — every other feature above works fully signed out.
