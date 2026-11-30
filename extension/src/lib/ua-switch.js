@@ -131,9 +131,16 @@
   // rule a tab, numbered from the tab's id, and a tab id can be most of the
   // way to the largest id Chrome takes (seen on the Linux runner), so the sum
   // was refused and "View as" failed there. An allow rule changes nothing by
-  // itself, so it needs no tab: it only keeps this extension's own header
-  // rules off Google's hosts. The worker's block rule for its own requests
-  // (priority 3) outranks it.
+  // itself, so it needs no tab of its own: it only keeps this extension's
+  // header rules off Google's hosts.
+  //
+  // For tabs only (`excludedTabIds: [-1]`). An allow rule outranks every
+  // lower-priority rule of this extension, the block rules that guard the
+  // worker's own requests included, and the pattern also matches a name such
+  // as google.lvh.me, which is this computer. Left open to requests with no
+  // tab, it would have let Analyze on Google be sent to a local address past
+  // SBWSerpPageCheck.localBlockRules. The worker's requests have no tab, so
+  // this rule never sees them and no guard of theirs can be outranked.
   const GOOGLE_HOSTS_FILTER = '^https?://([a-z0-9-]+\\.)*google\\.[a-z]{2,3}(\\.[a-z]{2,3})?\\.?(:[0-9]+)?([/?#]|$)';
   const GOOGLE_ALLOW_RULE_ID = 4799;
 
@@ -142,7 +149,7 @@
       id: GOOGLE_ALLOW_RULE_ID,
       priority: 2,
       action: { type: 'allow' },
-      condition: { regexFilter: GOOGLE_HOSTS_FILTER, resourceTypes: RESOURCE_TYPES }
+      condition: { regexFilter: GOOGLE_HOSTS_FILTER, excludedTabIds: [-1], resourceTypes: RESOURCE_TYPES }
     };
   }
 

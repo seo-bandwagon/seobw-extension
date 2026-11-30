@@ -459,7 +459,7 @@ day submission F went to review as 1.15.0, so it is not in F: it goes with
 the submission after it.
 - [x] The worker has one `fetch`, `ownFetch`, and it refuses a Google search address before anything is sent: Google's search, redirect and ad-click paths on its search hosts, and any other Google address that carries a search (`SBWLinkCheck.isGoogleSearch`). Link Check files such a link under "Can't check", Hreflang reads it as an alternate it could not reach, Rendering says "A Google search page is never fetched". A Google page that is not a search, such as a Maps listing, is checked as before
 - [x] A link that redirects to a Google search (a `g.co/kgs/…` link is one) is stopped on the hop: a session rule, in place from the moment the worker starts, blocks the worker's own requests (no tab) to those paths (`SBWSerpPageCheck.googleSearchBlockRule`), and every request waits for it. The worker notes its own redirect hops (`webRequest.onBeforeRedirect`, observe-only), so Link Check says "Can't check" for that link and not "broken"
-- [x] "View as" leaves Google's hosts alone: one rule, for every tab and with an id of its own, allows every request to a Google host as it is, at a priority above any tab's User-Agent rule (`SBWUaSwitch.googleAllowRule`). The worker puts it in place as it starts, and again with each tab's rule in the same call
+- [x] "View as" leaves Google's hosts alone: one rule, for tabs only and with an id of its own, allows every request to a Google host as it is, at a priority above any tab's User-Agent rule (`SBWUaSwitch.googleAllowRule`). The worker puts it in place as it starts, and again with each tab's rule in the same call
 - [x] A test fails on any other raw `fetch` in a shipped file (`tests/unit/google-guard.test.js`), and an end-to-end spec reads both rules back from Chrome's own matcher and checks a link that redirects to a search, with every host but the local server unreachable (`tests/e2e/google-guard.spec.mjs`, on every pull request)
 - [x] No permission, host or data flow; the manifest's permissions and hosts are 1.15.0's, so the install warning is unchanged. Two permission justifications gain a use: `CHROMEWEBSTORE.md`, "Texts for the submission after F (1.15.1)"
 
@@ -605,6 +605,15 @@ there. No screen offered either on a results page; nothing else stopped them.
   The worker adds it as it starts, and `rulesFor(tabId, ua)` returns it with
   the tab's rule so the two go in in one call. It stays when a tab goes back
   to Default: by itself it changes nothing.
+- **Caught by the commit's security review, before the merge:** as first
+  corrected, that allow rule had no tab condition. An allow rule outranks
+  every lower-priority rule of the extension, and its pattern also matches
+  names that are this computer (`google.lvh.me`, `google.nip.io`,
+  `google.lan`), so during Analyze on Google it would have outranked
+  `localBlockRules` (priority 1) for the worker's own request to such a name.
+  It is for tabs only now (`excludedTabIds: [-1]`), so it never meets a
+  request with no tab; a unit test holds that, and the end-to-end spec asks
+  Chrome's matcher about those three names with the local guard in place.
 - **Caught by CI before the merge:** the first build numbered that rule from
   the tab's id (400000000 + the id). A tab id on the Linux runner was large
   enough for the sum to pass 2^31 - 1; Chrome refused the rule ("expected

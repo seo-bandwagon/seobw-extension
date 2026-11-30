@@ -107,8 +107,8 @@ describe('the rule that blocks the worker\'s own requests to Google\'s search pa
     expect(rule.action).toEqual({ type: 'block' });
     expect(rule.condition.tabIds).toEqual([-1]);
     expect(rule.condition.resourceTypes).toEqual(['xmlhttprequest', 'other']);
-    // The rule that keeps "View as" off Google's hosts allows every request
-    // to them, this one's too; the higher priority wins, so this must have it.
+    // Above the rule that keeps "View as" off Google's hosts, which is for
+    // tabs only and never meets a request with no tab.
     expect(rule.priority).toBeGreaterThan(UaSwitch.googleAllowRule().priority);
   });
 
@@ -224,6 +224,23 @@ describe('"View as" leaves Google\'s hosts alone', () => {
     expect(skip.id).toBe(UaSwitch.GOOGLE_ALLOW_RULE_ID);
     expect(skip.condition.tabIds).toBeUndefined();
     expect(UaSwitch.rulesFor(5, UA)[1]).toEqual(UaSwitch.rulesFor(77, UA)[1]);
+  });
+
+  // An allow rule outranks every lower-priority rule of the extension. The
+  // rules that guard the worker's own requests are for requests with no tab
+  // (tab -1): the local addresses Analyze must never reach, and Google's
+  // search paths. This one's pattern also matches names that are this
+  // computer (google.lvh.me, google.nip.io, google.lan), so it must never
+  // meet a request with no tab.
+  it('it is for tabs only, so it can never outrank a guard on the worker\'s own requests', () => {
+    const skip = UaSwitch.googleAllowRule();
+    expect(skip.condition.excludedTabIds).toEqual([-1]);
+    const guards = PageCheck.localBlockRules().concat(PageCheck.googleSearchBlockRule());
+    guards.forEach((guard) => expect(guard.condition.tabIds).toEqual([-1]));
+    // The names are real: the pattern does match them, which is why the
+    // exclusion is what holds, not the pattern.
+    const pattern = new RegExp(skip.condition.regexFilter, 'i');
+    ['http://google.lvh.me/', 'http://google.nip.io/admin', 'http://google.lan/'].forEach((url) => expect(pattern.test(url)).toBe(true));
   });
 
   // Chrome refuses a rule id past 2^31 - 1 ("expected integer, found

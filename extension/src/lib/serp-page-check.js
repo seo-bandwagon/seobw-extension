@@ -159,8 +159,8 @@
    * hop a fetch can't see, a link that redirects there. It never touches a
    * tab: a person's own search, and a search the person opens from the
    * extension, are a tab's requests. Priority 3, above the allow rule that
-   * keeps "View as" off Google's hosts (src/lib/ua-switch.js, priority 2,
-   * every tab and none): the higher priority wins, so this still blocks.
+   * keeps "View as" off Google's hosts (src/lib/ua-switch.js, priority 2),
+   * which is for tabs only and so never meets a request with no tab.
    */
   const GOOGLE_RULE_ID = 4800;
   const GOOGLE_SEARCH_FILTER = '^https?://(www\\.)?google\\.[a-z]{2,3}(\\.[a-z]{2,3})?\\.?(:[0-9]+)?/(search|url|goto|imgres|aclk|sorry)([/?#]|$)';

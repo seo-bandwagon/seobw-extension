@@ -94,9 +94,8 @@ test('the worker never requests a Google search address, and "View as" leaves Go
       await expect.poll(ruleIds).toContain(4799);
       expect(await matched({ url: GOOGLE_SEARCH, type: 'xmlhttprequest', tabId: -1 })).toEqual([4800]);
       expect(await matched({ url: 'https://www.google.co.uk/url?q=https://example.com/', type: 'xmlhttprequest', tabId: -1 })).toEqual([4800]);
-      // A Google page that is not a search is not blocked (what matches is
-      // the rule that keeps header rules off Google), nor is any other site.
-      expect(await matched({ url: 'https://www.google.com/maps/place/Acme/@47.6,-122.3,17z', type: 'xmlhttprequest', tabId: -1 })).toEqual([4799]);
+      // A Google page that is not a search, and any other site: no rule.
+      expect(await matched({ url: 'https://www.google.com/maps/place/Acme/@47.6,-122.3,17z', type: 'xmlhttprequest', tabId: -1 })).toEqual([]);
       expect(await matched({ url: 'https://example.com/search?q=x', type: 'xmlhttprequest', tabId: -1 })).toEqual([]);
       // A person's own search is a tab's request: never blocked. What matches
       // is the rule that keeps the extension's own header rules off Google.
@@ -153,6 +152,22 @@ test('the worker never requests a Google search address, and "View as" leaves Go
       expect(after).not.toContain(setId);
       expect(after).toEqual(expect.arrayContaining([4799, 4800]));
       await page.close();
+
+      // The rule that keeps "View as" off Google is for tabs only. Its
+      // pattern also matches a name that is this computer, and an allow rule
+      // outranks a lower block rule: with Analyze's guard on local addresses
+      // in place, the worker's own request there is still blocked.
+      const localIds = await worker.evaluate(async () => {
+        const rules = SBWSerpPageCheck.localBlockRules();
+        await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: rules.map((r) => r.id), addRules: rules });
+        return rules.map((r) => r.id);
+      });
+      for (const url of ['http://google.lvh.me/', 'http://google.nip.io/admin', 'http://google.lan/']) {
+        const hit = await matched({ url, type: 'xmlhttprequest', tabId: -1 });
+        expect(hit, url).toHaveLength(1);
+        expect(localIds, url).toContain(hit[0]);
+      }
+      await worker.evaluate((ids) => chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids }), localIds);
 
       // A tab id most of the way to the largest id Chrome takes: its rules
       // go in and come out, as they did not when one was numbered from it.
