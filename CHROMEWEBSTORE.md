@@ -644,6 +644,12 @@ listing.
 
 ## Microsoft Edge Add-ons (Partner Center)
 
+**On hold (owner, 2026-11-30):** "Edge is on hold, we can't figure out how to
+submit and it's not large enough of an audience to worry about." Nothing was
+uploaded. The fields below stay as written for the day it is taken up again;
+the Edge package still builds and is still checked (ROADMAP.md, "Review of
+2026-11-30").
+
 The first submission is **1.13.6's Edge package**, `seo-bw-extension-edge-1.13.6.zip`
 from GitHub release `v1.13.6` (Release attaches it once 1.13.6 is merged and
 released), or `npm run zip -- --target edge` from that commit. Fields as

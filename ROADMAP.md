@@ -52,6 +52,11 @@ against the code at `292686a`, the website at `39817892` and the live
 database, 2026-10-23), the competitor benchmark and every decision are in the
 SEO Bandwagon vault, `03_Wiki/Extension_Roadmap_To_2_0_Design.md`.
 
+**Reviewed 2026-11-30:** Edge is on hold (owner), the rank reading was checked
+against Google's and the store's rules, the work left to 2.0.0 was sized line
+by line, and the AI search features were placed ahead of 2.0.0. See "Review of
+2026-11-30" below, before 1.10.2.
+
 The releases below are in shipping order, and a version number never goes
 back: if one release's website work is late, it and the ones after it wait.
 Within each stage the Google results page comes first, then the account, then
@@ -77,7 +82,10 @@ and rank-drops new tab first, so the patches start at 1.10.2 and the minors at
 the Firefox one, linted, from 1.13.10 on. **Edge is listed before 2.0.0**
 (owner, 2026-11-06): its first upload is 1.13.6's Edge package, because Edge
 Add-ons certification takes up to seven business days ("None of the upcoming
-features are that critical and we can have 2.0.0 launched on all"). Every release also updates `CHROMEWEBSTORE.md`,
+features are that critical and we can have 2.0.0 launched on all"). **On hold
+since 2026-11-30** (owner: "Edge is on hold, we can't figure out how to submit
+and it's not large enough of an audience to worry about"): nothing was
+uploaded, and Edge is no part of 2.0.0. Every release also updates `CHROMEWEBSTORE.md`,
 `docs/CWS-LISTING.md` where a store text changes, `MANUAL_SMOKE_TEST.md` §8,
 and the website's `extension-roadmap.ts`.
 
@@ -134,6 +142,141 @@ Google pages for every layout (featured snippet, local pack, shopping, top
 stories, forums, `udm=web`, signed-out AI Overview, a non-English Google,
 mobile) and real Search Console pages; an e2e Copy check without a clipboard
 grant. The coverage report (#74) is in 1.13.8 (owner, 2026-11-06; 1.13.7 until the audit's fixes took that number).
+
+### Review of 2026-11-30: Edge on hold, the rank reading against Google's rules, the work left to 2.0.0, and where the AI search features go
+
+Owner, 2026-11-30, asking for a review of the codebase and of this roadmap:
+"AI Visibility, AEO/GEO has a place in this extension after we get it to 2.0.0
+in the roadmap. We may need to move that up, or sprint to 2.0.0. I don't think
+we are far off"; "Edge is on hold, we can't figure out how to submit and it's
+not large enough of an audience to worry about"; "We need to make sure that
+our rank tracking feature works and that it complies fully with Google's terms
+of service for saving search results and 'scraping'". What was read, run and
+measured is in the SEO Bandwagon vault, `03_Wiki/Extension_Review_2026-11-30.md`.
+Everything marked *proposed* below is the review's and waits for the owner.
+
+**Ruled: Edge is on hold** (owner, above). Nothing is submitted to Microsoft
+Edge Add-ons, `scripts/edge-publish.mjs` is not written, and Edge is no part of
+2.0.0. This replaces "Edge is listed before 2.0.0" (2026-11-06) and Edge's half
+of the 2.0.0 launch line (2026-10-31). The Edge package still builds and is
+still checked (`check:zip`, `tests/unit/build-targets.test.js`): that costs
+nothing, and it is what keeps one browser's name out of the strings every
+package shares (the review's call; say so if the build should go too).
+
+**The code.** 32,176 lines of shipped JavaScript and no runtime dependency,
+2,532 unit and integration tests in 95 files and 13 end-to-end specs, 61.6% of
+statements covered. Its weight is on Google's markup:
+`src/overlay/serp-overlay.js` (2,404 lines), the worker (2,043) and
+`src/lib/serp.js` (1,757) are the three largest files, and the saved real
+pages for the layouts not yet covered (the Tooling item above; local pack and
+mobile are the two with no saved page) are what a correct position on those
+layouts rests on.
+
+**How much work is left to 2.0.0** (owner, 2026-11-30: "What I am asking for
+is how much work we have to get to 2.0.0"). Every open line below was read
+against the extension at `cec6f1c` and the website at `b5c5e8b1`. Small is
+about 150 shipped lines or fewer, medium 150 to 600, large more than 600 (the
+rank reading, 1,126 lines, is one large). The row-by-row reading is in the
+vault page.
+
+| Release | Extension: small / medium / large | On the website, not built | What waits on it |
+|---|---|---|---|
+| Onboarding after feature releases | 2 / 0 / 0 | Nothing: the welcome page already reads `ref=update` and asks for `status` | Nothing |
+| GEO | 4 / 3 / 0 | Nothing | Nothing |
+| Your site in the extension | 3 / 3 / 1 | Medium: a key scope and routes for Search Console and Analytics (the Google libraries exist; the analyses are reachable only through the MCP server) | All of it but the Search Console row actions |
+| AI-written fixes | 1 / 2 / 1 | Large: no model is called anywhere on the site yet, and there is no explanation route, title writer or table for recorded titles | The explanation and the title check |
+| The popup, complete | 11 / 4 / 1 | Medium: a field Core Web Vitals route, which this page never listed | That one item. The analyzer already computes the social tags, keyword density, n-grams and page weight; nothing shows them |
+| History and reports | 1 / 3 / 0 | Medium: paging, delete, an exact-address summary and a page for each capture | Only the links to the site |
+| Citations, complete | 7 / 3 / 0 | Large: a campaign runs inside its request, with no queue, cleanup, plan gate, delete, "unverified" status, served directory list or proof upload. Medium: a failed scan is saved as "No listing found" and a rerun duplicates rows | Undo, the directory list, proof |
+| 2.0.0 | 4 / 2 / 0 | Large: Link Building's scoring and journalist discovery start only from command-line scripts, for the admin account. Medium: one key per device | The Link Building queue, Connect's revoke |
+| **All eight** | **33 / 17 / 3** | **3 large, 5 medium** | 12 of the 53 extension items |
+
+- *The extension:* 53 items, about 12,000 shipped lines by the middle of each size, where the five weeks from 1.10.0 to 1.15.0 added 17,308 in 20 releases. Two thirds of that stretch again. 41 of the 53 wait on nothing
+- *The website:* three subsystems and five medium pieces, none started. This is what sets the date, and the same repo is carrying the rank tracker's D1 and packs plan. Its pace was not measured here
+- *The owner:* three store submissions (the last two reviews took a day each), the listing with screenshots and video, the full check by hand, local pack and mobile pages saved from a real browser, the model key and its spend limit, and the AMO listing
+- *Corrected while counting:* the website lines of 1.13.0 and 1.13.3 are built and are checked off below; of "Website, now" above, Link Building's spend is already scoped to the caller and Connect already keeps `callbackUrl`
+
+A proposal made earlier the same day, to reach 2.0.0 sooner by moving five
+releases after it, is withdrawn (owner: "That's just moving the version
+number. That's not important at all").
+
+**Determination: the AI search features do not wait for 2.0.0** (owner,
+2026-11-30: "make a determination about where our AIO features belong on the
+roadmap"). It is the review's, and it stands on the owner's merge of this
+change. It replaces "after 2.0.0" (2026-11-17) for step 2 only.
+
+| Step | What | Extension | Website | Where |
+|---|---|---|---|---|
+| 1 | The GEO page checks, with one line added on Google: whether a listed site is among the AI Overview's sources | 4 small and 3 medium, and 1 small | Nothing | The next feature release, where GEO already was |
+| 2 | The AI Overview reading: that fact saved to the account on a click, after its own yes | Medium: the rank reading's parts | Medium: a route and a table beside `extension_readings` | The release after GEO, ahead of "your site" |
+| 3 | AI visibility across ChatGPT, Perplexity and Gemini | Small: showing the account's figures | Large, and nothing exists: no table, route, schedule, page or chosen data source | After 2.0.0, when the website has it. It is a website product the extension shows, not one it collects for |
+| 4 | Any AI score, and any claim about what gets a page cited | | | After the study's analysis (from 2027-03-15), as ruled 2026-11-17 |
+
+- *Why ahead:* 2.0.0 is two thirds of the last five weeks again in the extension and three website subsystems besides, and what it waits on is citations, Link Building and the AI-written fixes. Steps 1 and 2 need nothing, then one medium route. Holding them behind that would put last the feature the professional review named a core differentiator and the owner asked to have built in (2026-11-17)
+- *Why these two:* the extension already reads the AI Overview and its sources in a person's own browser (1.13.2, 1.13.3), as that person was shown it; a checker that fetches the page can get it unloaded (6 of 31 page ones in one DataForSEO run, vault `Pipeline_Execution_Trace`, 2026-09-30)
+- *Step 2's gate:* the study pilot's check of the export's sources against the screen (the open owner line of 1.13.3) passes first, since a wrong "not cited" saved to an account is worse than none
+- *Step 2's limits:* never the AI Overview's text (Google's terms, effective 2026-07-30, bar using AI-generated content from its services to develop machine-learning models), never another source's address, and only a page a person opened
+- *Step 3, noted:* seobandwagon.com/ai-seo already offers "AI Citation Tracking" across ChatGPT, Perplexity and Google AI Overviews, and nothing behind it exists (website `b5c5e8b1`)
+
+**The rank reading, checked 2026-11-30.** *It works against everything but a
+real account.* The reading and Collect end-to-end specs pass in Chromium (2 of
+2). The website's route answers (401 without a key, where a made-up path gets
+404), and its schema takes the same eleven fields and the same limits the
+extension sends, read side by side at website `b5c5e8b1`. `npm test` passes
+2,531 of 2,532: the failure is a research script's test
+(`tests/unit/organic-grade-render.test.js` expects 11 checks where the
+analyzer now has 18), which CI skips because it needs a local Chromium. What
+has not happened is a real save: production's `extension_readings` table held
+0 rows.
+
+*Against the rules,* read live on 2026-11-30: Google's Terms of Service
+(effective 2026-07-30), the "Machine-generated traffic" section of Search's
+spam policies, `google.com/robots.txt`, and the Chrome Web Store's program
+policies, Limited Use and User Data FAQ.
+
+| Rule | The rank reading |
+|---|---|
+| Google: no automated queries, no scraping results to check rankings, no automated access against robots.txt (`/search` is disallowed) | Every page is one a person opened. Page 2 on is Google's own Next link and a click on Add, ten pages at most. No shipped file requests a Google address: the fetches go to seobandwagon.com and, for Analyze, to a result's own page, which refuses Google's pages (`isGooglePage`) |
+| Google: no bypassing its protective measures | Nothing answers or avoids a CAPTCHA. The one thing that changes a request, Rendering's "View as" (a User-Agent for one tab), is offered on the page being analyzed and never on a results page; its rule names the tab and no site, which the patch below closes |
+| Google: its content is not copied or sold | A reading is a fact about one site (found or not, a position, that site's own address), never another result's address, title or snippet (`body()` in `src/lib/serp-reading.js` drops everything else) |
+| Store: browsing activity only for a user-facing feature, disclosed in the interface, agreed to with a specific action, and no more than the feature needs | Its own flow, off until a yes, withdrawable, eleven fields, saved only for a search the account already tracks; a click a script makes is ignored (`isTrusted`) |
+| Store: the listing, the privacy policy and what the extension does agree | **Not today:** the first two lines below |
+
+Open, before submission F:
+- [ ] Owner, in the dashboard: the live listing (1.13.10, read 2026-11-30) still says the results overlay looks up the domains shown and never the query, and that signed out nothing is sent. It names neither keyword data (1.13.0) nor the AI Overview study (1.13.3), and the published version sends the search for both, after their yes. Its categories read Location, Web history, User activity and Website content. This is "Store listing, now" above, open since 2026-11-17, and the largest gap this review found: paste `docs/CWS-LISTING.md` §2 and set the categories, with or before submission F's texts
+- [ ] Website: seobandwagon.com/privacy shows the rank reading's paragraph (website change `b5c5e8b1`; at 16:06 UTC on 2026-11-30 the live page named 1.11.0 and 1.13.0 only)
+- [ ] Owner: one real reading saved from the unpacked 1.15.0, and the keyword's row showing "From your Chrome" (`MANUAL_SMOKE_TEST.md` §8). Every test so far ran against a stand-in for the route
+- [ ] *Proposed, a patch (1.15.1):* the worker refuses to request a Google search address for any feature. No screen offers a check on a results page today, but Link Check's, Hreflang's and Rendering's fetchers take any address, so a page that links to a Google search gets that link requested. Such a link reads "Can't check", as a store link does (`isUncheckable`), "View as"'s User-Agent rule leaves Google's hosts alone (a tab set to another User-Agent and then taken to Google sends it there today), and a test fails if a shipped file can request `google.<tld>/search`
+
+**The AI Overview study is the part nearest Google's line, not the rank
+reading.** The site assigns the searches, the extension opens each one in a
+private window on a click, and the whole results page's export, the AI
+Overview's text included, goes to seobandwagon.com. Each search is a person's
+click, paced, and a CAPTCHA ends that tester's day, so none of it is
+automated. But it is the one place the extension starts a Google search the
+person did not choose, and the one place Google's own AI-written text is kept.
+*Proposed rules:* invited testers only, never offered to every user as tasks;
+the study's text is never used to train or tune a model; the study's code
+leaves the package when collection ends (2027-03-14). The vault's demo page
+asked on 2026-11-29 for the study to be read against "nothing fetches Google
+pages on its own"; this is that reading. A lawyer's is worth having before
+outside testers start on 2026-12-07: no code review can call the terms "fully"
+met.
+
+**Not the extension's, but the same question.** The website's paid rank
+tracker buys its positions from DataForSEO, which queries Google by machine.
+Google's spam policies name exactly that, and the vault records it as the
+owner's product decision (`03_Wiki/Google_Search_Central_Rules.md`). A rank
+reading and Search Console are the two sources that are a person's own page
+and Google's own data, and the free tier already rests on them (owner,
+2026-11-29).
+
+**Proposed: requests from other sessions.** The rank reading took 1.15.0 from
+a planned release, and six headings below still carry numbers that are taken
+or will be. A feature another session asks for gets an issue and a line under
+"Feature candidates, still open", and joins the order only on the owner's
+word. A planned release is known by its name and takes the next free minor
+number when its change merges.
 
 ### 1.10.2: the Google results page shows the right numbers, and Analyze stays on Google (patch)
 - [x] The pooled "Score N · M captures" dropped (an average grade for the whole host across every account, "No score yet · 0 captures" for nearly every site); the bar below the whole result, with the organic position on it and the position counting everything in its tooltip, matching the exports
@@ -198,7 +341,7 @@ grant. The coverage report (#74) is in 1.13.8 (owner, 2026-11-06; 1.13.7 until t
 - [x] On a click (the default) or automatically: volume, difficulty, CPC, competition and trend under the search box (above the results, under any top ads, which it never moves); volumes for related searches and People Also Ask, in the same request (50 keywords at most)
 - [x] "Add to my keywords": to the rank tracker (a content keyword list does not exist on the site yet); one tracker, several (which one), none (a link to making one)
 - [x] If the rank tracker already tracks the search, your result shows its position history
-- [ ] Website: keyword metrics and keyword write routes under the `keywords` scope, added to `EXTENSION_SCOPES` (older keys get a 403 and show Reconnect) (built in parallel by the website session to the contract of 2026-11-02; the extension is tested against stubs of it)
+- [x] Website: keyword metrics and keyword write routes under the `keywords` scope, added to `EXTENSION_SCOPES` (older keys get a 403 and show Reconnect) (built in parallel by the website session to the contract of 2026-11-02; the extension is tested against stubs of it). Both routes answer on the live site, read 2026-11-30 at website `b5c5e8b1`
 - [x] Data use: sends the search text; its own first-use disclosure (the consent module's `keywordData`, Firefox's `searchTerms`); the store answers in `CHROMEWEBSTORE.md`, "To paste with the combined submission (1.13.5)"
 
 ### 1.13.1: American English (patch)
@@ -226,7 +369,7 @@ combined submission.
 - [x] Promises reworded to exclude the study: README, `CHROMEWEBSTORE.md` and `docs/CWS-LISTING.md`
 - [x] No permission or host; the install warning is unchanged (`getPermissionWarningsByManifest`, Chromium 156.0.8078.4: the same four warnings for 1.13.2's and 1.13.3's manifests)
 - [x] Data use: a study search and that results page's export, for invited testers, on Send to study, and a stop record on Google stopped me (a note that Google stopped them that day), to the study and apart from the account; the store answers in `CHROMEWEBSTORE.md`, "To paste with the combined submission (1.13.5)"; the single purpose is unchanged
-- [ ] Website: the study's three routes under the `study` scope and the join page `/dashboard/aio-study` (the website's PR 7; the extension is tested against stubs of its contract)
+- [x] Website: the study's three routes under the `study` scope and the join page `/dashboard/aio-study` (the website's PR 7; the extension is tested against stubs of its contract). On the live site, read 2026-11-30 at website `b5c5e8b1`
 - [ ] Owner: one live export's sources compared with the screen (`MANUAL_SMOKE_TEST.md` §8)
 
 ### 1.13.4: keyword data's allowance by the month (patch)
@@ -329,7 +472,17 @@ the rest.
 - [ ] The same checks as columns of the results table and in its export
 - [ ] Your page beside a competitor's in the popup: the current page and a typed address or a result side by side, on-page checklist and GEO checks (the other page read as Analyze on Google reads it, without cookies, on a click)
 - [ ] Copy (owner, 2026-11-17): facts, allowed or blocked, present or missing; no GEO or "AI readiness" score, and no claim that a check gets a page cited, until the AI Overview study measures which checks go with inclusion
+- [ ] On Google, with a site under Your sites (added 2026-11-30, step 1 of the review's determination): the panel and the popup say whether each listed site is among the AI Overview's sources, how many sources were read, or that the page has no AI Overview; read on the page, nothing sent
 - [ ] Nothing new is sent to SEO Bandwagon (the business record is the one the Citations side panel already reads); install warning measured unchanged
+
+### After GEO: the AI Overview reading (new 2026-11-30)
+Step 2 of the review's determination above. It is known by its name and takes
+the next free minor number when its change merges. The rank reading's rules
+hold: a page a person opened, a click, its own yes, and the fewest fields.
+- [ ] A group beside Rank reading: for each listed site, "Save: <site> is cited in this AI Overview" or "Save: <site> is not among its N sources", on a click only, and only when the AI Overview has loaded and its sources were read
+- [ ] Its own consent flow, off until a yes, withdrawable in Options, listed on Your data. Sent: the search, its country and language, the site, cited or not, the cited page's address when it is the site's own, the number of sources, the time and the place. Never the AI Overview's text and never another source's address
+- [ ] Gate: the study pilot's check of the export's sources against the screen (1.13.3's open owner line) passes before this is offered
+- [ ] Website: a route under its own key scope (403 shows Reconnect) and a table beside `extension_readings`, one reading a keyword a UTC day, shown on the keyword's row; the privacy page's paragraph and the store's answers before the submission
 
 ### 1.17.0: your site in the extension (Search Console and Analytics) (was 1.15.0)
 - [ ] One chosen site with a switcher for agencies' other properties
@@ -380,14 +533,19 @@ and fixes for WordPress and Elementor, on the website's title writer
 - [ ] The full check: every feature signed out and in, Night and Day, fresh profile, saved real pages; `MANUAL_SMOKE_TEST.md` rewritten
 - [ ] Store listing, screenshots, tiles and video; every data-use answer; the website's extension pages true
 - [ ] `lib/` under `src/lib/`
-- [ ] **Edge and Firefox launch** (owner, 2026-10-31): Firefox wiring (`sidebar_action` with one sidebar page that follows the active tab, the consent prompts); `scripts/edge-publish.mjs` (upload only, Edge Add-ons API v1.1 with a Client ID and API key; the owner presses Publish) and `web-ext sign` for AMO; the first AMO listing (Edge's is 1.13.6's, owner 2026-11-06); the full check on all three; the API key in `storage.local`
+- [ ] **Firefox launch** (owner, 2026-10-31, with Edge until 2026-11-30): Firefox wiring (`sidebar_action` with one sidebar page that follows the active tab, the consent prompts); `web-ext sign` for AMO; the first AMO listing; the full check on Chrome and Firefox; the API key in `storage.local`. **Edge is on hold** (owner, 2026-11-30): `scripts/edge-publish.mjs` (upload only, Edge Add-ons API v1.1 with a Client ID and API key; the owner presses Publish) is not written and no Edge listing is made.
 - [ ] Firefox gate, a `web-ext run` smoke test on every surface before 2.0.0's upload (it was to be held at submission D, when the package had no sidebar to test): if the sidebar or consent gating can't pass, Firefox follows 2.0.0 instead of holding it, and no copy mentions Firefox until it is live
 
-**Not in 2.0.0:** the extension's own interface in other languages; the crowdsourced rank-checker extension; writing content on the
+**Not in 2.0.0:** Microsoft Edge (on hold, owner 2026-11-30); the extension's own interface in other languages; the crowdsourced rank-checker extension; writing content on the
 website (the extension's part is "Add to my keywords" and the content gaps);
 AI citation and entity analysis beyond 1.16.0's structured-data checks
 (whether a page or brand is cited in AI answers, the review's eighth item),
 after 2.0.0 and built on the AI Overview study's results (owner, 2026-11-17).
+One part moved ahead on 2026-11-30: whether a listed site is among the AI
+Overview's sources on a results page a person opened, shown with GEO and saved
+by the AI Overview reading. AI visibility across ChatGPT, Perplexity and
+Gemini, any score, and any claim about what gets a page cited stay after
+2.0.0.
 
 ---
 

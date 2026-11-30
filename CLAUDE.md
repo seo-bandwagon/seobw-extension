@@ -48,12 +48,15 @@ npm run check:zip        # builds every target's zip and checks every referenced
 npm run bump -- patch    # or minor / x.y.z
 ```
 
+Edge is on hold (owner, 2026-11-30): its package still builds and is tested,
+and nothing is submitted to Microsoft Edge Add-ons. Don't start Edge store work.
+
 ## Versions
 
 Any non-Markdown change under `extension/` bumps the version; CI
 (`scripts/check-version-bump.mjs`) fails the PR otherwise. Fixes are `patch`;
-a ROADMAP feature-list item is `minor` (1.10.0 shipped the latest; the next
-one makes 1.11.0). After `npm run bump`, also edit `version_name`'s summary in the
+a ROADMAP feature-list item is `minor` (1.15.0 shipped the latest; the next
+one makes 1.16.0). After `npm run bump`, also edit `version_name`'s summary in the
 manifest, add the `CHROMEWEBSTORE.md` Version History row and a ROADMAP
 changelog section. Full rules: ROADMAP.md → "Versioning policy", README.md →
 "Releasing".
@@ -70,7 +73,7 @@ changelog section. Full rules: ROADMAP.md → "Versioning policy", README.md →
 
 ## Hotspots
 
-- `extension/src/background/service-worker.js` (~1200 lines) holds every
+- `extension/src/background/service-worker.js` (~2000 lines) holds every
   background message handler across several `onMessage` listeners. Add a new
   action next to its feature's existing listener, not in a new listener.
 - Analyze on Google (1.12.0) reads a page's HTML in `src/offscreen/offscreen.html`,
