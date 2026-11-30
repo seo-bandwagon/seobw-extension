@@ -241,9 +241,9 @@ addresses, so a result that redirects there is never followed, and are
 removed when the reading ends. From 1.15.1, one more session rule, in place
 while the browser runs, blocks the extension's own requests (no tab) to
 Google's search, redirect and ad-click paths, so a link check never asks
-Google for a search, a redirect hop included; and each "View as" rule comes
-with a second rule for the same tab that leaves requests to Google's hosts
-unchanged. Neither touches a search the user makes. The extension ships with
+Google for a search, a redirect hop included; and one more rule leaves every
+request to Google's hosts unchanged, so a "View as" rule never applies
+there. Neither touches a search the user makes. The extension ships with
 no static rulesets at all — every rule is created and torn down at runtime.
 
 **`host_permissions`: `https://seobandwagon.com/*`** — the only host the

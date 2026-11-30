@@ -8,8 +8,8 @@
 //      search paths at the network layer, so a redirect that lands there is
 //      stopped too, which a fetch can't see. A watch on the worker's redirect
 //      hops lets Link Check say "Can't check" for such a link, not "broken".
-//   3. "View as" changes the User-Agent for one tab; a second rule for that
-//      tab leaves every request to a Google host alone.
+//   3. "View as" changes the User-Agent for one tab; one more rule, for every
+//      tab, leaves every request to a Google host alone.
 // And a scan of the shipped files: no other fetch exists to slip past them.
 //
 // No request is made here, to Google or anywhere.
@@ -107,15 +107,17 @@ describe('the rule that blocks the worker\'s own requests to Google\'s search pa
     expect(rule.action).toEqual({ type: 'block' });
     expect(rule.condition.tabIds).toEqual([-1]);
     expect(rule.condition.resourceTypes).toEqual(['xmlhttprequest', 'other']);
-    // "View as" adds an allow rule at priority 2 for its own tab; this one is
-    // for no tab, and outranks it anyway.
-    expect(rule.priority).toBeGreaterThan(2);
+    // The rule that keeps "View as" off Google's hosts allows every request
+    // to them, this one's too; the higher priority wins, so this must have it.
+    expect(rule.priority).toBeGreaterThan(UaSwitch.googleAllowRule().priority);
   });
 
   it('takes an id no other session rule uses', () => {
     const local = PageCheck.localBlockRules().map((r) => r.id);
     expect(local).not.toContain(rule.id);
-    [0, 1, 4800, 12345].forEach((tabId) => expect(UaSwitch.ruleIdsForTab(tabId)).not.toContain(rule.id));
+    expect(UaSwitch.GOOGLE_ALLOW_RULE_ID).not.toBe(rule.id);
+    expect(local).not.toContain(UaSwitch.GOOGLE_ALLOW_RULE_ID);
+    [0, 1, 4799, 4800, 12345].forEach((tabId) => expect(UaSwitch.ruleIdForTab(tabId)).toBeGreaterThan(rule.id));
   });
 
   // Chrome reads `regexFilter` as RE2, case-insensitively; the pattern uses
@@ -203,27 +205,40 @@ describe('"View as" leaves Google\'s hosts alone', () => {
     expect(UaSwitch.rulesFor(5, '')).toEqual([]);
   });
 
-  it('a User-Agent for a tab comes with a rule that outranks it on Google\'s hosts', () => {
+  it('a User-Agent for a tab comes with the rule that outranks it on Google\'s hosts', () => {
     const rules = UaSwitch.rulesFor(5, UA);
     expect(rules).toHaveLength(2);
     const [set, skip] = rules;
     expect(set).toEqual(UaSwitch.ruleFor(5, UA));
+    expect(skip).toEqual(UaSwitch.googleAllowRule());
     expect(skip.action).toEqual({ type: 'allow' });
     // Chrome applies a modifyHeaders rule only when its priority is higher
     // than every matching allow rule's.
     expect(skip.priority).toBeGreaterThan(set.priority);
-    expect(skip.condition.tabIds).toEqual([5]);
     expect(skip.condition.resourceTypes).toEqual(set.condition.resourceTypes);
     expect(typeof skip.condition.regexFilter).toBe('string');
   });
 
-  it('both rules are removed by id, and no two tabs share one', () => {
-    const ids = UaSwitch.ruleIdsForTab(5);
-    expect(ids).toEqual(UaSwitch.rulesFor(5, UA).map((r) => r.id));
-    expect(ids[0]).toBe(UaSwitch.ruleIdForTab(5));
-    const many = [0, 1, 5, 4242, 900000, 99999999].flatMap((t) => UaSwitch.ruleIdsForTab(t));
-    expect(new Set(many).size).toBe(many.length);
-    many.forEach((id) => { expect(Number.isInteger(id)).toBe(true); expect(id).toBeGreaterThan(0); expect(id).toBeLessThan(2 ** 31); });
+  it('it is one rule for every tab, with an id of its own', () => {
+    const skip = UaSwitch.googleAllowRule();
+    expect(skip.id).toBe(UaSwitch.GOOGLE_ALLOW_RULE_ID);
+    expect(skip.condition.tabIds).toBeUndefined();
+    expect(UaSwitch.rulesFor(5, UA)[1]).toEqual(UaSwitch.rulesFor(77, UA)[1]);
+  });
+
+  // Chrome refuses a rule id past 2^31 - 1 ("expected integer, found
+  // number"). The first build numbered this rule from the tab's id, and a
+  // tab id on the Linux runner was large enough for the sum to pass that:
+  // "View as" failed there. Whatever the tab, every id must be one Chrome
+  // takes whenever the tab's own rule id is.
+  it.each([0, 5, 4242, 1_900_000_000, 2 ** 31 - 1 - 900000])('every rule id for tab %i is one Chrome takes', (tabId) => {
+    UaSwitch.rulesFor(tabId, UA).forEach((rule) => {
+      expect(Number.isInteger(rule.id)).toBe(true);
+      expect(rule.id).toBeGreaterThan(0);
+      expect(rule.id).toBeLessThanOrEqual(2 ** 31 - 1);
+    });
+    const ids = UaSwitch.rulesFor(tabId, UA).map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   const re = new RegExp(UaSwitch.rulesFor(5, UA)[1].condition.regexFilter, 'i');

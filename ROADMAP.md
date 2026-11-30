@@ -454,13 +454,14 @@ Google's spam policies name automated queries, and its terms bar automated
 access against `robots.txt`, which disallows `/search`. The rank reading was
 already clear of both; the page checks were clear only by what their screens
 offered. Now it holds by construction. A person's own search, and one they
-open from the extension, are a tab's requests and are not touched. Joins
-submission F, which now uploads 1.15.1.
+open from the extension, are a tab's requests and are not touched. Built the
+day submission F went to review as 1.15.0, so it is not in F: it goes with
+the submission after it.
 - [x] The worker has one `fetch`, `ownFetch`, and it refuses a Google search address before anything is sent: Google's search, redirect and ad-click paths on its search hosts, and any other Google address that carries a search (`SBWLinkCheck.isGoogleSearch`). Link Check files such a link under "Can't check", Hreflang reads it as an alternate it could not reach, Rendering says "A Google search page is never fetched". A Google page that is not a search, such as a Maps listing, is checked as before
 - [x] A link that redirects to a Google search (a `g.co/kgs/…` link is one) is stopped on the hop: a session rule, in place from the moment the worker starts, blocks the worker's own requests (no tab) to those paths (`SBWSerpPageCheck.googleSearchBlockRule`), and every request waits for it. The worker notes its own redirect hops (`webRequest.onBeforeRedirect`, observe-only), so Link Check says "Can't check" for that link and not "broken"
-- [x] "View as" leaves Google's hosts alone: each tab's User-Agent rule comes with a second rule for that tab, at a higher priority, that allows every request to a Google host as it is (`SBWUaSwitch.rulesFor`); the two are added and removed together
+- [x] "View as" leaves Google's hosts alone: one rule, for every tab and with an id of its own, allows every request to a Google host as it is, at a priority above any tab's User-Agent rule (`SBWUaSwitch.googleAllowRule`). The worker puts it in place as it starts, and again with each tab's rule in the same call
 - [x] A test fails on any other raw `fetch` in a shipped file (`tests/unit/google-guard.test.js`), and an end-to-end spec reads both rules back from Chrome's own matcher and checks a link that redirects to a search, with every host but the local server unreachable (`tests/e2e/google-guard.spec.mjs`, on every pull request)
-- [x] No permission, host or data flow; the manifest's permissions and hosts are 1.15.0's, so the install warning is unchanged. Two permission justifications gain a use: `CHROMEWEBSTORE.md`, "Submission F's texts", items 6 and 7
+- [x] No permission, host or data flow; the manifest's permissions and hosts are 1.15.0's, so the install warning is unchanged. Two permission justifications gain a use: `CHROMEWEBSTORE.md`, "Texts for the submission after F (1.15.1)"
 
 ### 1.15.0: onboarding after feature releases (the first half of 1.14.0 until 2026-11-17)
 *Renumbering pending (owner): the rank reading shipped as 1.15.0 on 2026-11-29, so this release and each one after it takes the next number. The headings below are not changed yet.*
@@ -594,14 +595,23 @@ there. No screen offered either on a results page; nothing else stopped them.
   (`xmlhttprequest`, behind the all-sites gate), and `probeLink` answers
   `uncheckable` for it. A failed check that was not such a hop waits 40 ms
   for a hop still on its way, then reads as before.
-- **"View as"** (`src/lib/ua-switch.js`): `rulesFor(tabId, ua)` returns the
-  User-Agent rule and an `allow` rule for the same tab and resource types, at
-  priority 2, matching every Google host by pattern. Chrome applies a
-  `modifyHeaders` rule only when its priority is higher than every matching
-  `allow` rule's (its declarativeNetRequest reference, "Before request headers
-  are sent", read 2026-11-30). `ruleIdsForTab` gives both ids; the worker adds
-  and removes them together, on Default, on tab close and when all-sites
-  access is withdrawn.
+- **"View as"** (`src/lib/ua-switch.js`): `googleAllowRule()`, session rule
+  4799, priority 2, an `allow` rule for the same resource types matching every
+  Google host by pattern, for every tab. Chrome applies a `modifyHeaders` rule
+  only when its priority is higher than every matching `allow` rule's (its
+  declarativeNetRequest reference, "Before request headers are sent", read
+  2026-11-30), so a tab's User-Agent rule, priority 1, never applies there;
+  the block rule above, priority 3, still wins for the worker's own requests.
+  The worker adds it as it starts, and `rulesFor(tabId, ua)` returns it with
+  the tab's rule so the two go in in one call. It stays when a tab goes back
+  to Default: by itself it changes nothing.
+- **Caught by CI before the merge:** the first build numbered that rule from
+  the tab's id (400000000 + the id). A tab id on the Linux runner was large
+  enough for the sum to pass 2^31 - 1; Chrome refused the rule ("expected
+  integer, found number") and "View as" failed there, where on macOS, with
+  small tab ids, every test had passed. Hence one rule with one id. Both test
+  files now hold every rule id to what Chrome takes, and the end-to-end spec
+  sets "View as" for a tab id of 2^31 - 1 - 900000.
 - **Rendering**: "A Google search page is never fetched, so there is no raw
   HTML to compare." for the one case it can meet, a Google page that carries a
   search.

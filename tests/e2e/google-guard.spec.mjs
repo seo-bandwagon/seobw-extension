@@ -12,7 +12,9 @@
 //      link that is simply dead, read as before.
 //   3. "View as": the tab's requests carry the chosen User-Agent, and
 //      Chrome's matcher says a request from that tab to a Google host matches
-//      the rule that leaves it alone and not the one that rewrites it.
+//      the rule that leaves it alone and not the one that rewrites it. And
+//      Chrome takes the rules for a tab whose id is very large, which a first
+//      build's did not: that one failed on the Linux runner and nowhere else.
 //
 // Nothing leaves the runner: pages come from a local server on 127.0.0.1 and
 // Chromium's resolver points every other host nowhere, Google's included, so
@@ -89,13 +91,16 @@ test('the worker never requests a Google search address, and "View as" leaves Go
 
     await test.step('the block rule is in place, for the worker\'s requests and no tab\'s', async () => {
       await expect.poll(ruleIds).toContain(4800);
+      await expect.poll(ruleIds).toContain(4799);
       expect(await matched({ url: GOOGLE_SEARCH, type: 'xmlhttprequest', tabId: -1 })).toEqual([4800]);
       expect(await matched({ url: 'https://www.google.co.uk/url?q=https://example.com/', type: 'xmlhttprequest', tabId: -1 })).toEqual([4800]);
-      // A Google page that is not a search, and any other site.
-      expect(await matched({ url: 'https://www.google.com/maps/place/Acme/@47.6,-122.3,17z', type: 'xmlhttprequest', tabId: -1 })).toEqual([]);
+      // A Google page that is not a search is not blocked (what matches is
+      // the rule that keeps header rules off Google), nor is any other site.
+      expect(await matched({ url: 'https://www.google.com/maps/place/Acme/@47.6,-122.3,17z', type: 'xmlhttprequest', tabId: -1 })).toEqual([4799]);
       expect(await matched({ url: 'https://example.com/search?q=x', type: 'xmlhttprequest', tabId: -1 })).toEqual([]);
-      // A person's own search is a tab's request: untouched.
-      expect(await matched({ url: GOOGLE_SEARCH, type: 'main_frame', tabId: 1 })).toEqual([]);
+      // A person's own search is a tab's request: never blocked. What matches
+      // is the rule that keeps the extension's own header rules off Google.
+      expect(await matched({ url: GOOGLE_SEARCH, type: 'main_frame', tabId: 1 })).toEqual([4799]);
     });
 
     await test.step('a Google search address is "can\'t check", and nothing is sent', async () => {
@@ -126,7 +131,8 @@ test('the worker never requests a Google search address, and "View as" leaves Go
       const tabId = await worker.evaluate(async (u) => (await chrome.tabs.query({ url: u }))[0].id, `${base}/ok`);
 
       expect(await worker.evaluate((id) => setUserAgentForTab(id, 'googlebot-desktop'), tabId)).toBe('googlebot-desktop');
-      const [setId, skipId] = await worker.evaluate((id) => SBWUaSwitch.ruleIdsForTab(id), tabId);
+      const [setId, skipId] = await worker.evaluate((id) => [SBWUaSwitch.ruleIdForTab(id), SBWUaSwitch.GOOGLE_ALLOW_RULE_ID], tabId);
+      expect(skipId).toBe(4799);
       const ids = await ruleIds();
       expect(ids).toEqual(expect.arrayContaining([setId, skipId, 4800]));
 
@@ -141,13 +147,19 @@ test('the worker never requests a Google search address, and "View as" leaves Go
       expect(await matched({ url: 'https://accounts.google.com/signin', type: 'xmlhttprequest', tabId })).toEqual([skipId]);
       expect(await matched({ url: 'https://www.google.de/', type: 'main_frame', tabId })).toEqual([skipId]);
 
-      // Back to Default: both rules go, and the block rule stays.
+      // Back to Default: the tab's rule goes; the two for Google stay.
       expect(await worker.evaluate((id) => setUserAgentForTab(id, 'default'), tabId)).toBe('default');
       const after = await ruleIds();
       expect(after).not.toContain(setId);
-      expect(after).not.toContain(skipId);
-      expect(after).toContain(4800);
+      expect(after).toEqual(expect.arrayContaining([4799, 4800]));
       await page.close();
+
+      // A tab id most of the way to the largest id Chrome takes: its rules
+      // go in and come out, as they did not when one was numbered from it.
+      const big = 2 ** 31 - 1 - 900000;
+      expect(await worker.evaluate((id) => setUserAgentForTab(id, 'googlebot-desktop'), big)).toBe('googlebot-desktop');
+      expect(await ruleIds()).toContain(await worker.evaluate((id) => SBWUaSwitch.ruleIdForTab(id), big));
+      expect(await worker.evaluate((id) => setUserAgentForTab(id, 'default'), big)).toBe('default');
     });
 
     // The local server is the only host there is, and it was never asked

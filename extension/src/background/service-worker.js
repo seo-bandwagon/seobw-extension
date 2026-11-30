@@ -802,6 +802,14 @@ const googleBlockReady = chrome.declarativeNetRequest.updateSessionRules({
   addRules: [SBWSerpPageCheck.googleSearchBlockRule()]
 }).catch(() => { /* no rules in this browser: ownFetch's own check still holds */ });
 
+// With it, the rule that keeps "View as" off Google's hosts
+// (SBWUaSwitch.googleAllowRule): there before any tab's User-Agent rule, and
+// put back with each one (setUserAgentForTab).
+chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds: [SBWUaSwitch.GOOGLE_ALLOW_RULE_ID],
+  addRules: [SBWUaSwitch.googleAllowRule()]
+}).catch(() => { /* setUserAgentForTab adds it with the tab's own rule */ });
+
 const googleHops = SBWSerpPageCheck.createRedirectWatch({ isGoogleSearch: SBWLinkCheck.isGoogleSearch });
 
 async function ownFetch(url, init) {
@@ -1748,11 +1756,16 @@ function uaStorageKey(tabId) {
 
 async function setUserAgentForTab(tabId, presetId) {
   const preset = SBWUaSwitch.presetById(presetId);
-  // 1.15.1: two rules a tab, the User-Agent and the one that leaves Google's
-  // hosts alone (src/lib/ua-switch.js), added and removed together.
+  const ruleId = SBWUaSwitch.ruleIdForTab(tabId);
+  // 1.15.1: the tab's User-Agent rule goes in with the rule that keeps every
+  // such rule off Google's hosts (src/lib/ua-switch.js), in one call, so the
+  // first is never in force without the second. That one stays when a tab
+  // goes back to Default: other tabs may need it, and by itself it changes
+  // nothing.
   const addRules = preset && preset.ua ? SBWUaSwitch.rulesFor(tabId, preset.ua) : [];
+  const removeRuleIds = addRules.length ? [ruleId, SBWUaSwitch.GOOGLE_ALLOW_RULE_ID] : [ruleId];
 
-  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: SBWUaSwitch.ruleIdsForTab(tabId), addRules });
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds, addRules });
 
   if (preset && preset.ua) {
     uaPresetForTab.set(tabId, preset.id);
@@ -1774,8 +1787,9 @@ async function getUserAgentForTab(tabId) {
 }
 
 async function clearUserAgentForTab(tabId) {
+  const ruleId = SBWUaSwitch.ruleIdForTab(tabId);
   try {
-    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: SBWUaSwitch.ruleIdsForTab(tabId) });
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId] });
   } catch (e) { /* rule already gone, or DNR unavailable in this context */ }
   uaPresetForTab.delete(tabId);
   chrome.storage.session.remove(uaStorageKey(tabId));
@@ -1792,7 +1806,7 @@ async function clearUserAgentForTab(tabId) {
 // rule and its chrome.storage.session mirror are cleared at once, not just
 // the current tab's.
 function clearAllUaRules() {
-  const ruleIds = Array.from(uaPresetForTab.keys()).flatMap(id => SBWUaSwitch.ruleIdsForTab(id));
+  const ruleIds = Array.from(uaPresetForTab.keys()).map(id => SBWUaSwitch.ruleIdForTab(id));
   uaPresetForTab.clear();
   if (ruleIds.length) {
     chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: ruleIds }).catch(() => {});

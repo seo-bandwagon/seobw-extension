@@ -121,41 +121,37 @@
 
   // 1.15.1: "View as" never reaches Google. The rule above names a tab and
   // no site, so a tab set to Googlebot and then taken to Google sent its
-  // search with that User-Agent. A second rule for the same tab allows every
-  // request to a Google host as it is: Chrome applies a modifyHeaders rule
-  // only when its priority is higher than every matching allow rule's, so
-  // priority 2 here leaves the User-Agent alone there. A pattern, not a list
-  // of Google's 190 country domains, in the form
-  // SBWSerpPageCheck.googleSearchBlockRule uses.
+  // search with that User-Agent. One more rule allows every request to a
+  // Google host as it is: Chrome applies a modifyHeaders rule only when its
+  // priority is higher than every matching allow rule's, so priority 2 here
+  // leaves the User-Agent alone there. A pattern, not a list of Google's 190
+  // country domains, in the form SBWSerpPageCheck.googleSearchBlockRule uses.
+  //
+  // One rule for every tab, with an id of its own. It was first written as a
+  // rule a tab, numbered from the tab's id, and a tab id can be most of the
+  // way to the largest id Chrome takes (seen on the Linux runner), so the sum
+  // was refused and "View as" failed there. An allow rule changes nothing by
+  // itself, so it needs no tab: it only keeps this extension's own header
+  // rules off Google's hosts. The worker's block rule for its own requests
+  // (priority 3) outranks it.
   const GOOGLE_HOSTS_FILTER = '^https?://([a-z0-9-]+\\.)*google\\.[a-z]{2,3}(\\.[a-z]{2,3})?\\.?(:[0-9]+)?([/?#]|$)';
+  const GOOGLE_ALLOW_RULE_ID = 4799;
 
-  // A range of its own, far from the User-Agent rule's 900000 + tabId.
-  function googleRuleIdForTab(tabId) {
-    return 400000000 + Number(tabId);
-  }
-
-  function googleRuleFor(tabId) {
+  function googleAllowRule() {
     return {
-      id: googleRuleIdForTab(tabId),
+      id: GOOGLE_ALLOW_RULE_ID,
       priority: 2,
       action: { type: 'allow' },
-      condition: {
-        regexFilter: GOOGLE_HOSTS_FILTER,
-        tabIds: [tabId],
-        resourceTypes: RESOURCE_TYPES
-      }
+      condition: { regexFilter: GOOGLE_HOSTS_FILTER, resourceTypes: RESOURCE_TYPES }
     };
   }
 
-  // Every rule a tab's "View as" needs, and every id to remove them by: the
-  // worker adds and removes the two together, never one alone.
+  // Every rule a tab's "View as" needs: its own, and the one that keeps it
+  // off Google, which the worker also puts in place as it starts. Adding the
+  // two in one call means the first is never in force without the second.
   function rulesFor(tabId, ua) {
     const set = ruleFor(tabId, ua);
-    return set ? [set, googleRuleFor(tabId)] : [];
-  }
-
-  function ruleIdsForTab(tabId) {
-    return [ruleIdForTab(tabId), googleRuleIdForTab(tabId)];
+    return set ? [set, googleAllowRule()] : [];
   }
 
   return {
@@ -165,6 +161,7 @@
     ruleIdForTab,
     ruleFor,
     rulesFor,
-    ruleIdsForTab
+    googleAllowRule,
+    GOOGLE_ALLOW_RULE_ID
   };
 });
