@@ -65,7 +65,11 @@ test('report a problem: recorded in the browser, shown first, sent only by the c
     const forget = options.locator('#reportForget');
 
     await test.step('a fresh profile has nothing recorded', async () => {
-      await expect(details).toHaveValue(new RegExp(`^Extension version: ${VERSION.replace(/\./g, '\\.')}\\nBrowser: Chrome package · Mozilla/5\\.0 .*\\n\\nNo errors recorded\\.$`));
+      await expect(details).toHaveValue(/No errors recorded\.$/);
+      const lines = (await details.inputValue()).split('\n');
+      expect(lines[0]).toBe(`Extension version: ${VERSION}`);
+      expect(lines[1]).toMatch(/^Browser: Chrome package · Mozilla\/5\.0 /);
+      expect(lines.slice(2)).toEqual(['', 'No errors recorded.']);
       await expect(include).toBeDisabled();
       await expect(forget).toBeHidden();
       expect(await stored()).toBeUndefined();
