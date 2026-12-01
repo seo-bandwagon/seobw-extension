@@ -140,6 +140,9 @@ block below:
   to ON-PAGE ANALYSIS and PRIVACY before it compares. The text to paste is
   the whole block below, in place of everything in the dashboard field.
 
+Owner, 2026-11-30, shown the two new passages and asked whether to use the
+description as written: "Yes, use it".
+
 The free tracker's 100 keywords in the opening is the website's limit as
 read live on 2026-11-30 (`seobandwagon.com/rank-tracker`: 50, and 50 more
 with the extension connected); if that plan changes, the opening changes.
