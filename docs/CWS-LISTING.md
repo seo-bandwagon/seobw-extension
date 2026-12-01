@@ -595,7 +595,25 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.13.10 (release notes, ≤ 10 lines)
+## 6. What's new in 1.15.2 (release notes, ≤ 10 lines)
+
+The upload after F, 1.15.1 and 1.15.2 (built 2026-11-30, not submitted):
+
+```
+- The store name is now "SEO Rank Tracker and On-Page SEO Audit". Every
+  screen in the extension still says SEO Bandwagon.
+- The extension itself never requests a Google search address. In Link
+  Check, a link to one, or a link that redirects to one, reads "Can't
+  check" and is not counted as broken.
+- Hreflang and Rendering follow the same rule, and "View as" never sends
+  the User-Agent you choose to Google's sites.
+```
+
+Submission F, 1.14.0 and 1.15.0 (published 2026-11-30), had no block here:
+its GitHub release, v1.15.0, carried 1.13.10's block below under the heading
+"What's new in 1.13.10". `scripts/release-notes.mjs` takes the first block
+under this section's heading whatever version is being released, so bring
+the heading and the first block up to date before a Release run.
 
 Submission E, 1.13.9 and 1.13.10 (1.13.10 changes nothing a Chrome user sees):
 
