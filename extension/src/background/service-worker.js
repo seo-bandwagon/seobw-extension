@@ -783,9 +783,48 @@ const LINK_CHECK_GLOBAL = 10;
 // src/lib/link-check.js's classify()/resultRows() expect: status 0 on any
 // failure, with `error` set to 'timeout' or 'network' (anything else — DNS,
 // refused connection, opaque CORS, etc).
+// 1.15.1: the worker never requests a Google search address, for any
+// feature. An automated query to Google is against its spam policies and its
+// terms, and a link checker's request to /search is one. Three things keep
+// that true, and tests/unit/google-guard.test.js holds each:
+//   - ownFetch below is the worker's only fetch, and refuses such an address
+//     (SBWLinkCheck.isGoogleSearch) before anything is sent;
+//   - a session rule blocks the worker's own requests (no tab) to Google's
+//     search paths at the network layer, so a redirect that lands there is
+//     stopped on the hop, which a fetch can't see. Put in place as the worker
+//     starts, and every request waits for it;
+//   - the worker's own redirect hops are watched, so Link Check can say
+//     "Can't check" for a link that went there, not "broken".
+// A person's own search, and one they open from the extension, are a tab's
+// requests: none of this touches them.
+const googleBlockReady = chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds: [SBWSerpPageCheck.GOOGLE_RULE_ID],
+  addRules: [SBWSerpPageCheck.googleSearchBlockRule()]
+}).catch(() => { /* no rules in this browser: ownFetch's own check still holds */ });
+
+// With it, the rule that keeps "View as" off Google's hosts
+// (SBWUaSwitch.googleAllowRule): there before any tab's User-Agent rule, and
+// put back with each one (setUserAgentForTab).
+chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds: [SBWUaSwitch.GOOGLE_ALLOW_RULE_ID],
+  addRules: [SBWUaSwitch.googleAllowRule()]
+}).catch(() => { /* setUserAgentForTab adds it with the tab's own rule */ });
+
+const googleHops = SBWSerpPageCheck.createRedirectWatch({ isGoogleSearch: SBWLinkCheck.isGoogleSearch });
+
+async function ownFetch(url, init) {
+  if (SBWLinkCheck.isGoogleSearch(url)) throw Object.assign(new Error('google_search'), { code: 'google_search' });
+  await googleBlockReady;
+  return fetch(url, init);
+}
+
 async function probeLink(url, controller) {
   const start = Date.now();
   const baseInit = { redirect: 'follow', credentials: 'omit', cache: 'no-store' };
+  const cantCheck = () => ({ url, status: 0, finalUrl: null, redirected: false, ms: Date.now() - start, error: 'uncheckable' });
+  // The runner files these without calling here; a caller that does gets
+  // the same answer, and nothing is sent.
+  if (SBWLinkCheck.isGoogleSearch(url)) return cantCheck();
 
   async function attempt(method) {
     const attemptController = new AbortController();
@@ -793,7 +832,7 @@ async function probeLink(url, controller) {
     controller.signal.addEventListener('abort', onOuterAbort);
     const timer = setTimeout(() => attemptController.abort(), LINK_CHECK_TIMEOUT_MS);
     try {
-      const res = await fetch(url, Object.assign({ method, signal: attemptController.signal }, baseInit));
+      const res = await ownFetch(url, Object.assign({ method, signal: attemptController.signal }, baseInit));
       if (res.body) { try { res.body.cancel(); } catch (e) { /* already drained */ } }
       return res;
     } finally {
@@ -820,6 +859,9 @@ async function probeLink(url, controller) {
     return { url, status: res.status, finalUrl: res.url, redirected: res.redirected, blocked, ms: Date.now() - start };
   } catch (err) {
     const timedOut = err && err.name === 'AbortError';
+    // A link that redirects to a Google search fails here, on the hop the
+    // rule stopped: it can't be checked, which is not the same as broken.
+    if (!timedOut && await googleHops.wentToGoogleSearch(url)) return cantCheck();
     return { url, status: 0, finalUrl: null, redirected: false, ms: Date.now() - start, error: timedOut ? 'timeout' : 'network' };
   }
 }
@@ -1323,6 +1365,12 @@ chrome.webRequest.onHeadersReceived.addListener((details) => allUrlsGate.run(() 
   });
 }), REDIRECT_FILTER, ['responseHeaders']);
 
+// 1.15.1: the worker's own requests (no tab), for the watch above probeLink:
+// which of them a redirect took to a Google search address.
+chrome.webRequest.onBeforeRedirect.addListener((details) => allUrlsGate.run(() => {
+  googleHops.onRedirect(details);
+}), { urls: ['<all_urls>'], types: ['xmlhttprequest'] });
+
 chrome.webNavigation.onCommitted.addListener((details) => allUrlsGate.run(() => {
   if (details.frameId !== 0) return;
   if (Array.isArray(details.transitionQualifiers) && details.transitionQualifiers.includes('client_redirect')) {
@@ -1510,7 +1558,9 @@ async function fetchHreflangAlternate(url) {
   const timer = setTimeout(() => controller.abort(), HREFLANG_TIMEOUT_MS);
   let res;
   try {
-    res = await fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', signal: controller.signal });
+    // ownFetch (above probeLink) refuses a Google search address: it reads
+    // as an alternate that could not be reached, and nothing is sent.
+    res = await ownFetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', signal: controller.signal });
   } catch (e) {
     clearTimeout(timer);
     return { url, finalUrl: url, status: 0, entries: [], linkHeaderEntries: [] };
@@ -1638,11 +1688,18 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return;
       }
 
+      // 1.15.1: a Google search page is never fetched (ownFetch, above
+      // probeLink); the panel says so.
+      if (SBWLinkCheck.isGoogleSearch(url)) {
+        sendResponse({ error: 'google_search' });
+        return;
+      }
+
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), RAW_HTML_TIMEOUT_MS);
       let res;
       try {
-        res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', signal: controller.signal });
+        res = await ownFetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', signal: controller.signal });
       } catch (e) {
         clearTimeout(timer);
         sendResponse({ error: e && e.name === 'AbortError' ? 'timeout' : 'network' });
@@ -1700,12 +1757,15 @@ function uaStorageKey(tabId) {
 async function setUserAgentForTab(tabId, presetId) {
   const preset = SBWUaSwitch.presetById(presetId);
   const ruleId = SBWUaSwitch.ruleIdForTab(tabId);
-  const addRules = [];
-  if (preset && preset.ua) {
-    addRules.push(SBWUaSwitch.ruleFor(tabId, preset.ua));
-  }
+  // 1.15.1: the tab's User-Agent rule goes in with the rule that keeps every
+  // such rule off Google's hosts (src/lib/ua-switch.js), in one call, so the
+  // first is never in force without the second. That one stays when a tab
+  // goes back to Default: other tabs may need it, and by itself it changes
+  // nothing.
+  const addRules = preset && preset.ua ? SBWUaSwitch.rulesFor(tabId, preset.ua) : [];
+  const removeRuleIds = addRules.length ? [ruleId, SBWUaSwitch.GOOGLE_ALLOW_RULE_ID] : [ruleId];
 
-  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId], addRules });
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds, addRules });
 
   if (preset && preset.ua) {
     uaPresetForTab.set(tabId, preset.id);

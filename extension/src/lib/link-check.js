@@ -97,8 +97,34 @@
   // NETWORK link, including our own "Install free extension" link. The
   // worker skips these and records `error: 'uncheckable'`. 1.13.6: the
   // build's own browser's store (src/lib/browser.js), Edge's in the Edge build.
+  // 1.15.1: nor is a Google search address ever asked for. Sending Google an
+  // automated query is against its spam policies and its terms, and a link
+  // checker's request to /search is one, whoever clicked Check. So Google's
+  // search, redirect and ad-click paths on its search hosts, and any other
+  // Google address that carries a search (a Maps link written `?q=`, a
+  // Scholar or Books search), are "Can't check" too. A Google page that is
+  // not a search, such as a Maps listing or a help page, is checked like
+  // any link.
   function isUncheckable(url) {
-    return globalThis.SBWBrowser.isStorePage(url);
+    return globalThis.SBWBrowser.isStorePage(url) || isGoogleSearch(url);
+  }
+
+  const GOOGLE_HOST_RE = /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2,3})?$/;
+  const GOOGLE_SEARCH_HOST_RE = /^(www\.)?google\.[a-z]{2,3}(\.[a-z]{2,3})?$/;
+  // The same paths as the worker's own block rule
+  // (SBWSerpPageCheck.googleSearchBlockRule); tests/unit/google-guard.test.js
+  // holds the two together.
+  const GOOGLE_SEARCH_PATH_RE = /^\/(search|url|goto|imgres|aclk|sorry)(\/|$)/i;
+  const GOOGLE_SEARCH_PARAMS = ['q', 'dq', 'as_q', 'oq', 'query', 'search_query'];
+
+  function isGoogleSearch(url) {
+    let u;
+    try { u = new URL(String(url)); } catch (e) { return false; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase().replace(/\.$/, '');
+    if (!GOOGLE_HOST_RE.test(host)) return false;
+    if (GOOGLE_SEARCH_HOST_RE.test(host) && GOOGLE_SEARCH_PATH_RE.test(u.pathname)) return true;
+    return GOOGLE_SEARCH_PARAMS.some((name) => u.searchParams.has(name));
   }
 
   // 1.13.8: answers a site gives automated requests rather than people.
@@ -110,7 +136,8 @@
 
   // 2xx/3xx/4xx/5xx by status; a status of 0 (fetch threw/aborted) reads
   // `error` — 'timeout' for the AbortController timeout, 'uncheckable' for
-  // a host Chrome won't let us fetch (#46), everything else (DNS failure,
+  // a host Chrome won't let us fetch (#46) or a Google search address the
+  // extension never asks for (1.15.1), everything else (DNS failure,
   // connection refused, CORS-opaque, etc.) is 'network'.
   // 1.13.8: the worker's fetch follows redirects, so a moved link came back
   // as its destination's 200 and the REDIRECT group was always empty: a
@@ -177,6 +204,7 @@
     normalizeUrl,
     hostKey,
     isUncheckable,
+    isGoogleSearch,
     planChecks,
     pickNext,
     classify,
