@@ -1,6 +1,12 @@
 # Chrome Web Store listing text — next submission: G (after 1.15.0)
 
 The listing text for the next store submission, kept current with `main`.
+**2026-11-30, later:** the store serves 1.15.0 (submission F, published;
+Google's update server served 1.15.0 at 22:47 UTC and the listing read
+"Version 1.15.0"). Nothing is in review. The description (§2) now describes
+it, the rank reading included; it is a dashboard field, so it is pasted
+without an upload. The name and the short description (§1) are the
+manifest's and reach the store only with 1.15.2's package.
 **2026-11-30:** submission F (1.14.0 with 1.15.0) is in review, submitted as
 a staged publish (run `46486344983`; "Published now: PUBLISHED (1.13.10)").
 Its dashboard changes: Location ticked (§5) and a short test-instructions
@@ -98,6 +104,49 @@ Read in the dashboard 2026-10-27: the live description has no NEW TAB
 section. It goes from SIDE PANELS straight to EXPORTS AND SHORTCUTS; the NEW
 TAB paragraph below has never been pasted in.
 
+**2026-11-30, the rank reading (1.15.0, published that day).** The live
+description, read with 1.15.0 in the store, still said the results overlay
+never sends the query and named no keyword data, rank reading or study, while
+1.15.0 saves a reading, the query in it, on a click of Save. Added to the
+block below:
+
+- **RANK READING**, after RESULTS PAGE OVERLAY: what the panel says for a
+  listed site, what Save keeps and where, one reading a day, why a position
+  past the first page needs the earlier pages added, that a reading is saved
+  only for a site and a query the tracker follows, the yes before the first
+  one, and that a reading is never looked up, in the background or on a
+  schedule. It does not say "nothing is requested from Google": until
+  1.15.1 (#180) a link check still asks for a link that is itself a Google
+  search address.
+- **PRIVACY:** what a reading sends, field for field as
+  `SBWSerpReading.body()` sends it (the query, its country and language,
+  the listed site, found or not, position, address, pages covered, time,
+  place name, signed in or not), only on Save and after its own yes; never
+  another listing's address, title or description; and that the place is the
+  one on the results page or the one chosen with the location option, never
+  asked of the browser (the manifest has no geolocation permission).
+  "Signed out, nothing is sent" now ends "to us": the link, hreflang and
+  Analyze checks do request the pages they check.
+- **Trades for the caps.** "rank" and "Google" were at five and "page"
+  at twenty-five, so: NEW TAB says "what moved in your tracker" for "your
+  rank changes"; Core Web Vitals lose "that Google publishes"; PRIVACY
+  says "readings of your position" and "signed in there"; the hreflang,
+  citations and side panel sentences lose a "page" each (the side panel
+  two). The block is 15,389 characters of 16,000.
+- **The combined submission's six description blocks** (`CHROMEWEBSTORE.md`,
+  "To paste with the combined submission (1.13.5)") were never pasted: the
+  live description has none of them. They stay as that submission's record,
+  and `tests/unit/paste-combined-submission.test.js` undoes the changes above
+  to ON-PAGE ANALYSIS and PRIVACY before it compares. The text to paste is
+  the whole block below, in place of everything in the dashboard field.
+
+Owner, 2026-11-30, shown the two new passages and asked whether to use the
+description as written: "Yes, use it".
+
+The free tracker's 100 keywords in the opening is the website's limit as
+read live on 2026-11-30 (`seobandwagon.com/rank-tracker`: 50, and 50 more
+with the extension connected); if that plan changes, the opening changes.
+
 `tests/unit/listing-copy.test.js` holds the block below to those: search and
 purpose keywords at most five times, no other word repeated to the point of
 stuffing, no list of five or more bare terms, and the 16,000-character limit.
@@ -114,7 +163,7 @@ The analysis runs in the tab in front of you. The checks that need to look at ot
 ON-PAGE ANALYSIS
 Open the popup anywhere for a score from 0 to 100, a letter grade and four sub-scores covering meta tags, content, links and technical setup. The score is a checklist: it starts at 100 and each issue takes off its own points. Beneath it is the list of issues it found, such as a missing H1 or a title that runs too long, each with what to change and the points it costs, so you know what to look at first. The grade also appears on the toolbar icon, so you can tell how it did without opening anything.
 
-The analysis goes well past the headline number. You get a preview of how the listing could look in results, with the title and meta description measured in pixels and cut where results usually cut them. The heading outline shows every H1 to H6 in order, flags a level that is skipped or a heading left empty, and one click highlights them where they sit. Links are split into internal and external and marked when they carry nofollow, sponsored or user-generated attributes. Images without alt text are counted apart from decorative ones, which carry an empty alt on purpose, and can be highlighted where they sit. The content view gives the word count in any language, the reading level of English text and the phrases used most often, which helps you see what the text is really about. A technical view shows where the canonical tag points, reads the robots and Googlebot directives, catches a title, description or canonical repeated in the head, checks the declared language, viewport and character set, and flags insecure resources on a secure page along with images that only load as you scroll. Loading and layout speed are reported as your own browser measured them on this visit, using the Core Web Vitals that Google publishes, so the numbers reflect a real visit rather than a lab estimate, and a measure the visit did not give says so instead of guessing. The extension also names the technology behind the site, such as the content management system, the framework or the analytics in use.
+The analysis goes well past the headline number. You get a preview of how the listing could look in results, with the title and meta description measured in pixels and cut where results usually cut them. The heading outline shows every H1 to H6 in order, flags a level that is skipped or a heading left empty, and one click highlights them where they sit. Links are split into internal and external and marked when they carry nofollow, sponsored or user-generated attributes. Images without alt text are counted apart from decorative ones, which carry an empty alt on purpose, and can be highlighted where they sit. The content view gives the word count in any language, the reading level of English text and the phrases used most often, which helps you see what the text is really about. A technical view shows where the canonical tag points, reads the robots and Googlebot directives, catches a title, description or canonical repeated in the head, checks the declared language, viewport and character set, and flags insecure resources on a secure page along with images that only load as you scroll. Loading and layout speed are reported as your own browser measured them on this visit, using the Core Web Vitals, so the numbers reflect a real visit rather than a lab estimate, and a measure the visit did not give says so instead of guessing. The extension also names the technology behind the site, such as the content management system, the framework or the analytics in use.
 
 BROKEN LINK CHECK
 On request, the extension tests every link on the page, up to 300, and groups them by what happened to each request, so working links, redirects and each kind of failure are kept apart. Broken ones can be highlighted right where they appear, and the full list exports to a spreadsheet file. A check keeps running in the background if the popup closes or you switch tabs, and opening the popup again shows its progress or the finished results. Each address is requested without your cookies. Links to the Chrome Web Store are marked as ones Chrome does not let extensions open, instead of being counted as broken.
@@ -123,7 +172,7 @@ INDEXABILITY
 Shows how the address you are on was reached: every redirect hop, its status code and whether a script moved you along, with loops flagged. Response headers that matter for crawling, such as X-Robots-Tag and the canonical link header, sit next to the robots meta tag and canonical on the page itself, and together they produce a plain yes or no on whether search engines may index it. You can trace a different address too: type it in and the extension follows its redirects in a background tab and reports the same way.
 
 HREFLANG
-For multilingual sites, every language and region annotation on the page is checked: whether each code is written correctly, whether two tags claim the same language, whether the page points to itself and whether an x-default exists. On request it fetches the alternate versions, up to 50, and confirms each one links back. Missing return links are a common reason these annotations get ignored.
+For multilingual sites, every language and region annotation is checked: whether each code is written correctly, whether two tags claim the same language, whether the page points to itself and whether an x-default exists. On request it fetches the alternate versions, up to 50, and confirms each one links back. Missing return links are a common reason these annotations get ignored.
 
 RENDERING
 Compares the HTML the server sent with what your browser displayed after scripts ran, field by field, from the title and meta description through to the heading, link and image counts and the length of the text. A summary tells you whether the page is static, hydrated or built by JavaScript, which matters when crawlers may not run your scripts. The View as option reloads the current tab with the user agent of a crawler or a phone, for testing server-side rendering and cloaking on your own sites. It changes only that tab and switches off when you choose Default or close it.
@@ -136,6 +185,9 @@ On Google's results pages, a bar under each organic listing shows its position a
 
 Analyze checks a listing right under it: its title and description measured in pixels, headings, word count, structured data, canonical, whether it can be indexed and why not, its status and redirects, the technology behind it, whether its site's robots.txt shuts out AI crawlers and whether it has an llms.txt, all read from its HTML in your browser without your cookies, with no new tab. One click checks the top ten. A table in the panel lines the listings up, with position, type, the query's words in each title, address and description, title length, date, figures, domain age, words, schema and checklist, each cell marked above or below the median, or below your own page once you pin it as the first row. The sources an AI overview cites get a table of their own.
 
+RANK READING
+List your site in Settings and the panel says where it stands: its exact position, counted across every page you have open or added, or that it is not among the results. With a free account connected, Save keeps that reading in your account with the query it is for, its date and the place it was for, as your own reading apart from your tracker's own checks on seobandwagon.com, which it never replaces. Saving again the same day replaces that day's reading. A position past the first page needs each earlier one added first, so the number is exact and never an estimate. A reading is saved only for a site and a query your tracker already follows; when the query is new, the panel offers to add it first. The first Save shows what will be sent and asks for your yes. A reading is never looked up for you: it comes only from what you opened yourself, never from a check in the background or on a schedule, and only when you click Save.
+
 KEYWORD DATA
 Above the listings, a strip shows figures for the query you typed: how many times a month it is looked up, how hard it is to reach the top ten, what advertisers pay a click, how many of them bid, and a line for the last twelve months. The related queries at the foot of the results and each People Also Ask question get their monthly volume beside them, in the same request, and in a list you can export. It loads when you click, or each time if you choose that in Settings, and the figures come from DataForSEO and say so. Add to my keywords puts the query, or any related query or question, in your rank tracker on seobandwagon.com, and asks which tracker when you have more than one. When your tracker already follows the query, your listing shows its position over time. This needs a free account and its own yes: the first time, a note says what is sent before anything is, and your plan's allowance applies, with what is left shown under the strip.
 
@@ -143,16 +195,16 @@ SEARCH CONSOLE HELPERS
 Inside Search Console's performance report, in any of its languages, each query gets two small buttons: open it on Google, or open it in a private window to see results without your history. When you compare two date ranges, the percent change is placed beside each number so you do not have to work it out.
 
 LOCAL CITATIONS
-With a free account, the Citations tab helps you keep business listings consistent. It recognizes 40 common directories, reads the name, address and phone number on the listing you have open, and scores how closely they match your own business record. It can save a screenshot of the whole listing as proof, stitched from the top of the page to the bottom and kept on your computer, and file the citation to your account in one click.
+With a free account, the Citations tab helps you keep business listings consistent. It recognizes 40 common directories, reads the name, address and phone number on the listing you have open, and scores how closely they match your own business record. It can save a screenshot of the whole listing as proof, stitched from top to bottom and kept on your computer, and file the citation to your account in one click.
 
 LINK BUILDING
 Also with an account, a side panel lists your outreach prospects, your draft and approved pitches, and the placements you have won, and you can add the tab you are reading as a new prospect.
 
 SIDE PANELS
-A side panel keeps the page checks open while you work, with pass, warning and fail counts for the page in the current tab. A second view holds your citations and link building work.
+A side panel keeps the checks open while you work, with pass, warning and fail counts for the current tab. A second view holds your citations and link building work.
 
 NEW TAB
-With SEO Bandwagon's Neon Night or Neon Day theme installed, each new tab becomes a summary of your recent work: the addresses you analyzed most recently, each in full with its score, the first issues found, the date, and how far its score moved since its previous analysis, then the latest analysis and the first issue it found, with what to change. Without one of those themes your new tab stays Chrome's own, and a setting can show the summary always or never. A box takes a site address, opens it in that tab and analyzes it; it only opens addresses. Another setting adds Chrome's usual items below the summary: a box that queries your own default engine, and your most visited sites. With an account connected, it leads with your rank changes over the last week, one tracked site at a time: each keyword that fell, from its old position to its new one, the address of yours that lost it, the one shown instead when they were swapped, and the first issue found at that address when you have analyzed it, with a link to an explanation of the drop on seobandwagon.com. Those that rose and a short list of tasks follow, asked of your account at most every ten minutes. Signed out, it reads only analyses stored on your computer and opening a new tab sends nothing.
+With SEO Bandwagon's Neon Night or Neon Day theme installed, each new tab becomes a summary of your recent work: the addresses you analyzed most recently, each in full with its score, the first issues found, the date, and how far its score moved since its previous analysis, then the latest analysis and the first issue it found, with what to change. Without one of those themes your new tab stays Chrome's own, and a setting can show the summary always or never. A box takes a site address, opens it in that tab and analyzes it; it only opens addresses. Another setting adds Chrome's usual items below the summary: a box that queries your own default engine, and your most visited sites. With an account connected, it leads with what moved in your tracker over the last week, one tracked site at a time: each keyword that fell, from its old position to its new one, the address of yours that lost it, the one shown instead when they were swapped, and the first issue found at that address when you have analyzed it, with a link to an explanation of the drop on seobandwagon.com. Those that rose and a short list of tasks follow, asked of your account at most every ten minutes. Signed out, it reads only analyses stored on your computer and opening a new tab sends nothing.
 
 EXPORTS AND SHORTCUTS
 Headings, links, images and the results of each check export as spreadsheet files you save yourself, and the whole analysis can be saved as one JSON file. File names include the page and the time, so one export never replaces another. A right-click menu opens the current address in tools you already use, including Search Console's URL inspection, PageSpeed Insights and the Wayback Machine, and can count the words and characters in any text you select.
@@ -161,9 +213,9 @@ APPEARANCE
 Choose Night, Day or Auto, which follows your system setting. Two matching Chrome themes are available separately.
 
 PRIVACY
-No account is needed for the analysis, the checks or the exports, and their results stay on your computer. Signed out, nothing is sent. With an account connected, the analyses you run are saved to your account; untick Send analyses to SEO Bandwagon in the popup or in Settings to stop saving them. Figures under results are off until you turn them on in Settings, which says what they send first: the address of each listing shown, never your query. Saved analyses keep the page address, its metadata and the names of its structured data fields, never their values. Screenshots are saved to your computer only and never uploaded. Fetches made for the checks leave out your cookies. Your account key is stored in the browser and sent only to seobandwagon.com.
+No account is needed for the analysis, the checks or the exports, and their results stay on your computer. Signed out, nothing is sent to us. With an account connected, the analyses you run are saved to your account; untick Send analyses to SEO Bandwagon in the popup or in Settings to stop saving them. Figures under results are off until you turn them on in Settings, which says what they send first: the address of each listing shown, never your query. Saved analyses keep the page address, its metadata and the names of its structured data fields, never their values. Screenshots are saved to your computer only and never uploaded. Fetches made for the checks leave out your cookies. Your account key is stored in the browser and sent only to seobandwagon.com.
 
-Analyze reads a listing from your browser without your cookies, and nothing it reads is sent to us. Keyword data is off until you say yes to its own note, which says what it sends first: the words of your query with the related queries and questions shown with it, never a listing's address. Study mode is for invited testers of SEO Bandwagon's AI Overview study and is off until you turn it on in Settings, which says what it sends first: the study's search and the export of its results when you click Send to study and, when you click its stop button, a note that you were stopped that day, to the study and not to your account.
+Analyze reads a listing from your browser without your cookies, and nothing it reads is sent to us. Keyword data is off until you say yes to its own note, which says what it sends first: the words of your query with the related queries and questions shown with it, never a listing's address. Readings of your position are off until you say yes to their own note, which says what one sends first, and one goes only when you click Save: the words of that query with its country and language, the site you listed and whether it was found, its position and address, which pages were covered, the time you read them, the place Google lists for the query, such as a city or ZIP code, and whether you were signed in there. Never another listing's address, title or description, and never anything you did not open or add. That place is the one shown with the results, or the one you chose with the location option: your browser is never asked where you are. Study mode is for invited testers of SEO Bandwagon's AI Overview study and is off until you turn it on in Settings, which says what it sends first: the study's search and the export of its results when you click Send to study and, when you click its stop button, a note that you were stopped that day, to the study and not to your account.
 
 GETTING STARTED
 1. Add the extension and pin it to the toolbar.
