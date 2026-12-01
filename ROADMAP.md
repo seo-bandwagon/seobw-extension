@@ -246,7 +246,7 @@ Open, before submission F:
 - [ ] Owner, in the dashboard: the live listing (1.13.10, read 2026-11-30) still says the results overlay looks up the domains shown and never the query, and that signed out nothing is sent. It names neither keyword data (1.13.0) nor the AI Overview study (1.13.3), and the published version sends the search for both, after their yes. Its categories read Location, Web history, User activity and Website content. This is "Store listing, now" above, open since 2026-11-17, and the largest gap this review found: paste `docs/CWS-LISTING.md` §2 and set the categories, with or before submission F's texts
 - [ ] Website: seobandwagon.com/privacy shows the rank reading's paragraph (website change `b5c5e8b1`; at 16:06 UTC on 2026-11-30 the live page named 1.11.0 and 1.13.0 only)
 - [ ] Owner: one real reading saved from the unpacked 1.15.0, and the keyword's row showing "From your Chrome" (`MANUAL_SMOKE_TEST.md` §8). Every test so far ran against a stand-in for the route
-- [ ] *Proposed, a patch (1.15.1):* the worker refuses to request a Google search address for any feature. No screen offers a check on a results page today, but Link Check's, Hreflang's and Rendering's fetchers take any address, so a page that links to a Google search gets that link requested. Such a link reads "Can't check", as a store link does (`isUncheckable`), "View as"'s User-Agent rule leaves Google's hosts alone (a tab set to another User-Agent and then taken to Google sends it there today), and a test fails if a shipped file can request `google.<tld>/search`
+- [x] A patch, 1.15.1 (owner, 2026-11-30: "Yes, build it"): the worker refuses to request a Google search address for any feature. No screen offered a check on a results page, but Link Check's, Hreflang's and Rendering's fetchers took any address, so a page that linked to a Google search got that link requested. Such a link reads "Can't check", as a store link does (`isUncheckable`), "View as"'s User-Agent rule leaves Google's hosts alone (a tab set to another User-Agent and then taken to Google sent it there), and a test fails if a shipped file can request `google.<tld>/search`. Built as the section "1.15.1" below, which also covers a link that redirects to a search
 
 **The AI Overview study is the part nearest Google's line, not the rank
 reading.** The site assigns the searches, the extension opens each one in a
@@ -449,6 +449,20 @@ their place, never the tracker's US desktop position
 - [x] `saveReading` in `src/lib/api.js` (POST `/api/v1/keywords/readings`, key scope `readings`, 403 shows Reconnect), routed through the worker next to the keyword handlers; a 409 offers "Add to my keywords", then Save again
 - [ ] Website: the route and scope (keepkalm/platform; owner's step to merge), `seobandwagon.com/privacy` and the dashboard's Location answer (the place name), before the store submission
 
+### 1.15.1: the extension itself never requests a Google search (patch; the review of 2026-11-30)
+Google's spam policies name automated queries, and its terms bar automated
+access against `robots.txt`, which disallows `/search`. The rank reading was
+already clear of both; the page checks were clear only by what their screens
+offered. Now it holds by construction. A person's own search, and one they
+open from the extension, are a tab's requests and are not touched. Built the
+day submission F went to review as 1.15.0, so it is not in F: it goes with
+the submission after it.
+- [x] The worker has one `fetch`, `ownFetch`, and it refuses a Google search address before anything is sent: Google's search, redirect and ad-click paths on its search hosts, and any other Google address that carries a search (`SBWLinkCheck.isGoogleSearch`). Link Check files such a link under "Can't check", Hreflang reads it as an alternate it could not reach, Rendering says "A Google search page is never fetched". A Google page that is not a search, such as a Maps listing, is checked as before
+- [x] A link that redirects to a Google search (a `g.co/kgs/…` link is one) is stopped on the hop: a session rule, in place from the moment the worker starts, blocks the worker's own requests (no tab) to those paths (`SBWSerpPageCheck.googleSearchBlockRule`), and every request waits for it. The worker notes its own redirect hops (`webRequest.onBeforeRedirect`, observe-only), so Link Check says "Can't check" for that link and not "broken"
+- [x] "View as" leaves Google's hosts alone: one rule, for tabs only and with an id of its own, allows every request to a Google host as it is, at a priority above any tab's User-Agent rule (`SBWUaSwitch.googleAllowRule`). The worker puts it in place as it starts, and again with each tab's rule in the same call
+- [x] A test fails on any other raw `fetch` in a shipped file (`tests/unit/google-guard.test.js`), and an end-to-end spec reads both rules back from Chrome's own matcher and checks a link that redirects to a search, with every host but the local server unreachable (`tests/e2e/google-guard.spec.mjs`, on every pull request)
+- [x] No permission, host or data flow; the manifest's permissions and hosts are 1.15.0's, so the install warning is unchanged. Two permission justifications gain a use: `CHROMEWEBSTORE.md`, "Texts for the submission after F (1.15.1)"
+
 ### 1.15.0: onboarding after feature releases (the first half of 1.14.0 until 2026-11-17)
 *Renumbering pending (owner): the rank reading shipped as 1.15.0 on 2026-11-29, so this release and each one after it takes the next number. The headings below are not changed yet.*
 The approved design (vault `Extension_Onboarding_And_Fixes_Design`, part 3),
@@ -558,6 +572,85 @@ and the on-page audit second. No code changes; the popup, Settings and every
 screen still say SEO Bandwagon. Why: the store search for "seo" put the
 listing 179th of 190 on 2026-11-30, and rank tracking phrases carry more
 searches than checker phrases (owner, 2026-11-30). 1.15.1 is taken by #180.
+
+## Changelog — v1.15.1 (2026-11-30)
+
+The extension itself never requests a Google search address. From the review
+of 2026-11-30 (the section of that name above; the rules as read that day are
+in the vault, `03_Wiki/Extension_Review_2026-11-30.md`). Link Check, Hreflang
+and Rendering fetch from the worker and took any address, so a page's link to
+a Google search was requested by the checker, and "View as" named a tab and no
+site, so a tab set to another User-Agent and then taken to Google sent it
+there. No screen offered either on a results page; nothing else stopped them.
+
+- **One fetch, behind a check** (`src/background/service-worker.js`):
+  `ownFetch(url, init)` is the worker's only `fetch`. It refuses a Google
+  search address (`SBWLinkCheck.isGoogleSearch`, `src/lib/link-check.js`:
+  `/search`, `/url`, `/goto`, `/imgres`, `/aclk` and `/sorry` on
+  `google.<tld>` and `www.google.<tld>`, and any `google.<tld>` host's address
+  carrying `q`, `dq`, `as_q`, `oq`, `query` or `search_query`) and waits for
+  the rule below before it sends anything. `probeLink`,
+  `fetchHreflangAlternate` and the `fetchRawHtml` handler go through it.
+- **Link Check**: `isUncheckable` is a store page or a Google search address,
+  so the runner files the link as `uncheckable` without calling the probe; the
+  group's note says why for both. A Maps listing (`/maps/place/…`) or a
+  listing by `cid` is a page, not a search, and is checked like any link.
+- **The hop a fetch can't see** (`src/lib/serp-page-check.js`):
+  `googleSearchBlockRule()`, session rule 4800, priority 3, blocks requests
+  with no tab (`tabIds: [-1]`, `xmlhttprequest` and `other`) to those paths.
+  The worker puts it in place as it starts (`googleBlockReady`). A link that
+  redirects to a Google search fails on that hop like any dropped connection,
+  so `createRedirectWatch` keeps which of the worker's own requests a
+  redirect took there, fed by a second `webRequest.onBeforeRedirect` listener
+  (`xmlhttprequest`, behind the all-sites gate), and `probeLink` answers
+  `uncheckable` for it. A failed check that was not such a hop waits 40 ms
+  for a hop still on its way, then reads as before.
+- **"View as"** (`src/lib/ua-switch.js`): `googleAllowRule()`, session rule
+  4799, priority 2, an `allow` rule for the same resource types matching every
+  Google host by pattern, for every tab. Chrome applies a `modifyHeaders` rule
+  only when its priority is higher than every matching `allow` rule's (its
+  declarativeNetRequest reference, "Before request headers are sent", read
+  2026-11-30), so a tab's User-Agent rule, priority 1, never applies there;
+  the block rule above, priority 3, still wins for the worker's own requests.
+  The worker adds it as it starts, and `rulesFor(tabId, ua)` returns it with
+  the tab's rule so the two go in in one call. It stays when a tab goes back
+  to Default: by itself it changes nothing.
+- **Caught by the commit's security review, before the merge:** as first
+  corrected, that allow rule had no tab condition. An allow rule outranks
+  every lower-priority rule of the extension, and its pattern also matches
+  names that are this computer (`google.lvh.me`, `google.nip.io`,
+  `google.lan`), so during Analyze on Google it would have outranked
+  `localBlockRules` (priority 1) for the worker's own request to such a name.
+  It is for tabs only now (`excludedTabIds: [-1]`), so it never meets a
+  request with no tab; a unit test holds that, and the end-to-end spec asks
+  Chrome's matcher about those three names with the local guard in place.
+- **Caught by CI before the merge:** the first build numbered that rule from
+  the tab's id (400000000 + the id). A tab id on the Linux runner was large
+  enough for the sum to pass 2^31 - 1; Chrome refused the rule ("expected
+  integer, found number") and "View as" failed there, where on macOS, with
+  small tab ids, every test had passed. Hence one rule with one id. Both test
+  files now hold every rule id to what Chrome takes, and the end-to-end spec
+  sets "View as" for a tab id of 2^31 - 1 - 900000.
+- **Rendering**: "A Google search page is never fetched, so there is no raw
+  HTML to compare." for the one case it can meet, a Google page that carries a
+  search.
+- **Tests**: `tests/unit/google-guard.test.js` (what a search address is, the
+  block rule against the same table, the redirect watch, the two "View as"
+  rules, and a scan of the shipped files: four call `fetch`, the worker once,
+  inside `ownFetch`, after the check); the runner's own test for a search link
+  and a Maps listing on one page. `tests/e2e/google-guard.spec.mjs`, in a real
+  Chromium with every host but a local server unreachable: the block rule is
+  in place and Chrome's matcher (`testMatchOutcome`) gives it for the worker's
+  request to a search address and gives nothing for a tab's own search; a
+  search address and a link that redirects to one, in one hop or two, read
+  `uncheckable`; a redirect elsewhere, a dead link and a 404 read as before;
+  with "View as" on, the local server sees Googlebot, and the matcher gives
+  the rewrite for any other site and the allow rule for a Google host.
+- **Not changed**: no permission, host or data flow, and nothing a person
+  sees on Google. Analyze on Google already refused Google's own pages
+  (`fetchable`); its requests now meet the block rule on a redirect too. The
+  AI Overview study's Search and the Search Console row actions open a search
+  in a tab on a click: a tab's request, outside this rule, as the review says.
 
 ## Changelog — v1.15.0 (2026-11-29)
 

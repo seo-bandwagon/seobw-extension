@@ -225,7 +225,11 @@ by the Indexability panel — and it's cleared when that tab closes, the
 browser restarts, or the optional permission below is revoked. It is
 observe-only: it never blocks, redirects, or modifies a request or response.
 It fires on nothing at all unless you've separately granted the optional
-`<all_urls>` permission below, and it never reads a response body.
+`<all_urls>` permission below, and it never reads a response body. From
+1.15.1 it also notes the redirect hops of the extension's own link checks
+(requests with no tab), for one purpose: to tell when a link it checked led
+to a Google search address, which the extension never requests, so the link
+reads "Can't check" and not "broken".
 
 **`webNavigation`** — detects client-side (JavaScript) redirects for the same
 Indexability panel, and notices when a page finishes reloading so the
@@ -240,8 +244,13 @@ the moment you switch back to Default or close that tab. While Analyze reads
 the result pages the user asked for, session rules block the extension's own
 requests (no tab) to loopback, private, link-local and `.local`-style
 addresses, so a result that redirects there is never followed, and are
-removed when the reading ends. The extension ships with no static rulesets
-at all — every rule is created and torn down at runtime.
+removed when the reading ends. From 1.15.1, one more session rule, in place
+while the browser runs, blocks the extension's own requests (no tab) to
+Google's search, redirect and ad-click paths, so a link check never asks
+Google for a search, a redirect hop included; and one more rule leaves every
+request to Google's hosts unchanged, so a "View as" rule never applies
+there. Neither touches a search the user makes. The extension ships with
+no static rulesets at all — every rule is created and torn down at runtime.
 
 **`host_permissions`: `https://seobandwagon.com/*`** — the only host the
 extension talks to on your behalf: your own analyses, citation checks, and

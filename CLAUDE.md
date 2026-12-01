@@ -24,7 +24,9 @@ for working in the repo.
   `serp-keywords.spec.mjs`, keyword data on Google against the saved
   answers in `tests/fixtures/keyword-metrics`, and
   `serp-analyze.spec.mjs`, Analyze on Google read offscreen from pages on a
-  local server (all every PR). No test queries Google.
+  local server, and `google-guard.spec.mjs`, the rules that keep the worker
+  and "View as" off Google, read back from Chrome's own matcher (all every
+  PR). No test queries Google.
 - `scripts/` — version bump and zip checks. `docs/archive/` — history only:
   just the two files `ROADMAP.md` links to. Don't add planning or spec docs
   to the repo; they go where findings go (below).
@@ -76,6 +78,11 @@ changelog section. Full rules: ROADMAP.md → "Versioning policy", README.md →
 - `extension/src/background/service-worker.js` (~2000 lines) holds every
   background message handler across several `onMessage` listeners. Add a new
   action next to its feature's existing listener, not in a new listener.
+- The extension itself never requests a Google search address (1.15.1). The
+  worker's only `fetch` is `ownFetch`, which refuses one; a new fetcher goes
+  through it, never around it. `tests/unit/google-guard.test.js` fails on
+  another raw `fetch` in a shipped file. A person's own search, and one they
+  open from the extension, are a tab's and are not this rule's.
 - Analyze on Google (1.12.0) reads a page's HTML in `src/offscreen/offscreen.html`,
   which loads the analyzer libs itself, and the worker imports them too for
   Firefox's background page; a new analyzer lib goes in both.
