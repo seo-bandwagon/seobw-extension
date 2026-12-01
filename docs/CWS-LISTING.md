@@ -71,7 +71,7 @@ Same text as `manifest.json`'s `description` field. A sentence, not a list:
 the earlier comma list of eight terms read as keyword stuffing.
 
 ```
-Check the on-page SEO of any page in one click: a score and the issues it finds, link and indexability checks, and more.
+See where your site ranks on any Google search you open, save it to a free rank tracker, and audit any page in one click.
 ```
 
 ---
@@ -107,7 +107,7 @@ against the shipped build; the privacy section follows the code
 connected, and the description said otherwise until 2026-10-13).
 
 ```
-SEO Bandwagon reviews the on-page SEO of the site you have open, right in your browser. Click the toolbar icon and the findings open in a popup, with no account and no setup. It is built for people who look after websites: owners checking their own pages, freelancers and agencies auditing a client before a call, developers confirming a release did not break anything, and local businesses keeping their directory listings straight.
+See where your site ranks on Google and what needs changing. On a results page you open, this SEO tool marks your site with its position. With a free account, one click saves that reading to a rank tracker that keeps the history for up to 100 keywords. Anywhere else, click the toolbar icon for an on-page audit with no account and no setup: a score, a letter grade and the list of issues it found. It is built for people who look after websites: owners checking their own site, freelancers and agencies reviewing a client before a call, developers confirming a release did not break anything, and local businesses keeping their directory listings straight.
 
 The analysis runs in the tab in front of you. The checks that need to look at other websites ask for that access the first time you use them, and you can say no.
 
@@ -152,7 +152,7 @@ SIDE PANELS
 A side panel keeps the page checks open while you work, with pass, warning and fail counts for the page in the current tab. A second view holds your citations and link building work.
 
 NEW TAB
-With SEO Bandwagon's Neon Night or Neon Day theme installed, each new tab becomes a summary of your recent work: the addresses you analyzed most recently, each in full with its score, the first issues found, the date, and how far its score moved since its previous analysis, then the latest analysis and the first issue it found, with what to change. Without one of those themes your new tab stays Chrome's own, and a setting can show the summary always or never. A box takes a site address, opens it in that tab and analyzes it; it only opens addresses. Another setting adds Chrome's usual items below the summary: a box that queries your own default engine, and your most visited sites. With an account connected, it leads with your rank changes over the last week, one tracked site at a time: each keyword that fell, from its old position to its new one, the address of yours that lost it, the one Google shows instead when it swapped them, and the first issue found at that address when you have analyzed it, with a link to an explanation of the drop on seobandwagon.com. The keywords that rose and a short list of tasks follow, asked of your account at most every ten minutes. Signed out, it reads only analyses stored on your computer and opening a new tab sends nothing.
+With SEO Bandwagon's Neon Night or Neon Day theme installed, each new tab becomes a summary of your recent work: the addresses you analyzed most recently, each in full with its score, the first issues found, the date, and how far its score moved since its previous analysis, then the latest analysis and the first issue it found, with what to change. Without one of those themes your new tab stays Chrome's own, and a setting can show the summary always or never. A box takes a site address, opens it in that tab and analyzes it; it only opens addresses. Another setting adds Chrome's usual items below the summary: a box that queries your own default engine, and your most visited sites. With an account connected, it leads with your rank changes over the last week, one tracked site at a time: each keyword that fell, from its old position to its new one, the address of yours that lost it, the one shown instead when they were swapped, and the first issue found at that address when you have analyzed it, with a link to an explanation of the drop on seobandwagon.com. Those that rose and a short list of tasks follow, asked of your account at most every ten minutes. Signed out, it reads only analyses stored on your computer and opening a new tab sends nothing.
 
 EXPORTS AND SHORTCUTS
 Headings, links, images and the results of each check export as spreadsheet files you save yourself, and the whole analysis can be saved as one JSON file. File names include the page and the time, so one export never replaces another. A right-click menu opens the current address in tools you already use, including Search Console's URL inspection, PageSpeed Insights and the Wayback Machine, and can count the words and characters in any text you select.

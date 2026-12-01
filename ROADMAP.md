@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.15.1** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.15.2** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -562,6 +562,16 @@ Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
 
 ---
+
+## Changelog — v1.15.2 (2026-11-30)
+
+The store name and summary lead with rank tracking. The manifest `name` is
+"SEO Rank Tracker and On-Page SEO Audit" (it was "SEO Bandwagon"), and the
+`description` and the listing's opening paragraph name the rank reading first
+and the on-page audit second. No code changes; the popup, Settings and every
+screen still say SEO Bandwagon. Why: the store search for "seo" put the
+listing 179th of 190 on 2026-11-30, and rank tracking phrases carry more
+searches than checker phrases (owner, 2026-11-30). 1.15.1 is taken by #180.
 
 ## Changelog — v1.15.1 (2026-11-30)
 
