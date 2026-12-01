@@ -13,6 +13,19 @@ reviewer test steps) is in `docs/CWS-LISTING.md`; the two Chrome theme
 items have their own listing text in the seobw-themes repo's `store/LISTING.md`. This file
 summarises both and says where to paste what.
 
+**2026-12-01: the description is in review.** The owner pasted
+`docs/CWS-LISTING.md` §2 into the dashboard, saved it as a draft and
+submitted it (owner, 2026-12-01: "Submitted the description for review").
+It is a dashboard field, so no package went with it: the store still serves
+1.15.0. Read at 14:38 UTC, the live listing still carried the earlier
+description ("never your query", no RANK READING), as it does until the
+review clears. Nothing else can be submitted meanwhile: 1.15.2 (built as
+v1.15.2, with 1.15.1 in it) waits, and so do its two permission
+justifications under "Texts for the submission after F". Not confirmed:
+whether Privacy practices were set with it (Authentication information
+ticked, User activity unticked, per `docs/CWS-LISTING.md` §5); the live
+listing read User activity at 14:38 UTC.
+
 **2026-11-30: 1.15.0 is published (submission F).** Google approved it and
 the owner pressed Publish (owner, 2026-11-30: "We have published"). Google's
 update server served version 1.15.0 at 22:47 UTC

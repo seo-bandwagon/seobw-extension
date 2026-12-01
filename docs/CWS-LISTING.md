@@ -1,6 +1,16 @@
 # Chrome Web Store listing text — next submission: G (after 1.15.0)
 
 The listing text for the next store submission, kept current with `main`.
+**2026-12-01:** the description (§2) is in review. The owner pasted it into
+the dashboard, saved it as a draft and submitted it (owner, 2026-12-01:
+"Submitted the description for review"). Read at 14:38 UTC that day, the
+live listing still carried the earlier description (it said "never your
+query" and had no RANK READING) under Version 1.15.0, which is what a change
+in review looks like. An item in review can't be edited (seen 2026-10-27),
+so 1.15.2's package and the two permission justifications in
+`CHROMEWEBSTORE.md` ("Texts for the submission after F") wait until this
+clears. Not confirmed: whether the Privacy practices answers (§5) were set
+in the same submission.
 **2026-11-30, later:** the store serves 1.15.0 (submission F, published;
 Google's update server served 1.15.0 at 22:47 UTC and the listing read
 "Version 1.15.0"). Nothing is in review. The description (§2) now describes
