@@ -16,6 +16,26 @@ export function whatsNew(listing) {
   return block ? { heading, text: block.replace(/^\n/, '').replace(/\s+$/, '') } : null;
 }
 
+// The version a package's name carries: seo-bw-extension-1.15.2.zip → 1.15.2.
+export function zipVersion(zipName) {
+  const m = /-(\d+\.\d+\.\d+)\.zip$/.exec(String(zipName));
+  return m ? m[1] : null;
+}
+
+// The notes are for the release only when §6's heading names its version.
+// v1.15.0 went out headed "What's new in 1.13.10": the block is taken
+// whatever its heading says, and nothing compared the two. Answers what is
+// wrong, or null.
+export function staleNotes(listing, zipName) {
+  const version = zipVersion(zipName);
+  const w = whatsNew(listing);
+  if (!version || !w) return null;
+  const said = (/(\d+\.\d+\.\d+)$/.exec(w.heading) || [])[1] || null;
+  if (said === version) return null;
+  return `docs/CWS-LISTING.md §6 is headed "${w.heading}", and this release is ${version}. ` +
+    'Bring the heading and the first block under it up to date, then run Release again.';
+}
+
 // `more`: further packages of the same release, as { name, sha256 }.
 export function notes(listing, zipName, sha256, more = []) {
   const w = whatsNew(listing);
@@ -32,5 +52,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     name: zip.split('/').pop(),
     sha256: crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex')
   }));
-  process.stdout.write(notes(fs.readFileSync('docs/CWS-LISTING.md', 'utf8'), first.name, first.sha256, rest));
+  const listing = fs.readFileSync('docs/CWS-LISTING.md', 'utf8');
+  const stale = staleNotes(listing, first.name);
+  if (stale) {
+    console.error(`::error::${stale}`);
+    process.exit(1);
+  }
+  process.stdout.write(notes(listing, first.name, first.sha256, rest));
 }
