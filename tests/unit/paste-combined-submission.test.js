@@ -79,10 +79,23 @@ describe('To paste with the combined submission (1.13.5)', () => {
   // blocks stay the record of what was submitted; the listing doc has
   // submission D's text (CHROMEWEBSTORE.md, "Submission D's texts
   // (1.13.8)"). Every other word must still match.
-  const asSubmitted = (text) => text.replace('untick Send analyses to SEO Bandwagon in the popup', 'untick Help improve SEO insights in the popup');
+  //
+  // 2026-11-30, with 1.15.0 published: the description gained the rank
+  // reading, and its PRIVACY block says what a reading sends. To stay inside
+  // the keyword caps (listing-copy.test.js) ON-PAGE ANALYSIS lost "that
+  // Google publishes". Each of those is undone here before comparing, so the
+  // blocks stay the record of that submission and every other word must
+  // still match.
+  const READING_PRIVACY = / Readings of your position are off until .*? your browser is never asked where you are\./;
+  const asSubmitted = (text) => text
+    .replace('untick Send analyses to SEO Bandwagon in the popup', 'untick Help improve SEO insights in the popup')
+    .replace('Signed out, nothing is sent to us. With an account connected,', 'Signed out, nothing is sent. With an account connected,')
+    .replace(READING_PRIVACY, '')
+    .replace('using the Core Web Vitals, so', 'using the Core Web Vitals that Google publishes, so');
 
   it('each description paragraph is in the description block, word for word, keyword data among them', () => {
     expect(description).toContain('untick Send analyses to SEO Bandwagon in the popup');
+    expect(description).toMatch(READING_PRIVACY);
     paragraphs.forEach((b) => expect(asSubmitted(description)).toContain(b));
     expect(paragraphs.some((b) => b.startsWith('KEYWORD DATA'))).toBe(true);
     expect(paragraphs.some((b) => b.startsWith('Analyze checks a listing'))).toBe(true);
