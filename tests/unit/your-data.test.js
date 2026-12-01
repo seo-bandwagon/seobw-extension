@@ -65,7 +65,7 @@ describe('what is sent: one row per consent flow, with its switch', () => {
   it('names the click-only sends and the two pages the extension opens', () => {
     expect(Y.ON_CLICK.map((r) => r.id)).toEqual(['citation', 'outlet', 'key']);
     expect(Y.ON_CLICK.find((r) => r.id === 'citation').text).toMatch(/Never the screenshot/);
-    expect(Y.VISITS.map((r) => r.id)).toEqual(['welcome', 'survey']);
+    expect(Y.VISITS.map((r) => r.id)).toEqual(['welcome', 'survey', 'report']);
   });
 });
 

@@ -25,8 +25,10 @@ for working in the repo.
   answers in `tests/fixtures/keyword-metrics`, and
   `serp-analyze.spec.mjs`, Analyze on Google read offscreen from pages on a
   local server, and `google-guard.spec.mjs`, the rules that keep the worker
-  and "View as" off Google, read back from Chrome's own matcher (all every
-  PR). No test queries Google.
+  and "View as" off Google, read back from Chrome's own matcher, and
+  `report-problem.spec.mjs`, Report a problem in Settings with errors
+  recorded in a real extension page and the worker (all every PR). No test
+  queries Google or reaches GitHub.
 - `scripts/` — version bump and zip checks. `docs/archive/` — history only:
   just the two files `ROADMAP.md` links to. Don't add planning or spec docs
   to the repo; they go where findings go (below).
@@ -96,6 +98,13 @@ changelog section. Full rules: ROADMAP.md → "Versioning policy", README.md →
   (`src/lib/panels.js`), straight from the click, never after an `await`.
 - `extension/src/styles/popup.css` is one sheet shared by every page (popup,
   options, both side panels, history).
+- Report a problem (1.15.3): every extension page loads
+  `src/lib/problem-report.js` right after `browser.js`, and the worker imports
+  it second; a new page does the same. No content script loads it, so a
+  site's own errors are never recorded. What it keeps is scrubbed and stays
+  in `storage.local`; only the click in Settings sends anything, to GitHub's
+  bug form, whose field ids (`.github/ISSUE_TEMPLATE/bug.yml`) are the
+  address's parameters: change the two together.
 - Two packages from one source (1.13.6): a user-facing string never names
   Chrome, Incognito or the Chrome Web Store directly; it reads
   `SBWBrowser` (`src/lib/browser.js`), or in HTML sits in a
@@ -113,6 +122,15 @@ and the PR that checks the item off says `Closes #N` for it, one line per
 issue. `.github/workflows/pr-closes.yml` (`scripts/check-pr-closes.mjs`) fails
 a PR that checks off an open issue's item without closing it, and reruns when
 the description is edited. A release brief lists the issues its version closes.
+
+User error reports arrive here as issues (owner, 2026-12-01: "I also want user
+error reports to go to issues here"): Settings → Report a problem opens the
+bug form filled in, and the person submits it, so a report carries the label
+`type:bug`. The repository is public: never ask a reporter for a key, a
+client's name or an address in an issue. The same day the owner had the five
+open issues evaluated and closed by hand ("I want these evaluated and
+closed"); features that are not built stay on `ROADMAP.md`, which tracks
+them, with their closed issues' numbers for the acceptance criteria.
 
 ## Findings
 

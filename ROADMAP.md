@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.15.2** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.15.3** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -562,6 +562,45 @@ Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
 
 ---
+
+## Changelog — v1.15.3 (2026-12-01)
+
+Report a problem from Settings. A user's error report now reaches this
+repository's issues by one route the extension gives them (owner, 2026-12-01:
+"I also want user error reports to go to issues here"; of the two readings
+offered, "a report the user sends", not errors sent automatically).
+
+- **Settings → Report a problem** (the last section) shows the lines a report
+  starts with, then opens the bug form (`.github/ISSUE_TEMPLATE/bug.yml`) with
+  them filled in: the version, the browser's own version line, and the last 3
+  errors the extension hit. The person describes what happened on GitHub and
+  submits there. No GitHub account: a link to seobandwagon.com/contact.
+- **What is recorded** (`src/lib/problem-report.js`): an error no code caught
+  and a promise nobody caught, in the extension's own pages and the worker.
+  No script that runs inside a web page loads the recorder. A key, an email
+  address and any web address are replaced before it is stored; a stack keeps
+  only the extension's own files. Kept in `chrome.storage.local`, newest
+  first, at most 3; the same error repeating takes one place.
+- **Nothing leaves before the click.** The click puts those lines in the
+  form's address on github.com. Unticked, the errors stay out; **Forget these
+  errors** removes them. Nothing goes to seobandwagon.com.
+- **About** in the popup links to the section; it linked to GitHub's issue
+  chooser with nothing filled in. **Your data** lists the recorded errors
+  under what stays on the device and the form under the pages the extension
+  opens.
+- Not covered: an error inside a content script on a page (the analyzer, the
+  Google overlay, Search Console), and an error a `catch` already handled.
+  Automatic reports, with no click, would need a route on the site, their own
+  yes and a change to the store's answers; not built.
+- Tests: `tests/unit/problem-report.test.js`, `problem-report-pages.test.js`,
+  and `tests/e2e/report-problem.spec.mjs` in Chromium (every PR).
+
+The same day the five open issues were evaluated and closed at the owner's
+request ("I want these evaluated and closed"): #67 and #69 to #71 are not
+built and stay on the road to 2.0.0, which is where they are tracked; #75's
+remaining settings were turned on, the repository being public (a rule on
+`main`: a pull request, the `Unit tests` check, squash only; secret scanning
+with push protection; CodeQL; Dependabot security updates).
 
 ## Changelog — v1.15.2 (2026-11-30)
 
@@ -3332,7 +3371,10 @@ the site's `GET /api/extension/progress` existed.
 
 Each has an issue. None is started in the code at `292686a`. Each now has a
 place on "The road to 2.0.0" above: #68 in 1.13.0, #67 in 1.17.0, #69–#71 in
-1.21.0 (1.15.0 and 1.18.0 until 2026-11-17).
+1.21.0 (1.15.0 and 1.18.0 until 2026-11-17). On 2026-12-01 the owner had
+#67 and #69–#71 evaluated and closed, unbuilt ("I want these evaluated and
+closed"): the road above tracks them, and each closed issue keeps its
+acceptance criteria.
 
 - **Search Console row actions, account-backed (#67)** — "add this keyword to
   my rank tracker" on the Queries tab and "send this page to my captures" on

@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.15.2** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.15.3** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -49,6 +49,10 @@ Questions, bugs and ideas go to this repository's issues:
 [open an issue](https://github.com/seo-bandwagon/seobw-extension/issues/new/choose)
 and pick **Question or help**, **Bug report** or **Feature request** (a free
 GitHub account is needed). Issues are public, so never paste your API key.
+From 1.15.3 the extension starts a bug report for you: **Settings → Report a
+problem** (also linked from About in the popup) opens the bug form with your
+version, your browser and the extension's last errors filled in, after
+showing you those lines.
 Security problems are reported privately instead; see [`SECURITY.md`](SECURITY.md).
 
 ## Appearance and the Chrome themes
@@ -567,7 +571,9 @@ Apart from the fields listed above as stripped, nothing else is trimmed or summa
 
 **The "SEO Bandwagon tools" menu and TOOLS row open a new tab — nothing is fetched by the extension** (1.6.0+): each item builds a URL from the current page's own address (and, for the quoted-search item, up to 200 characters of your selected text) and opens it with `chrome.tabs.create`, the same as clicking a link. No network request happens inside the extension for any of these.
 
-Nothing is sent without a key configured, regardless of the toggle.
+**Report a problem keeps the extension's own errors in your browser, and sends them only on your click** (Settings, 1.15.3+): the last 3 errors the extension itself hit (one no code caught, or a promise nobody caught, in its own pages and its worker, never in a script inside a web page) are kept in `chrome.storage.local`, with any web address, email address and account key replaced first. Settings shows them, **Forget these errors** removes them, and **Open the bug form on GitHub** opens this repository's public bug form with the extension's version, your browser's version line and, unless you untick them, those errors in the form's address. Nothing is requested before that click, with or without a key, and nothing goes to SEO Bandwagon.
+
+Nothing is sent without a key configured, regardless of the toggle; the one exception is the visit to GitHub that your own click on Report a problem makes, above.
 
 ## Credits
 
@@ -683,6 +689,7 @@ Three layers of automated test cover this extension, plus a manual dev harness:
 | E2E Collect pages | Playwright + real Chromium, offline; loads `extension/`, answers `www.google.com/search` from the saved pages in `tests/fixtures`, blocks every other request, and clicks the results overlay through Add page 1, Next, Add page 2 (twice), Add page 4 and Export collected CSV. No network, no secrets | `tests/e2e/serp-collect.spec.mjs` | Every PR + push |
 | E2E Analyze on Google | Playwright + real Chromium, offline; result pages from a local server, a results page in Google's markup linking to them: Analyze's checks read in the offscreen document, no tab opened, no cookie sent, robots.txt read once a site, a hidden result never fetched, Analyze top 10 filling the table. `SBW_SCREENSHOTS=<dir>` saves the row and the table | `tests/e2e/serp-analyze.spec.mjs` | Every PR + push |
 | E2E figures on Google | Playwright + real Chromium, offline; saved Google pages, and `POST /api/v1/serp/metrics` answered from `tests/fixtures/serp-metrics`: signed out sends nothing, the Options button accepts, the figures, plan and allowance show, a second look is answered from the session, then a 403, the allowance reached, the monthly pause and offline, a result hidden behind `/goto`, and the panel moved to the top. `SBW_SCREENSHOTS=<dir>` also saves the four looks | `tests/e2e/serp-figures.spec.mjs` | Every PR + push |
+| E2E Report a problem | Playwright + real Chromium, offline; loads `extension/`: a fresh profile has nothing recorded, an uncaught error in the popup, one in the worker and an uncaught promise in the worker are each recorded and scrubbed, Settings shows them without a reload and requests nothing, the click opens the bug form's address with exactly the lines shown (read back through `chrome.tabs`; github.com is never reached), unticked leaves the errors out, Forget empties the list, and About opens Settings at the section | `tests/e2e/report-problem.spec.mjs` | Every PR + push |
 
 CI workflows in `.github/workflows/`. The weekly canary auto-creates a GitHub issue on scheduled failure.
 

@@ -64,6 +64,11 @@
       id: 'figures-cache',
       title: 'Figures already looked up',
       text: 'Figures and keyword data the extension has already received are kept in this browser only until you close it.'
+    },
+    {
+      id: 'errors',
+      title: 'Errors the extension hits',
+      text: 'The last 3 errors the extension itself hit are kept in this browser, with web addresses, email addresses and your account key removed, so a problem report can include them. Settings shows them under Report a problem, and Forget these errors removes them.'
     }
   ];
 
@@ -137,6 +142,11 @@
       id: 'survey',
       title: 'On removal',
       text: 'Your browser opens a one-question page on seobandwagon.com, with the extension’s version in its address. Answering is optional.'
+    },
+    {
+      id: 'report',
+      title: 'Reporting a problem',
+      text: 'When you click Open the bug form on GitHub in Settings, a tab opens that form on github.com with the lines Settings shows you in its address: the extension’s version, your browser’s version line and, unless you leave them out, the recorded errors. Nothing goes before that click, and a report is public once you submit it there.'
     }
   ];
 

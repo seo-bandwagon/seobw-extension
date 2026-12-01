@@ -26,8 +26,8 @@ body:
   - type: input
     id: chrome
     attributes:
-      label: Chrome version
-      description: Open chrome://version and copy the first line.
+      label: Browser version
+      description: Filled in for you when you come from the extension's Settings (Report a problem). Otherwise open chrome://version and copy the first line.
   - type: textarea
     id: logs
     attributes:
