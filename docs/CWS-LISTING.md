@@ -609,11 +609,25 @@ The upload after F, 1.15.1 and 1.15.2 (built 2026-11-30, not submitted):
   the User-Agent you choose to Google's sites.
 ```
 
-Submission F, 1.14.0 and 1.15.0 (published 2026-11-30), had no block here:
-its GitHub release, v1.15.0, carried 1.13.10's block below under the heading
-"What's new in 1.13.10". `scripts/release-notes.mjs` takes the first block
-under this section's heading whatever version is being released, so bring
-the heading and the first block up to date before a Release run.
+Submission F, 1.14.0 and 1.15.0 (published 2026-11-30). It had no block here
+when it was built, so its GitHub release, v1.15.0, went out headed "What's
+new in 1.13.10" with submission E's block; the release's notes were
+corrected to this block on 2026-11-30 (owner: "Yes, correct them").
+`scripts/release-notes.mjs` takes the first block under this section's
+heading, and from that day stops the Release run when the heading is not the
+version being released:
+
+```
+- Save a rank reading: with your site listed in Settings, the panel on a
+  Google results page you opened shows its exact position, and Save keeps
+  it in your account, after its own yes and only on your click.
+- A site that is not in the results says so, in the panel and the popup.
+- From 1.14.0, the popup explains itself: the score, what it measures and
+  the top 3 problems come first, each with why it matters and what to
+  change, and every other check folds under All checks.
+- A first-run guide after a fresh install, and Your data, a page that says
+  what stays on your device and what is sent, when and to whom.
+```
 
 Submission E, 1.13.9 and 1.13.10 (1.13.10 changes nothing a Chrome user sees):
 
