@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — SEO Bandwagon
 
-> Last Updated: 2026-11-16
+> Last Updated: 2026-11-30
 
 Single source of truth for the Chrome Web Store dashboard fields. Lives at the
 repo root, outside `extension/`, so `npm run zip` never ships it. Update it on
@@ -12,6 +12,75 @@ Long-form reviewer text (one paragraph per permission, data-use reasoning,
 reviewer test steps) is in `docs/CWS-LISTING.md`; the two Chrome theme
 items have their own listing text in the seobw-themes repo's `store/LISTING.md`. This file
 summarises both and says where to paste what.
+
+**2026-12-01: the description is in review.** The owner pasted
+`docs/CWS-LISTING.md` §2 into the dashboard, saved it as a draft and
+submitted it (owner, 2026-12-01: "Submitted the description for review").
+It is a dashboard field, so no package went with it: the store still serves
+1.15.0. Read at 14:38 UTC, the live listing still carried the earlier
+description ("never your query", no RANK READING), as it does until the
+review clears. Nothing else can be submitted meanwhile: 1.15.2 (built as
+v1.15.2, with 1.15.1 in it) waits, and so do its two permission
+justifications under "Texts for the submission after F". Not confirmed:
+whether Privacy practices were set with it (Authentication information
+ticked, User activity unticked, per `docs/CWS-LISTING.md` §5); the live
+listing read User activity at 14:38 UTC.
+
+**2026-11-30: 1.15.0 is published (submission F).** Google approved it and
+the owner pressed Publish (owner, 2026-11-30: "We have published"). Google's
+update server served version 1.15.0 at 22:47 UTC
+(`clients2.google.com/service/update2/crx`) and the store listing read
+"Version 1.15.0", updated November 30, 2026, so the store carries 1.14.0 and
+1.15.0. Nothing is in review. The listing's description did not change with
+it and still said the query is never sent: the text to paste is
+`docs/CWS-LISTING.md` §2, which describes the rank reading from that day. The
+listing's Privacy practices read Location, Web history, User activity and
+Website content; `docs/CWS-LISTING.md` §5 answers Yes for Authentication
+information and No for User activity, so those two are the owner's to set.
+Not submitted: 1.15.1 (#180) and 1.15.2.
+
+**2026-11-30: 1.15.0 is in review (submission F, 1.14.0 with 1.15.0).**
+Release built v1.15.0 from `23ecfb7c` (run `46478022301`;
+`seo-bw-extension-1.15.0.zip`, 497,117 bytes), which is `5353aac` plus docs.
+The Edge zip (377,686 bytes) was not submitted: Edge is on hold (ROADMAP.md).
+The owner ticked Location (Yes) under Privacy practices and pasted the test
+instructions recorded under "Submission F's texts", then Submit to Chrome Web
+Store (run `46486344983`) read "Published now: PUBLISHED (1.13.10)",
+"Uploaded version 1.15.0.", "Submitted for review as a staged publish:
+PENDING_REVIEW". Once Google approves it, it waits in the Developer Dashboard
+until someone presses Publish. **The dashboard's Test instructions field
+takes 500 characters** (owner, 2026-11-30), so `docs/CWS-LISTING.md` §7
+(7,295 characters with 1.15.0's paragraph) cannot be pasted whole: each
+submission writes a short text from it, recorded with that submission's texts.
+
+**2026-11-18: 1.13.10 is published (submission E).** Google approved it and
+the owner pressed Publish. Google's update server served version 1.13.10 at
+15:29 UTC (`clients2.google.com/service/update2/crx`, a 486,488-byte CRX,
+SHA-256 `4452aba7…0ff5b5`), so the store carries 1.13.9 and 1.13.10. Nothing
+is in review. The next submission is **F: 1.14.0 with 1.15.0**; its texts are
+under "Submission F's texts (1.14.0, with 1.15.0)". *2026-11-30: 1.15.1 is
+not in F, which went to review as 1.15.0 the day 1.15.1 was built. It goes
+with the submission after F; its two permission justifications are under
+"Texts for the submission after F (1.15.1)".*
+
+**2026-11-17: 1.13.10 is in review (submission E).** Release built v1.13.10
+from `f7609a47` (run `44178502932`; `seo-bw-extension-1.13.10.zip`, 475,136
+bytes, SHA-256 `f6433af4…df24f4`), and Submit to Chrome Web Store uploaded it
+and submitted it as a staged publish (run `44178890544`): "Published now:
+PUBLISHED (1.13.8)", "Uploaded version 1.13.10", "Submitted for review as a
+staged publish: PENDING_REVIEW". It carries 1.13.9 and 1.13.10 and no
+dashboard text changed. Once Google approves it, it waits in the Developer
+Dashboard until someone presses Publish.
+
+**2026-11-17: 1.13.8 is published (submission D).** Google's update server
+served version 1.13.8 at 20:46 UTC (`clients2.google.com/service/update2/crx`,
+a 485,473-byte CRX, SHA-256 `8c1544f7…f862e8`), and the public listing reads
+"1.13.8 — the checks panels are right, and Search Console's icons show
+without a reload". The next submission is **E: 1.13.9 and 1.13.10**, one
+upload of 1.13.10. Neither version changes a permission, host, content
+script, data use or listing text, so there are no dashboard texts to paste
+with it; its release notes are `docs/CWS-LISTING.md` §6. To send it: Release
+(v1.13.10), then Submit to Chrome Web Store.
 
 **2026-11-16: 1.13.8 is in review (submission D).** Submit to Chrome Web
 Store uploaded 1.13.8 and submitted it as a staged publish (run
@@ -225,9 +294,9 @@ per-permission fields.
 | `sidePanel` | permissions | Powers the Citations / Link Building side panel. |
 | `tabs` | permissions | Opens dashboard links; matches finished page loads against a bundled directory-hostname list to paint a badge. Local string compare only. |
 | `alarms` | permissions | 15-minute retry of captures that failed to sync. Idle with no account connected. |
-| `webRequest` | permissions | Observe-only main-frame status/redirect/header buffer per tab for the Indexability panel; never blocks or modifies. Fires only once optional `<all_urls>` is granted. |
+| `webRequest` | permissions | Observe-only main-frame status/redirect/header buffer per tab for the Indexability panel; never blocks or modifies. Fires only once optional `<all_urls>` is granted. From 1.15.1 also the redirect hops of the extension's own link checks (requests with no tab), only to tell when one led to a Google search address, which reads "Can't check"; still observe-only. |
 | `webNavigation` | permissions | Detects client-side redirects and page reloads for Indexability. Observe-only. |
-| `declarativeNetRequestWithHostAccess` | permissions | Rendering "View as": one session rule rewriting User-Agent for the current tab only, removed on Default or tab close. From 1.12.0 also, while Analyze reads result pages, session rules that block the extension's own requests to local and private addresses (redirect hops included), removed after. No static rulesets. |
+| `declarativeNetRequestWithHostAccess` | permissions | Rendering "View as": one session rule rewriting User-Agent for the current tab only, removed on Default or tab close. From 1.12.0 also, while Analyze reads result pages, session rules that block the extension's own requests to local and private addresses (redirect hops included), removed after. From 1.15.1 also one session rule, in place while the browser runs, that blocks the extension's own requests (no tab) to Google's search, redirect and ad-click paths, so no check asks Google for a search, a redirect hop included; and one rule that leaves every request to Google's hosts unchanged, so a "View as" rule never applies there. Neither touches a search the user makes. No static rulesets. |
 | `https://seobandwagon.com/*` | host_permissions | The only host the extension talks to: the user's own analyses, citations and link-building data. |
 | `https://search.google.com/*` | host_permissions | 1.13.8: lets the worker give a Search Console tab that was open across an install or update its row buttons (the same script the content-script match runs); nothing fetched or sent. The content script already covers the host: install warnings measured unchanged (`getPermissionWarningsByManifest`). |
 | `http://localhost/*`, `http://127.0.0.1/*` | optional_host_permissions | Requested only if the Advanced API URL points at a local dev server. |
@@ -285,7 +354,10 @@ Google search with its related searches and People also ask questions, after
 the user says yes to keyword data; from 1.13.3, for an invited tester of the
 AI Overview study, a study search and that results page's export, and a
 note that Google stopped them, after the study's own yes in Options and a
-click on Send to study or Google stopped me
+click on Send to study or Google stopped me; from 1.15.0, a saved rank
+reading (one listed site's position on a Google results page the user
+opened, with the search, its market, the pages covered, the time and the
+place Google lists), after the rank reading's own yes and a click on Save
 (`src/lib/consent.js` checks each before every send). Signed out, it sends
 nothing at all.
 
@@ -302,16 +374,27 @@ install id, setting or usage leaves with either, so no data-use answer changes.
 | Financial info | No | — | — | No |
 | Authentication info | Yes | Yes, to seobandwagon.com only | The user's own API key, as a Bearer header | No |
 | Personal communications | No | — | — | No |
-| Location | No | — | — | No |
-| Web history | Yes | Yes, to seobandwagon.com only | URL + timestamp of pages the user chose to analyze. From 1.13.0, after the user says yes to keyword data, the query of a Google search the user makes, with that Google's country and language, for its keyword figures, and a query the user adds to their rank tracker (Chrome has no search-terms category; Firefox's `searchTerms`). From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, the study's search term, on Send to study, and a record that Google stopped them that day, on Google stopped me; both to the study, apart from the account | No |
+| Location | Yes (from 1.15.0) | Yes, to seobandwagon.com only | From 1.15.0, after the user says yes to rank readings, and only on a click of Save: the place name Google lists for the search, as Google shows it (the location line in the footer, such as a city or ZIP code, or the place of a location the user chose in the extension), with the reading. The extension never asks the browser for the user's location. Never sent without that click | No |
+| Web history | Yes | Yes, to seobandwagon.com only | URL + timestamp of pages the user chose to analyze. From 1.13.0, after the user says yes to keyword data, the query of a Google search the user makes, with that Google's country and language, for its keyword figures, and a query the user adds to their rank tracker (Chrome has no search-terms category; Firefox's `searchTerms`). From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, the study's search term, on Send to study, and a record that Google stopped them that day, on Google stopped me; both to the study, apart from the account. From 1.15.0, after the user says yes to rank readings, on a click of Save: the search, that Google's country and language, the time and whether the user was signed in to Google, with one listed site's position, for the account's rank reading | No |
 | User activity | No | — | — | No |
-| Website content | Yes | Yes, to seobandwagon.com only | Extracted metadata of analyzed pages (title, meta, headings, links, images, structured-data type and property names, technical facts). Never structured-data values. From 1.11.0, after the user accepts it in the extension's settings, the result links on a Google results page the user opens, for the figures under each result; never the search with them. From 1.13.0, after the user says yes to keyword data, the related searches and People also ask questions shown on that page, with its query, for their keyword figures; never a result link with them. From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, on Send to study, that results page's export (the results' positions, addresses, sites, titles, snippets, breadcrumbs, dates and ratings, the page's features, related searches and People also ask questions, the result count, the AI Overview's text and sources, Google's country and language, the capture time, the extension version), to the study apart from the account, with no figures or keyword data | No |
+| Website content | Yes | Yes, to seobandwagon.com only | Extracted metadata of analyzed pages (title, meta, headings, links, images, structured-data type and property names, technical facts). Never structured-data values. From 1.11.0, after the user accepts it in the extension's settings, the result links on a Google results page the user opens, for the figures under each result; never the search with them. From 1.13.0, after the user says yes to keyword data, the related searches and People also ask questions shown on that page, with its query, for their keyword figures; never a result link with them. From 1.13.3, for an invited tester of the AI Overview study who turned on study sends, on Send to study, that results page's export (the results' positions, addresses, sites, titles, snippets, breadcrumbs, dates and ratings, the page's features, related searches and People also ask questions, the result count, the AI Overview's text and sources, Google's country and language, the capture time, the extension version), to the study apart from the account, with no figures or keyword data. From 1.15.0, after the user says yes to rank readings, on a click of Save: the site the user listed in Options, whether it is among the results the user has open or added, its position and its page address, and the Google page numbers covered; never another result's address, title or snippet | No |
 
 Reasoning for each row: `docs/CWS-LISTING.md` §5.
 
+**2026-11-17: the live listing differs from this table.** Its privacy section
+(the public listing, read 2026-11-17) says the extension handles Location, Web
+history, User activity and Website content: two categories this table answers
+No, and without the Authentication info it answers Yes. Its description also
+predates 1.11.0: the results-page paragraph describes the 1.9 bar, and the
+PRIVACY paragraph says the overlay looks up "the domains shown, never your
+query", which stopped being true at 1.13.0. The owner sets the dashboard's
+categories to this table and pastes the description from
+`docs/CWS-LISTING.md` §2 once the dashboard allows it (owner, 2026-11-17;
+ROADMAP.md, "Store listing, now").
+
 ### Changes the road to 2.0.0 will make here
 
-ROADMAP.md → "The road to 2.0.0" plans four new data flows. Each one changes
+ROADMAP.md → "The road to 2.0.0" plans these new data flows. Each one changes
 the table above, `docs/CWS-LISTING.md` §5 and seobandwagon.com/privacy in the
 release that ships it, and is accepted inside the extension with a specific
 action first; until then none of it is sent:
@@ -319,11 +402,18 @@ action first; until then none of it is sent:
 | Release | What starts leaving the device, and only after the user accepts |
 |---|---|
 | 1.11.0 | Full result URLs on a Google results page (from 1.10.2 nothing; before it, bare domains), for the figures under each result and, from 1.12.0, the results table; signed in only. **Built in 1.11.0:** accepted with "Send result addresses and show figures" in Options; the table above, `docs/CWS-LISTING.md` §5 and seobandwagon.com/privacy say so |
-| 1.13.0 | The search text, for keyword volume and difficulty, and from 1.15.0 for the user's own Search Console figures for that search. **Built in 1.13.0:** the query with its related searches and People also ask questions, after keyword data's own yes (its first-use disclosure on the results page, or "Send my searches for keyword data" in Options); the table above, `docs/CWS-LISTING.md` §5 and the in-extension words say so; seobandwagon.com/privacy is the website's to change before the combined submission |
-| 1.16.0 | An analyzed page's URL to the site for field Core Web Vitals; robots.txt and the share image fetched from the page's own host on a click (nothing from them sent to us) |
-| 1.18.0 | A citation's proof screenshot, uploaded on a click and stored with the citation |
+| 1.13.0 | The search text, for keyword volume and difficulty, and from 1.17.0 (1.15.0 until 2026-11-17) for the user's own Search Console figures for that search. **Built in 1.13.0:** the query with its related searches and People also ask questions, after keyword data's own yes (its first-use disclosure on the results page, or "Send my searches for keyword data" in Options); the table above, `docs/CWS-LISTING.md` §5 and the in-extension words say so; seobandwagon.com/privacy is the website's to change before the combined submission |
+| 1.15.0 | One site's position on a Google results page the user opened, saved to their account only on a click of Save in the panel's Rank reading group: the search (its words), that Google's country and language, the listed site, whether it is in the pages covered, its position and page address, the page numbers, the time, the place Google lists (the footer's location line) and whether the user was signed in to Google. Never another result's address, title or snippet. **Built in 1.15.0:** after rank reading's own yes (its first-use disclosure on the results page, or "Save rank readings to my account" in Options), withdrawable in Options and listed on "Your data"; signed in only. The table above says so, **and the Location answer changes to Yes with it** (the place name), so the dashboard's data-use answers and seobandwagon.com/privacy change in the release that ships it (owner's step; nothing is submitted from this repo) |
+| 1.18.0 | For an AI explanation and fix, on a click, the page's extracted content and the issue, to seobandwagon.com, which passes them to Anthropic; so the "Shared with Third Parties" answer and seobandwagon.com/privacy change, in the owner's words. After the title opt-in (off by default), the search, result URL, displayed title and position of the user's own result on a Google results page; on "Check titles", the other results' titles, descriptions and H1s (moved from 1.14.0, which this table did not list) |
+| 1.19.0 | An analyzed page's URL to the site for field Core Web Vitals; robots.txt and the share image fetched from the page's own host on a click (nothing from them sent to us) |
+| 1.21.0 | A citation's proof screenshot, uploaded on a click and stored with the citation |
 
-*Renumbered 2026-10-31: 1.10.0 and 1.10.1 shipped the rank-drops new tab, so each planned release moved up one. 2026-11-01: the Google results page comes first, so the result URLs move from 1.12.0 to 1.11.0. 2026-11-03: 1.13.3 became the AI Overview study's study mode, a flow the road did not list (invited testers only, its own yes; Version History), so the planned 1.13.3 to 1.13.5 moved up one. 2026-11-04: 1.13.4 became keyword data's allowance read by the month (free keyword data counts by the month since the owner's ruling that day), so the planned 1.13.4 to 1.13.6 moved up one again. 2026-11-04: 1.13.5 became the figures' allowance read by the month (the website's change `337eaf4d`), so the planned 1.13.5 to 1.13.7 moved up one again. 2026-11-09: 1.13.7 became the account-key fixes from the security audit of 1.13.6, so the planned checks panels (1.13.7) and Firefox package (1.13.8) moved up one again.*
+1.14.0 (the first run) and 1.16.0 (the GEO checks) send nothing new: the GEO
+checks read robots.txt and llms.txt from the page's own site on a click,
+under the optional all-sites access, and the account's business record
+through the route the Citations side panel already reads.
+
+*Renumbered 2026-10-31: 1.10.0 and 1.10.1 shipped the rank-drops new tab, so each planned release moved up one. 2026-11-01: the Google results page comes first, so the result URLs move from 1.12.0 to 1.11.0. 2026-11-03: 1.13.3 became the AI Overview study's study mode, a flow the road did not list (invited testers only, its own yes; Version History), so the planned 1.13.3 to 1.13.5 moved up one. 2026-11-04: 1.13.4 became keyword data's allowance read by the month (free keyword data counts by the month since the owner's ruling that day), so the planned 1.13.4 to 1.13.6 moved up one again. 2026-11-04: 1.13.5 became the figures' allowance read by the month (the website's change `337eaf4d`), so the planned 1.13.5 to 1.13.7 moved up one again. 2026-11-09: 1.13.7 became the account-key fixes from the security audit of 1.13.6, so the planned checks panels (1.13.7) and Firefox package (1.13.8) moved up one again. 2026-11-17: the first run (1.14.0), onboarding (1.15.0) and the GEO checks (1.16.0) come first (owner), so Search Console moved from 1.15.0 to 1.17.0, the popup from 1.16.0 to 1.19.0, history from 1.17.0 to 1.20.0 and citations from 1.18.0 to 1.21.0; 1.18.0 is now the AI-written fixes, with the title check that was 1.14.0's.*
 
 1.12.0's Analyze on Google sends nothing new to us: on a click the extension
 fetches the result's own page from the user's browser, without cookies,
@@ -339,6 +429,91 @@ first.
 - [x] Data is NOT sold to third parties
 - [x] Data is NOT used for purposes unrelated to the extension's core functionality
 - [x] Data is NOT used for creditworthiness or lending purposes
+
+## Submission F's texts (1.14.0, with 1.15.0)
+
+**Submitted 2026-11-30 (run `46486344983`).** The dashboard's Test
+instructions field takes 500 characters (owner, 2026-11-30), so items 1 and 5
+below, which paste §7 and add to it, could not be used as written. The owner
+pasted this instead (491 characters; each label checked against the code):
+
+```text
+No account is needed for any permission-bearing feature. Optional all-sites access is asked only on a click, such as Link Check. 1.14.0: on first install the popup shows a first-run guide; checks are under All checks; YOUR DATA (footer) lists what is sent. 1.15.0: in Settings, Google results, add a site under Your sites, then search Google for a term it ranks for. The results panel shows "Save #N for <site>". Nothing is sent until you click Save and say yes; saving needs a free account.
+```
+
+Location was ticked (item 3). No other dashboard text changed.
+
+For the dashboard draft when submission F (1.14.0 and 1.15.0) is cut, from
+`docs/CWS-LISTING.md`. 1.14.0 changes one text, the reviewer test notes
+(§7); 1.15.0 adds its own here.
+
+1. **Test instructions (§7):** paste §7 whole. What 1.14.0 changed in it: a
+   new paragraph before "No account is required...", and the Link Check,
+   Indexability, Hreflang and Rendering steps start from "All checks":
+
+   ```text
+   First run (1.14.0): on a first install, the popup opens with a short guide at the top of its ANALYSIS tab: what the score is, where the checks are, what a free account adds. "Got it" hides it for good; the footer's About, then "Show the first-run guide", shows it again. The popup leads with the score and its letter grade, how many of the checks that apply passed, and the top three problems, each with why it matters and what to change; "All N issues" lists the rest, and every other section, the checks below included, is under "All checks". The footer's YOUR DATA (also in Settings and the guide) opens a page of the extension's own that says what stays on the device, what is sent, when and to whom, with each flow's switch, and what seobandwagon.com keeps. None of it sends anything or needs a permission.
+   ```
+
+2. **Detailed description (§2):** unchanged by 1.14.0 (owner, 2026-11-17),
+   so the text pasted to fix the live listing describes what the store
+   serves; F's description is written when F is cut.
+
+1.14.0 changes no permission, host or data-use answer: nothing new leaves
+the device with it. 1.15.0 (the rank reading) changes the data-use answers
+and no permission or host:
+
+3. **Privacy practices → data use (1.15.0):** the table under "Data
+   Collection" above is the answer. **Location: Yes** (was No): the place
+   name Google lists for the search, sent only on a click of Save after the
+   rank reading's own yes. Web history and Website content keep Yes, with the
+   new sends added to their rows. The "Data Use Certification" boxes are
+   unchanged: it is used only for the extension's disclosed purpose, saving
+   the person's own rank reading, and is never sold or shared. If the owner
+   would rather keep Location at No, the place name is the one field to drop
+   (`placeName` in `src/lib/serp-reading.js`); nothing else changes.
+4. **Permission justifications (1.15.0):** none change. No permission, host
+   or content-script match is added: the worker's one new call goes to
+   `https://seobandwagon.com/*`, already in `host_permissions`, and the
+   results overlay's content script gains one library
+   (`src/lib/serp-reading.js`) on the thirty Google hosts it already runs
+   on. It reads the results page the user opened and Collect's pages they
+   added by hand, and fetches nothing from Google.
+5. **Test instructions (§7), 1.15.0:** add: "Rank reading (1.15.0): in the
+   extension's Settings, under Google results, list a site under Your sites
+   and search Google for a term it ranks for. The panel on the results page
+   has a Rank reading group: 'Save #N for <site>', or 'Save: <site> not in
+   page 1' when it is absent. Nothing is sent until you click Save, and the
+   first click asks 'Save rank readings to your account?' with exactly what
+   is sent; without an account it says Connect free. Page 2 offers a save
+   only after page 1 was added with 'Add page 1'."
+
+
+## Texts for the submission after F (1.15.1)
+
+1.15.1 was built on 2026-11-30, the day submission F went to review as
+1.15.0, so it is not in F. It changes no permission, host or data-use
+answer, and two permission justifications gain a use. Paste each when the
+next submission is cut (895 and 582 characters; the dashboard's
+limit for these fields was not checked).
+
+1. **Permission justification, `declarativeNetRequestWithHostAccess`:**
+   replace with this.
+
+   ```text
+   Four uses, all session rules created at runtime; no static rulesets ship. (1) Rendering's "View as": choosing a preset other than Default adds one rule that rewrites the User-Agent header on requests from the current tab only, removed on Default or when the tab closes. (2) One rule leaves every request to Google's own hosts unchanged, so "View as" never alters a request to Google. (3) While Analyze reads the result pages the user asked for, rules block the extension's own requests to local and private network addresses, so a page that redirects there is never followed; removed when the reading ends. (4) One rule blocks the extension's own background requests (no tab) to Google's search, redirect and ad-click paths, so its link checker never sends Google an automated search, even when a link redirects to one. No rule blocks or changes a page the user opens or a search the user makes.
+   ```
+
+2. **Permission justification, `webRequest`:** replace with this.
+
+   ```text
+   Observe-only: it never blocks, redirects or modifies anything. Two uses, both only after the user grants the optional all-sites access. The Indexability check reads the status codes, redirects and response headers of the top-level page in the tab the user is checking. And for the link checker, it notes the redirect hops of the extension's own background requests, for one purpose: to tell when a link it checked redirected to a Google search address. The extension never requests such an address, so that link is shown as "Can't check" and not as broken. No response body is read.
+   ```
+
+3. **Test instructions:** nothing to add for a reviewer: the change is in
+   what the extension does not send. `MANUAL_SMOKE_TEST.md` §8 has the
+   owner's check.
+
 
 ## Submission D's texts (1.13.8)
 
@@ -549,6 +724,12 @@ listing.
 
 ## Microsoft Edge Add-ons (Partner Center)
 
+**On hold (owner, 2026-11-30):** "Edge is on hold, we can't figure out how to
+submit and it's not large enough of an audience to worry about." Nothing was
+uploaded. The fields below stay as written for the day it is taken up again;
+the Edge package still builds and is still checked (ROADMAP.md, "Review of
+2026-11-30").
+
 The first submission is **1.13.6's Edge package**, `seo-bw-extension-edge-1.13.6.zip`
 from GitHub release `v1.13.6` (Release attaches it once 1.13.6 is merged and
 released), or `npm run zip -- --target edge` from that commit. Fields as
@@ -616,9 +797,9 @@ the Chrome rows under "Permissions Justification" above carry the long form):
 | `sidePanel` | The page-checks, citations and link-building side panels. |
 | `tabs` | Opens the user's dashboard pages and finds a finished page load among known business directories to mark it, by a local comparison of host names. |
 | `alarms` | Retries, every 15 minutes, an analysis that failed to reach the user's account. Idle without an account. |
-| `webRequest` | Observes, without blocking or changing anything, a tab's status codes, redirects and headers for the Indexability check. Only after the user grants access to all sites. |
+| `webRequest` | Observes, without blocking or changing anything, a tab's status codes, redirects and headers for the Indexability check, and from 1.15.1 the redirect hops of the extension's own link checks, to tell when one led to a Google search address. Only after the user grants access to all sites. |
 | `webNavigation` | Notices script redirects and reloads for the Indexability check. Observe only. |
-| `declarativeNetRequestWithHostAccess` | View as: one session rule that changes the User-Agent for the current tab only, removed on Default or when the tab closes; and, while Analyze reads result pages, session rules that stop the extension's own requests to local and private addresses. No static rules. |
+| `declarativeNetRequestWithHostAccess` | View as: one session rule that changes the User-Agent for the current tab only, removed on Default or when the tab closes; and, while Analyze reads result pages, session rules that stop the extension's own requests to local and private addresses. From 1.15.1, one more that stops the extension's own requests to Google's search paths, and one that keeps View as off Google's hosts. No static rules. |
 | `offscreen` | Analyze on a Google results page reads the result's HTML in an offscreen document, because the service worker has no DOM parser. Nothing is shown and nothing it reads is sent. |
 | `https://seobandwagon.com/*` | The only server the extension talks to: the user's own account, analyses, citations and link building, and the Connect bridge on two of its pages. |
 | `<all_urls>` (optional) | Asked for on first use of Link Check, Indexability, Hreflang, Rendering or Analyze, with the reason shown first, and can be declined. Pages are fetched from the user's browser without cookies; nothing read is sent to SEO Bandwagon. |
@@ -794,9 +975,13 @@ not a fault in the package. Both theme descriptions now say so.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
-| 1.13.10 | 2026-11-16 | 1.13.9 plus **one way to open either panel** and **the Firefox package, for 2.0.0**. **Panels:** Citations' "Page checks →" and the checks panel's "Citations & link building →" both call `openPanel()` (`src/lib/panels.js`), which calls `sidePanel.setOptions()` then `sidePanel.open()` with no await before it, inside the click; Citations keeps the tab in front as it changes instead of awaiting `tabs.query()` in the click. Measured in Chromium 156.0.8078.4: `open()` after awaiting `tabs.query()` or 1 s still opened, after 6 s Chrome refused it, so 1.13.9's panels opened in Chrome; Firefox's sidebar (2.0.0) loses the click at the first await (MDN, "User actions"). `tests/e2e/panels.spec.mjs` opens each panel from the other's button and reads the open panel document. **Firefox package:** `npm run zip -- --target firefox`, linted with `web-ext lint` in CI, not attached to releases (ROADMAP, 1.13.10). For Chrome, the worker skips `importScripts` where there is none (Firefox's background page) and the shortcut buttons open the browser's shortcuts page through one helper; nothing a Chrome user sees changes. No permission, host, content-script or data-use change for Chrome or Edge: each packaged manifest differs from 1.13.9's only in `version` and `version_name`, and `getPermissionWarningsByManifest` (Playwright's Chromium 156.0.8078.4) gives the same warnings for 1.13.9's and 1.13.10's: Chrome's four, "Read and change your data on search.google.com, seobandwagon.com, and www.google.com", "Replace the page you see when opening a new tab", "Read your browsing history", "Manage your apps, extensions, and themes"; Edge's two, the first and the third. Store text: none to change. | Not submitted |
-| 1.13.9 | 2026-11-16 | 1.13.8 plus **Check NAP reads the listing, not the directory it is on.** On SEO Bandwagon's MapQuest listing, 1.13.5 to 1.13.8 read the business as MapQuest's own Organization (4235 Redwood Ave., Marina Del Rey, no phone), which comes before the listing's LocalBusiness and carries an address, and scored it 19%. A business node is now the directory's own when its `url` or `@id` is the site's home page or its name is the site's name (WebSite, `og:site_name`), and is passed over for the listing's; with nothing else on the page, the old pick stands (a business's own website). Live on that listing: name, phone and website 100%, the address 28% (the listing still has the old Seattle address). No permission, host, content-script or data-use change: the manifest changes only `version` and `version_name`, so the install warnings are the same four. Store text: none to change. | Not submitted (the next submission, E; 1.13.8 went as D) |
-| 1.13.8 | 2026-11-16 | 1.13.7 plus **the checks panels are right** and **Search Console's icons show without a reload** (#158), and a coverage report in CI (#74). **Search Console:** reproduced in Chromium with a stand-in Search Console at its real addresses: opened at the overview (`/search-console?resource_id=…`) or a second account's `/u/1/` one, Performance had no icons, because the content script's match `…/search-console/*` missed those pages and in-page navigation injects nothing. The matches are `https://search.google.com/search-console*` and `…/u/*/search-console*`; tabs open across an install or update get the runner from the worker on `onInstalled` (`src/lib/gsc-tabs.js`), which needs `https://search.google.com/*` in `host_permissions`; an orphaned runner stops and its icons are replaced. **Link Check:** a followed redirect is REDIRECT with its final URL (fetch follows redirects, so the group was always empty); 403, 429, LinkedIn's 999 and Cloudflare's challenge are BLOCKED, CHECK BY HAND, not broken. **Indexability:** robots `none`, a `googlebot` meta and X-Robots-Tag `none` are noindex; the events of a navigation that wakes the worker wait for the grant check instead of being dropped (UNKNOWN). **Hreflang:** ISO 639-1 and 3166-1 alpha-2 tables (183 and 249 codes), any case; casing is a note, not an issue; en-UK invalid with en-GB as the fix, es-419 and three-letter codes not ones Google reads; alternates that redirect or can't be indexed flagged after the return-tag check. **Rendering:** "JavaScript changes the title / canonical / robots meta" is a warning (was "Hydrated, same content"); View as analyzes the page again once the tab has reloaded. **Structured data:** each type's required properties are its Search Central page's (Article and Organization none; Product name and one of review, aggregateRating or offers; LocalBusiness name and address; …), one test per type; nested values checked (offers.price, review author.name and reviewRating.ratingValue, breadcrumb items, event location address, job addressCountry); Copy JSON-LD copies a whole block with `@context` and `@type`. **Tools:** one list for the menu, the popup and the page-checks panel; Search Console opens the Domain property (`sc-domain:`) and the URL-prefix one is its own tool; Count words reads the selection where the menu was opened (frames and text boxes), in any language; the stray word-count tooltip is gone. **Popup:** the shortcut tries the last focused window when refused and is shown in Options and About; About gives the version, seobandwagon.com/contact, the GitHub issue forms and the fonts' licence; the review prompt counts fresh analyses only and offers Later (once, after 10 more). **Panels:** the page-checks header counts its own rows; History follows Night and Day, shows each capture's score and deletes one; the send-analyses switch is "Send analyses to SEO Bandwagon" in the popup too (was HELP IMPROVE SEO INSIGHTS); the score ring's track shows on Day. **Install warnings:** unchanged, measured (`getPermissionWarningsByManifest`, Playwright's Chromium: "Read and change your data on search.google.com, seobandwagon.com, and www.google.com", "Replace the page you see when opening a new tab", "Read your browsing history", "Manage your apps, extensions, and themes", the same for 1.13.7's manifest). **Store texts:** the host and `scripting` justifications and the description's PRIVACY label ("Submission D's texts (1.13.8)" above). No data-use change. | Submitted 2026-11-16 as submission D, staged publish (run `43966185223`): PENDING_REVIEW |
+| 1.15.2 | 2026-11-30 | **The store name and summary lead with rank tracking.** The manifest `name` is "SEO Rank Tracker and On-Page SEO Audit" (it was "SEO Bandwagon") and the `description` is "See where your site ranks on any Google search you open, save it to a free rank tracker, and audit any page in one click." The detailed description's opening paragraph says the same (`docs/CWS-LISTING.md` §1 and §2). No code changes. Owner, 2026-11-30: "We can take SEO Bandwagon out of the name, and out of the beginning"; "Approve". | Not submitted |
+| 1.15.1 | 2026-11-30 | **The extension itself never requests a Google search.** Link Check, Hreflang and Rendering fetch pages from the background worker, and took any address, so a page's link to a Google search (a "review us" link written `google.com/search?q=…`, a Maps link written `?q=`) was requested by the checker: an automated query, which Google's spam policies and terms rule out. Now such a link reads **"Can't check"**, with nothing sent, and so does a link that redirects to one (a `g.co/kgs/…` link): a session rule stops the worker's own requests to Google's search, redirect and ad-click paths on the hop, and the hop is noted so the link is not called broken. A Google page that is not a search, such as a Maps listing, is checked as before. **"View as"** no longer reaches Google: a tab set to another User-Agent and then taken to Google sent it there; one rule now leaves every request to Google's hosts unchanged, so "View as" never applies there. Rendering says "A Google search page is never fetched" where it applies. A person's own search, and one opened from the extension, are untouched. **No permission, host or data-use answer changes; two permission justifications gain a use ("Texts for the submission after F (1.15.1)").** The install warning is unchanged: the manifest's permissions and hosts are 1.15.0's. Not in submission F, which went to review as 1.15.0 the same day; it goes with the next one. | Not submitted (built 2026-11-30; not in submission F; on main since 2026-11-30, the owner's "Yes, merge all three"; the next upload carries it with 1.15.2) |
+| 1.15.0 | 2026-11-29 | **Save a rank reading from a Google results page.** A listed site's position on a results page you opened can be saved to your account, on a click and after its own yes. With a site under Your sites, the panel's new **Rank reading** group shows one button for each: **"Save #N for <site>"** when it is on the pages covered, **"Save: <site> not in pages 1 to N"** when it is not; the position is Collect's exact absolute one (page 1 alone counts), and a position that is not exact (a page left out before it) is not offered: the group names the pages to add. A site that is not in the results now says so, in the panel and the popup: **"<site> is not in these N results"**. **Consent:** a new flow, `rankReading` (`src/lib/consent.js`), off until the person says yes in the group's first-use disclosure or "Save rank readings to my account" in Options; withdrawable there and listed on Your data. **Sent:** POST `/api/v1/keywords/readings` (key scope `readings`; a key made earlier answers 403 and the group says Reconnect) with the search, its country and language, the site, found, position, page address, the page numbers, the time, the place Google lists and whether the user was signed in to Google; never another result's address, title or snippet. A 409 (the search is not in the rank tracker) offers "Add to my keywords", then Save again. Nothing is fetched from Google and nothing is sent without the click. No permission or host change. **Not submitted:** the dashboard's Location answer (Yes) and seobandwagon.com/privacy change first, the owner's step. | Published (submission F, 1.14.0 with 1.15.0, submitted 2026-11-30 as a staged publish, run `46486344983`); Google's update server served 1.15.0 on 2026-11-30 |
+| 1.14.0 | 2026-11-17 | **The first run: the popup explains itself.** The first screen shows the score with its letter grade, "N of M checks passed" (M: the checks that apply, with how many don't), a line on what the score is ("an on-page checklist: 100 minus the points the issues cost. It doesn't measure or predict rankings") and what each sub-score covers; then the **top 3 problems**, worst first (noindex first, then the points each costs), each with why it matters and what to change, "All N issues" and **Copy issues**. Every other section and the five checks panels fold under **All checks**, with a jump to each. "+ Add as outlet" and the tools links moved under Copy JSON and Export. A **first-run guide** on the first popup open after a fresh install (not an update), reopened from About. **Your data**, a page of the extension's own (`src/your-data/`): what stays on the device, what is sent, when and to whom (one row per `consent.js` flow, with its real switch), what seobandwagon.com keeps and for how long, and what the browser syncs (the account key and the API address only). Each of the 26 issue labels gained a why line. No permission, host, content-script or data-use change: each packaged manifest differs from 1.13.10's only in `version` and `version_name`, and `getPermissionWarningsByManifest` (Playwright's Chromium 156.0.8078.4) gives the same warnings for 1.13.10's and 1.14.0's packages: Chrome's four, "Read and change your data on search.google.com, seobandwagon.com, and www.google.com", "Replace the page you see when opening a new tab", "Read your browsing history", "Manage your apps, extensions, and themes"; Edge's two, the first and the third. `web-ext lint` on the Firefox package: 0 errors, 65 warnings, as 1.13.10. Store text: the reviewer notes (§7; "Submission F's texts" above); the description is unchanged. | Published (submission F, 1.14.0 with 1.15.0, submitted 2026-11-30 as a staged publish, run `46486344983`); Google's update server served 1.15.0 on 2026-11-30 |
+| 1.13.10 | 2026-11-16 | 1.13.9 plus **one way to open either panel** and **the Firefox package, for 2.0.0**. **Panels:** Citations' "Page checks →" and the checks panel's "Citations & link building →" both call `openPanel()` (`src/lib/panels.js`), which calls `sidePanel.setOptions()` then `sidePanel.open()` with no await before it, inside the click; Citations keeps the tab in front as it changes instead of awaiting `tabs.query()` in the click. Measured in Chromium 156.0.8078.4: `open()` after awaiting `tabs.query()` or 1 s still opened, after 6 s Chrome refused it, so 1.13.9's panels opened in Chrome; Firefox's sidebar (2.0.0) loses the click at the first await (MDN, "User actions"). `tests/e2e/panels.spec.mjs` opens each panel from the other's button and reads the open panel document. **Firefox package:** `npm run zip -- --target firefox`, linted with `web-ext lint` in CI, not attached to releases (ROADMAP, 1.13.10). For Chrome, the worker skips `importScripts` where there is none (Firefox's background page) and the shortcut buttons open the browser's shortcuts page through one helper; nothing a Chrome user sees changes. No permission, host, content-script or data-use change for Chrome or Edge: each packaged manifest differs from 1.13.9's only in `version` and `version_name`, and `getPermissionWarningsByManifest` (Playwright's Chromium 156.0.8078.4) gives the same warnings for 1.13.9's and 1.13.10's: Chrome's four, "Read and change your data on search.google.com, seobandwagon.com, and www.google.com", "Replace the page you see when opening a new tab", "Read your browsing history", "Manage your apps, extensions, and themes"; Edge's two, the first and the third. Store text: none to change. | Published (submission E, submitted 2026-11-17 as a staged publish, run `44178890544`); Google's update server served 1.13.10 on 2026-11-18 |
+| 1.13.9 | 2026-11-16 | 1.13.8 plus **Check NAP reads the listing, not the directory it is on.** On SEO Bandwagon's MapQuest listing, 1.13.5 to 1.13.8 read the business as MapQuest's own Organization (4235 Redwood Ave., Marina Del Rey, no phone), which comes before the listing's LocalBusiness and carries an address, and scored it 19%. A business node is now the directory's own when its `url` or `@id` is the site's home page or its name is the site's name (WebSite, `og:site_name`), and is passed over for the listing's; with nothing else on the page, the old pick stands (a business's own website). Live on that listing: name, phone and website 100%, the address 28% (the listing still has the old Seattle address). No permission, host, content-script or data-use change: the manifest changes only `version` and `version_name`, so the install warnings are the same four. Store text: none to change. | Published in submission E (the 1.13.10 upload); Google's update server served 1.13.10 on 2026-11-18 |
+| 1.13.8 | 2026-11-16 | 1.13.7 plus **the checks panels are right** and **Search Console's icons show without a reload** (#158), and a coverage report in CI (#74). **Search Console:** reproduced in Chromium with a stand-in Search Console at its real addresses: opened at the overview (`/search-console?resource_id=…`) or a second account's `/u/1/` one, Performance had no icons, because the content script's match `…/search-console/*` missed those pages and in-page navigation injects nothing. The matches are `https://search.google.com/search-console*` and `…/u/*/search-console*`; tabs open across an install or update get the runner from the worker on `onInstalled` (`src/lib/gsc-tabs.js`), which needs `https://search.google.com/*` in `host_permissions`; an orphaned runner stops and its icons are replaced. **Link Check:** a followed redirect is REDIRECT with its final URL (fetch follows redirects, so the group was always empty); 403, 429, LinkedIn's 999 and Cloudflare's challenge are BLOCKED, CHECK BY HAND, not broken. **Indexability:** robots `none`, a `googlebot` meta and X-Robots-Tag `none` are noindex; the events of a navigation that wakes the worker wait for the grant check instead of being dropped (UNKNOWN). **Hreflang:** ISO 639-1 and 3166-1 alpha-2 tables (183 and 249 codes), any case; casing is a note, not an issue; en-UK invalid with en-GB as the fix, es-419 and three-letter codes not ones Google reads; alternates that redirect or can't be indexed flagged after the return-tag check. **Rendering:** "JavaScript changes the title / canonical / robots meta" is a warning (was "Hydrated, same content"); View as analyzes the page again once the tab has reloaded. **Structured data:** each type's required properties are its Search Central page's (Article and Organization none; Product name and one of review, aggregateRating or offers; LocalBusiness name and address; …), one test per type; nested values checked (offers.price, review author.name and reviewRating.ratingValue, breadcrumb items, event location address, job addressCountry); Copy JSON-LD copies a whole block with `@context` and `@type`. **Tools:** one list for the menu, the popup and the page-checks panel; Search Console opens the Domain property (`sc-domain:`) and the URL-prefix one is its own tool; Count words reads the selection where the menu was opened (frames and text boxes), in any language; the stray word-count tooltip is gone. **Popup:** the shortcut tries the last focused window when refused and is shown in Options and About; About gives the version, seobandwagon.com/contact, the GitHub issue forms and the fonts' licence; the review prompt counts fresh analyses only and offers Later (once, after 10 more). **Panels:** the page-checks header counts its own rows; History follows Night and Day, shows each capture's score and deletes one; the send-analyses switch is "Send analyses to SEO Bandwagon" in the popup too (was HELP IMPROVE SEO INSIGHTS); the score ring's track shows on Day. **Install warnings:** unchanged, measured (`getPermissionWarningsByManifest`, Playwright's Chromium: "Read and change your data on search.google.com, seobandwagon.com, and www.google.com", "Replace the page you see when opening a new tab", "Read your browsing history", "Manage your apps, extensions, and themes", the same for 1.13.7's manifest). **Store texts:** the host and `scripting` justifications and the description's PRIVACY label ("Submission D's texts (1.13.8)" above). No data-use change. | Published (submission D, submitted 2026-11-16 as a staged publish, run `43966185223`); Google's update server served 1.13.8 on 2026-11-17 |
 | 1.13.7 | 2026-11-09 | 1.13.6 plus **three account-key fixes** from the source security audit of 1.13.6. **Connect asks first:** a key seobandwagon.com hands over is checked with `/v1/me` without being stored; a new key for the account already connected is stored as before, and anything else (no key yet, or another account) opens the extension's own page `src/connect/connect.html` in a small window, "Connect to <email>?", naming the account it replaces. Only its Connect stores the key, and its buttons take a click only a second after the window has focus; Cancel or closing it changes nothing; one request waits at a time; the site gets its answer within 7 seconds. **The API address is checked at every send:** a stored value outside Options' rule (`api.seobandwagon.dev`, any typed URL, `<name>--seobandwagon.netlify.app`, saved by 1.0.0 to 1.10.2) is ignored for the default and removed on update. **The key stays with the extension:** `chrome.storage.sync` is set to trusted contexts, so content scripts can no longer read the key or the API address (measured in Chromium: "Access to storage is not allowed from this context"); the Google overlays learn of an account change from a marker in `chrome.storage.local`. **Also:** a non-string key is refused. No permission, host, content-script or data-use change: the manifest changes only `version` and `version_name`, so the install warnings are the same four. Store text: none to change. Screenshots: none show the new window. | Not submitted |
 | 1.13.6 | 2026-11-06 | 1.13.5 plus **one package per store, Chrome and Microsoft Edge**, and **the Connect bridge**. `npm run zip -- --target chrome\|edge` (Chrome by default): each manifest is the shared one plus `scripts/targets/<target>.mjs`, and Release attaches `seo-bw-extension-X.Y.Z.zip` (Chrome, the name Submit downloads) and `seo-bw-extension-edge-X.Y.Z.zip`. **Edge:** no `key`, no new-tab override, no `management`, `topSites` or `search` (all serve the Neon new tab only), Analyze on Alt+Shift+S (Control+Shift+S on a Mac; Ctrl+Shift+S is Edge's Web capture), `src/newtab/` left out; no new-tab settings, theme links or theme prompt; no review prompt or "Rate us" until the listing exists; no welcome tab or uninstall survey (the site's pages say "Chrome extension"). **`src/lib/browser.js`**, written per target, holds the browser's name, store, private-window words, unreadable store hosts, shortcut and `utm_source`; the 30 user-facing lines that named Chrome, the one that named Incognito alone and the 4 places holding a Chrome Web Store address read from it, and a test scans the built Edge package for any other browser's name. **The bridge** (`src/content/site-bridge.js`): on `/dashboard/api-keys*` and `/seo-chrome-extension/welcome*`, top frame, `document_start`, it sets `data-sbw-bridge="1"`, takes a window message only from that window and `https://seobandwagon.com` with `sbwBridge: 1` and exactly one port, and answers `{ response }` or `{ error }` on the port; the worker answers `siteBridge` only from frame 0 of a seobandwagon.com page, with the same function as `externally_connectable` (which stays). **Also:** the popup's theme strip no longer shows as an empty bar when it has nothing to offer (`hidden` lost to its `display: flex`). Chrome manifest: only `version`, `version_name` and the bridge's content-script entry differ from 1.13.5; install warnings the same four (`getPermissionWarningsByManifest`, Chromium 156.0.8078.4); Edge's are two. | Chrome: not submitted, none needed (1.13.5 in review; goes with D). Edge: the first Partner Center upload, by the owner |
 | 1.13.5 | 2026-11-04 | 1.13.4 plus **the figures' allowance read by the month**. From the website's change `337eaf4d` (live with the production deploy of 2026-11-05), a free account gets figures under Google results for 20 searches a calendar month (UTC), not 20 a day; Pro and Enterprise stay at 250 a day. `POST /api/v1/serp/metrics` answers `allowance.period`, `"day"` or `"month"`, the field keyword data's route gives; an answer without it reads as the day. 1.13.4 read every figures allowance as the day, so a free user would have read "left today (UTC)". **The allowance line** in the panel and the popup reads "Free plan: 16 of 20 searches with new figures left this month (UTC).", the panel folded "Free plan: 16 of 20 left this month"; at the limit, "This month's 20 searches with new figures are used. Figures already looked up still show, and everything else works.", and a bar with no figures "No figures: this month's limit is reached" with an Upgrade that says "More searches with figures on Pro." (was "a day on Pro"). Pro reads "left today (UTC)" and "Today's" as before. **No "day's allowance":** "Load figures for sources" counts "one search of your allowance". **The Options card** "Figures under Google results": "Free accounts get figures for 20 searches a month, Pro for 250 a day."; the consent words (`serpFigures`, version 2) are unchanged. **Store text:** the description's RESULTS PAGE OVERLAY paragraph says "A free account gets a monthly allowance of figures" (was "a daily allowance of figures"): `docs/CWS-LISTING.md` §2 and text 8 of "To paste with the combined submission (1.13.5)". No permission, host, content-script or data-use change: the manifest changes only its `version` and `version_name`, so the install warning is unchanged. The planned patches move up one (checks panels 1.13.6, build targets 1.13.7, Connect bridge 1.13.8). | Not submitted (the combined submission, uploaded at 1.13.5; owner 2026-11-05) |

@@ -940,3 +940,72 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---------- Rank reading (1.15.0) ---------- */
+
+.sbw-reading {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: 22em;
+  overflow-y: auto;
+}
+
+.sbw-reading > .sbw-figures-line {
+  flex: none;
+  margin-bottom: 4px;
+}
+
+.sbw-reading-site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+}
+
+.sbw-reading-site + .sbw-reading-site {
+  border-top: 1px solid var(--sbw-line);
+}
+
+.sbw-reading-site > .sbw-figures-line {
+  flex: 1 1 220px;
+}
+
+.sbw-reading-status {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.sbw-reading-status:empty {
+  display: none;
+}
+
+.sbw-reading-disclosure {
+  flex: 1 1 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--sbw-line-strong);
+  border-radius: 6px;
+  background-image: linear-gradient(var(--sbw-surface-2), var(--sbw-surface-2));
+}
+
+.sbw-reading-disclosure p {
+  margin: 0 0 6px;
+}
+
+.sbw-reading-disclosure-title {
+  font-weight: 700;
+}
+
+.sbw-reading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.sbw-reading-yes {
+  border-color: var(--sbw-accent);
+}

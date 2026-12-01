@@ -189,6 +189,26 @@ describe('link-check runs (#47)', () => {
     expect(globalThis.SBWLinkCheck.classify(ws)).toBe('uncheckable');
   });
 
+  it('records a Google search link as uncheckable without asking for it (1.15.1)', async () => {
+    const t = setup();
+    const list = [
+      { url: 'https://www.google.com/search?q=acme+plumbing#lrd=0x0:0x1,3', text: 'Review us', internal: false },
+      { url: 'https://www.google.com/maps?q=Acme+Plumbing', text: 'Map', internal: false },
+      { url: 'https://www.google.com/maps/place/Acme/@47.6,-122.3,17z', text: 'Our listing', internal: false },
+      { url: 'https://site.example/ok', text: 'OK', internal: true }
+    ];
+    await t.runner.start({ tabId: 1, url: PAGE, links: list }, t.listener);
+    await t.p.answerAll();
+    await flushAsync();
+    // The listing is a page, not a search: it is checked like any link.
+    expect(t.p.calls.sort()).toEqual(['https://site.example/ok', 'https://www.google.com/maps/place/Acme/@47.6,-122.3,17z']);
+    const done = t.events.at(-1);
+    expect(done.type).toBe('done');
+    const searches = done.results.filter((r) => /google\.com\/(search|maps\?)/.test(r.url));
+    expect(searches).toHaveLength(2);
+    searches.forEach((r) => expect(globalThis.SBWLinkCheck.classify(r)).toBe('uncheckable'));
+  });
+
   it('finishes a page whose only links are uncheckable', async () => {
     const t = setup();
     await t.runner.start({ tabId: 1, url: PAGE, links: [{ url: 'https://chromewebstore.google.com/detail/a' }] }, t.listener);
