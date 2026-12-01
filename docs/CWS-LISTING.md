@@ -1,6 +1,11 @@
 # Chrome Web Store listing text — next submission: G (after 1.15.0)
 
 The listing text for the next store submission, kept current with `main`.
+**2026-12-01, later:** the next upload is 1.15.3, built as v1.15.3 from
+`d06bc1b` with 1.15.1 and 1.15.2 in it (owner: "Yes, build it"; skipping
+1.15.2 in the store "doesn't really matter"). Its release notes are §6's
+first block. The description's review had not cleared at 19:41 UTC, so it
+still waits, with the two permission justifications below.
 **2026-12-01:** the description (§2) is in review. The owner pasted it into
 the dashboard, saved it as a draft and submitted it (owner, 2026-12-01:
 "Submitted the description for review"). Read at 14:38 UTC that day, the
@@ -617,8 +622,8 @@ one typed into Chrome's own new tab would.
 
 ## 6. What's new in 1.15.3 (release notes, ≤ 10 lines)
 
-The upload after F, 1.15.1 to 1.15.3 (1.15.3 is on main from 2026-12-01 and
-has no release yet):
+The upload after F, 1.15.1 to 1.15.3 (built 2026-12-01 as v1.15.3, not
+submitted):
 
 ```
 - The store name is now "SEO Rank Tracker and On-Page SEO Audit". Every
@@ -633,8 +638,9 @@ has no release yet):
   them. Nothing is sent before your click.
 ```
 
-1.15.1 and 1.15.2 alone (the release v1.15.2, built 2026-11-30, not
-submitted) went out with the first seven lines of that block.
+1.15.1 and 1.15.2 alone (the release v1.15.2, built 2026-11-30, never
+submitted: 1.15.3 carries both) went out with the first seven lines of that
+block.
 
 Submission F, 1.14.0 and 1.15.0 (published 2026-11-30). It had no block here
 when it was built, so its GitHub release, v1.15.0, went out headed "What's
