@@ -239,6 +239,7 @@
       const msg = diffError === 'no_permission' ? 'Page access was revoked — allow it again above.'
         : diffError === 'invalid_url' ? 'This tab has no fetchable page URL to compare.'
         : diffError === 'timeout' ? 'The raw-HTML fetch timed out.'
+        : diffError === 'google_search' ? 'A Google search page is never fetched, so there is no raw HTML to compare.'
         : 'Comparison failed.';
       return `<div class="rc-actions">
         <button type="button" class="rc-compare-btn" id="rcCompareBtn">Compare raw HTML with rendered DOM</button>

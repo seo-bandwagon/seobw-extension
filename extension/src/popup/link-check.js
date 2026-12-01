@@ -28,7 +28,7 @@
   const CLASS_NOTES = {
     redirect: 'These links move on to another address, shown after the arrow. Link to that address instead to save a hop.',
     blocked: 'These sites turn away automated checks, so the link may well work: open it to check it. They are not counted as broken.',
-    uncheckable: `${SBWBrowser.name} doesn't let extensions open these pages, so they can't be checked. They are not counted as broken.`
+    uncheckable: `These can't be checked: ${SBWBrowser.name} doesn't let extensions open its store's pages, and SEO Bandwagon never requests a Google search, a link that leads to one included. They are not counted as broken.`
   };
   const BROKEN_CLASSES = ['client', 'server', 'timeout', 'network'];
   const ATTACH_TIMEOUT_MS = 3000;
