@@ -119,11 +119,56 @@
     };
   }
 
+  // 1.15.1: "View as" never reaches Google. The rule above names a tab and
+  // no site, so a tab set to Googlebot and then taken to Google sent its
+  // search with that User-Agent. One more rule allows every request to a
+  // Google host as it is: Chrome applies a modifyHeaders rule only when its
+  // priority is higher than every matching allow rule's, so priority 2 here
+  // leaves the User-Agent alone there. A pattern, not a list of Google's 190
+  // country domains, in the form SBWSerpPageCheck.googleSearchBlockRule uses.
+  //
+  // One rule for every tab, with an id of its own. It was first written as a
+  // rule a tab, numbered from the tab's id, and a tab id can be most of the
+  // way to the largest id Chrome takes (seen on the Linux runner), so the sum
+  // was refused and "View as" failed there. An allow rule changes nothing by
+  // itself, so it needs no tab of its own: it only keeps this extension's
+  // header rules off Google's hosts.
+  //
+  // For tabs only (`excludedTabIds: [-1]`). An allow rule outranks every
+  // lower-priority rule of this extension, the block rules that guard the
+  // worker's own requests included, and the pattern also matches a name such
+  // as google.lvh.me, which is this computer. Left open to requests with no
+  // tab, it would have let Analyze on Google be sent to a local address past
+  // SBWSerpPageCheck.localBlockRules. The worker's requests have no tab, so
+  // this rule never sees them and no guard of theirs can be outranked.
+  const GOOGLE_HOSTS_FILTER = '^https?://([a-z0-9-]+\\.)*google\\.[a-z]{2,3}(\\.[a-z]{2,3})?\\.?(:[0-9]+)?([/?#]|$)';
+  const GOOGLE_ALLOW_RULE_ID = 4799;
+
+  function googleAllowRule() {
+    return {
+      id: GOOGLE_ALLOW_RULE_ID,
+      priority: 2,
+      action: { type: 'allow' },
+      condition: { regexFilter: GOOGLE_HOSTS_FILTER, excludedTabIds: [-1], resourceTypes: RESOURCE_TYPES }
+    };
+  }
+
+  // Every rule a tab's "View as" needs: its own, and the one that keeps it
+  // off Google, which the worker also puts in place as it starts. Adding the
+  // two in one call means the first is never in force without the second.
+  function rulesFor(tabId, ua) {
+    const set = ruleFor(tabId, ua);
+    return set ? [set, googleAllowRule()] : [];
+  }
+
   return {
     PRESETS,
     presetById,
     isValidTabId,
     ruleIdForTab,
-    ruleFor
+    ruleFor,
+    rulesFor,
+    googleAllowRule,
+    GOOGLE_ALLOW_RULE_ID
   };
 });
