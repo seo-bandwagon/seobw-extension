@@ -6,7 +6,7 @@
 // lists the same files before this one, read from these calls by
 // scripts/targets/firefox.mjs, so they are loaded already.
 
-if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js');
+if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-reading-service.js');
 
 // 1.13.7: the account key and the API address (chrome.storage.sync) are for
 // the extension's own pages and this worker only. By default every content
@@ -591,6 +591,33 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  // 1.15.0: "Save" on the results panel's Rank reading group. The panel sends
+  // one reading (SBWSerpReading.reading()) on a click of the person's; the
+  // service sends nothing without a key and the person's yes to `rankReading`,
+  // and sends only the fields the route takes (src/lib/serp-reading-service.js).
+  // Only from a Google results page the overlay runs on, never from a study tab.
+  if (request.action === 'serpReadingSave' && sender.tab && isOverlaySearchUrl(sender.url || sender.tab.url)) {
+    unlessStudyTab(sender.tab.id, () => serpReading.save(request.reading))
+      .then(sendResponse, () => sendResponse({ state: 'error', code: 'error' }));
+    return true;
+  }
+
+  // Whether a reading could be saved (a key, and the yes): read here, nothing
+  // sent, so a signed-out panel says "Connect free" up front.
+  if (request.action === 'serpReadingReady' && sender.tab) {
+    serpReading.ready().then(sendResponse, () => sendResponse({ hasKey: false, accepted: false }));
+    return true;
+  }
+
+  // The yes of the first-use disclosure on a results page (a trusted click
+  // there; the panel checks `isTrusted`). On Firefox the browser's own prompt
+  // can't open from here, so it answers false and the panel sends the person
+  // to Options' button.
+  if (request.action === 'serpReadingAccept' && sender.tab && isOverlaySearchUrl(sender.url || sender.tab.url)) {
+    SBWConsent.accept('rankReading').then((ok) => sendResponse({ ok }), () => sendResponse({ ok: false }));
+    return true;
+  }
+
   // A bar's or the panel's link to one of our pages. A page on google.com
   // can't link to the extension's own pages (nothing is web-accessible), so
   // the worker opens them, and seobandwagon.com's, beside the results.
@@ -655,6 +682,8 @@ async function openSerpPage(page, tab) {
     url = chrome.runtime.getURL('src/options/options.html#google-results');
   } else if (page === 'keyword-settings') {
     url = chrome.runtime.getURL('src/options/options.html#keyword-data');
+  } else if (page === 'reading-settings') {
+    url = chrome.runtime.getURL('src/options/options.html#rank-reading');
   } else if (Object.prototype.hasOwnProperty.call(SERP_SITE_PAGES, page)) {
     const settings = await SBW.getApiSettings();
     const origin = new URL(settings.apiUrl).origin;
@@ -683,6 +712,16 @@ const serpKeywords = SBWSerpKeywordsService.createSerpKeywordsService({
   add: (body) => SBW.addKeyword(body),
   account: async () => (await SBW.getApiSettings()).apiKey || '',
   storage: chrome.storage.session
+});
+
+// 1.15.0: a saved rank reading. One POST, only on a click, only with a key and
+// the person's yes to `rankReading`.
+const serpReading = SBWSerpReadingService.createSerpReadingService({
+  reading: SBWSerpReading,
+  hasKey: () => SBW.hasApiKey(),
+  consent: (flow, opts) => SBWConsent.check(flow, opts),
+  post: (body) => SBW.saveReading(body),
+  account: async () => (await SBW.getApiSettings()).apiKey || ''
 });
 
 // 1.13.3: the study opens each term in a private window or not at all, and
@@ -744,9 +783,48 @@ const LINK_CHECK_GLOBAL = 10;
 // src/lib/link-check.js's classify()/resultRows() expect: status 0 on any
 // failure, with `error` set to 'timeout' or 'network' (anything else — DNS,
 // refused connection, opaque CORS, etc).
+// 1.15.1: the worker never requests a Google search address, for any
+// feature. An automated query to Google is against its spam policies and its
+// terms, and a link checker's request to /search is one. Three things keep
+// that true, and tests/unit/google-guard.test.js holds each:
+//   - ownFetch below is the worker's only fetch, and refuses such an address
+//     (SBWLinkCheck.isGoogleSearch) before anything is sent;
+//   - a session rule blocks the worker's own requests (no tab) to Google's
+//     search paths at the network layer, so a redirect that lands there is
+//     stopped on the hop, which a fetch can't see. Put in place as the worker
+//     starts, and every request waits for it;
+//   - the worker's own redirect hops are watched, so Link Check can say
+//     "Can't check" for a link that went there, not "broken".
+// A person's own search, and one they open from the extension, are a tab's
+// requests: none of this touches them.
+const googleBlockReady = chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds: [SBWSerpPageCheck.GOOGLE_RULE_ID],
+  addRules: [SBWSerpPageCheck.googleSearchBlockRule()]
+}).catch(() => { /* no rules in this browser: ownFetch's own check still holds */ });
+
+// With it, the rule that keeps "View as" off Google's hosts
+// (SBWUaSwitch.googleAllowRule): there before any tab's User-Agent rule, and
+// put back with each one (setUserAgentForTab).
+chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds: [SBWUaSwitch.GOOGLE_ALLOW_RULE_ID],
+  addRules: [SBWUaSwitch.googleAllowRule()]
+}).catch(() => { /* setUserAgentForTab adds it with the tab's own rule */ });
+
+const googleHops = SBWSerpPageCheck.createRedirectWatch({ isGoogleSearch: SBWLinkCheck.isGoogleSearch });
+
+async function ownFetch(url, init) {
+  if (SBWLinkCheck.isGoogleSearch(url)) throw Object.assign(new Error('google_search'), { code: 'google_search' });
+  await googleBlockReady;
+  return fetch(url, init);
+}
+
 async function probeLink(url, controller) {
   const start = Date.now();
   const baseInit = { redirect: 'follow', credentials: 'omit', cache: 'no-store' };
+  const cantCheck = () => ({ url, status: 0, finalUrl: null, redirected: false, ms: Date.now() - start, error: 'uncheckable' });
+  // The runner files these without calling here; a caller that does gets
+  // the same answer, and nothing is sent.
+  if (SBWLinkCheck.isGoogleSearch(url)) return cantCheck();
 
   async function attempt(method) {
     const attemptController = new AbortController();
@@ -754,7 +832,7 @@ async function probeLink(url, controller) {
     controller.signal.addEventListener('abort', onOuterAbort);
     const timer = setTimeout(() => attemptController.abort(), LINK_CHECK_TIMEOUT_MS);
     try {
-      const res = await fetch(url, Object.assign({ method, signal: attemptController.signal }, baseInit));
+      const res = await ownFetch(url, Object.assign({ method, signal: attemptController.signal }, baseInit));
       if (res.body) { try { res.body.cancel(); } catch (e) { /* already drained */ } }
       return res;
     } finally {
@@ -781,6 +859,9 @@ async function probeLink(url, controller) {
     return { url, status: res.status, finalUrl: res.url, redirected: res.redirected, blocked, ms: Date.now() - start };
   } catch (err) {
     const timedOut = err && err.name === 'AbortError';
+    // A link that redirects to a Google search fails here, on the hop the
+    // rule stopped: it can't be checked, which is not the same as broken.
+    if (!timedOut && await googleHops.wentToGoogleSearch(url)) return cantCheck();
     return { url, status: 0, finalUrl: null, redirected: false, ms: Date.now() - start, error: timedOut ? 'timeout' : 'network' };
   }
 }
@@ -846,6 +927,11 @@ async function serpCollectHandle(req) {
       await chrome.storage.session.set({ [storeKey]: collection });
       await pruneSerpCollections(storeKey);
     }
+  } else if (req.op === 'peek') {
+    // 1.15.0: what the pages added so far and the open one add up to, for the
+    // Rank reading group. Nothing is stored: the open page is not added.
+    const peeked = req.page ? SBWSerpCollect.addPage(collection, req.page) : { error: 'empty' };
+    if (!peeked.error) collection = peeked.collection;
   } else if (req.op === 'remove') {
     collection = SBWSerpCollect.removePage(collection, Number(req.start) || 0);
     await chrome.storage.session.set({ [storeKey]: collection });
@@ -1279,6 +1365,12 @@ chrome.webRequest.onHeadersReceived.addListener((details) => allUrlsGate.run(() 
   });
 }), REDIRECT_FILTER, ['responseHeaders']);
 
+// 1.15.1: the worker's own requests (no tab), for the watch above probeLink:
+// which of them a redirect took to a Google search address.
+chrome.webRequest.onBeforeRedirect.addListener((details) => allUrlsGate.run(() => {
+  googleHops.onRedirect(details);
+}), { urls: ['<all_urls>'], types: ['xmlhttprequest'] });
+
 chrome.webNavigation.onCommitted.addListener((details) => allUrlsGate.run(() => {
   if (details.frameId !== 0) return;
   if (Array.isArray(details.transitionQualifiers) && details.transitionQualifiers.includes('client_redirect')) {
@@ -1466,7 +1558,9 @@ async function fetchHreflangAlternate(url) {
   const timer = setTimeout(() => controller.abort(), HREFLANG_TIMEOUT_MS);
   let res;
   try {
-    res = await fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', signal: controller.signal });
+    // ownFetch (above probeLink) refuses a Google search address: it reads
+    // as an alternate that could not be reached, and nothing is sent.
+    res = await ownFetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', signal: controller.signal });
   } catch (e) {
     clearTimeout(timer);
     return { url, finalUrl: url, status: 0, entries: [], linkHeaderEntries: [] };
@@ -1594,11 +1688,18 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return;
       }
 
+      // 1.15.1: a Google search page is never fetched (ownFetch, above
+      // probeLink); the panel says so.
+      if (SBWLinkCheck.isGoogleSearch(url)) {
+        sendResponse({ error: 'google_search' });
+        return;
+      }
+
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), RAW_HTML_TIMEOUT_MS);
       let res;
       try {
-        res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', signal: controller.signal });
+        res = await ownFetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', signal: controller.signal });
       } catch (e) {
         clearTimeout(timer);
         sendResponse({ error: e && e.name === 'AbortError' ? 'timeout' : 'network' });
@@ -1656,12 +1757,15 @@ function uaStorageKey(tabId) {
 async function setUserAgentForTab(tabId, presetId) {
   const preset = SBWUaSwitch.presetById(presetId);
   const ruleId = SBWUaSwitch.ruleIdForTab(tabId);
-  const addRules = [];
-  if (preset && preset.ua) {
-    addRules.push(SBWUaSwitch.ruleFor(tabId, preset.ua));
-  }
+  // 1.15.1: the tab's User-Agent rule goes in with the rule that keeps every
+  // such rule off Google's hosts (src/lib/ua-switch.js), in one call, so the
+  // first is never in force without the second. That one stays when a tab
+  // goes back to Default: other tabs may need it, and by itself it changes
+  // nothing.
+  const addRules = preset && preset.ua ? SBWUaSwitch.rulesFor(tabId, preset.ua) : [];
+  const removeRuleIds = addRules.length ? [ruleId, SBWUaSwitch.GOOGLE_ALLOW_RULE_ID] : [ruleId];
 
-  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId], addRules });
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds, addRules });
 
   if (preset && preset.ua) {
     uaPresetForTab.set(tabId, preset.id);

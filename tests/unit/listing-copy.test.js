@@ -108,6 +108,27 @@ describe('store listing copy', () => {
     });
   }
 
+  // 1.15.0 saves a rank reading, the query in it, on a click. The live
+  // description still said the query is never sent on the day 1.15.0 was
+  // published (2026-11-30). The block names the reading and each thing one
+  // sends (SBWSerpReading.body(), src/lib/serp-reading.js), and never says
+  // the browser is asked for a location: the manifest has no such permission.
+  it('describes the rank reading and says what one sends (1.15.0)', () => {
+    expect(detailed).toMatch(/^RANK READING$/m);
+    expect(detailed).toMatch(/A reading is never looked up for you/);
+    const privacy = detailed.split(/^PRIVACY$/m)[1].split(/^GETTING STARTED$/m)[0];
+    const sent = privacy.match(/Readings of your position are off until[^]*?your browser is never asked where you are\./)[0];
+    for (const said of ['say yes to their own note', 'only when you click Save', 'the words of that query',
+      'its country and language', 'the site you listed', 'whether it was found', 'its position and address',
+      'which pages were covered', 'the time you read them', 'the place Google lists for the query',
+      'whether you were signed in there', "Never another listing's address, title or description"]) {
+      expect(sent).toContain(said);
+    }
+    const manifest = JSON.parse(readFileSync(path.join(REPO, 'extension/manifest.json'), 'utf8'));
+    expect([...manifest.permissions, ...(manifest.optional_permissions || [])]).not.toContain('geolocation');
+    expect(privacy).toContain('Signed out, nothing is sent to us.');
+  });
+
   it('the list detector catches the text that was removed', () => {
     const removed = 'checks each item against the fields for its type (Article, Product, LocalBusiness, Organization, Person, BreadcrumbList, FAQPage, HowTo, Recipe, Event, VideoObject, Review, WebSite, WebPage, JobPosting), showing eligibility.';
     expect(longestList(removed)).toBeGreaterThanOrEqual(5);

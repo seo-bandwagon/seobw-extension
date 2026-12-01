@@ -7,6 +7,8 @@
 //     shopping, videos and the rest), read by the overlay from the page;
 //   - the exports, made by the overlay with the same columns as its own
 //     buttons (figures, features, AI Overview sources, result type);
+//   - (1.15.0) a listed site that is not in the results: "<site> is not in
+//     these N results", read by the overlay ('serpStatus' `ownAbsent`);
 //   - the account: connected or not, the figures accepted or not, the plan
 //     and what is left of its allowance (today's, or this month's on Free),
 //     the limit or the monthly pause, each with the one link that helps;
@@ -84,6 +86,15 @@
     if (cited) extra += `<p class="srp-line">The AI Overview cites ${cited} page${cited === 1 ? '' : 's'}.</p>`;
     const own = Array.isArray(status.ownSites) ? status.ownSites.map(Number).filter(Number.isFinite) : [];
     if (own.length) extra += `<p class="srp-line">Your sites in these results: ${own.map((p) => '#' + p).join(', ')}.</p>`;
+    // 1.15.0: a listed site that is not in the results says so, one line each
+    // (the first three), instead of saying nothing.
+    const absent = Array.isArray(status.ownAbsent) ? status.ownAbsent.filter((a) => a && typeof a.site === 'string' && Number.isFinite(a.results)) : [];
+    const R = globalThis.SBWSerpReading;
+    absent.slice(0, 3).forEach((a) => {
+      const line = R ? R.absentLine(a.site, a.results) : `${a.site} is not in these ${a.results} results.`;
+      extra += `<p class="srp-line" data-own-absent="${esc(a.site)}">${esc(line)}</p>`;
+    });
+    if (absent.length > 3) extra += `<p class="srp-line">${absent.length - 3} more of your sites are not in these results either.</p>`;
     return `<ul class="srp-features">${items.join('')}</ul>${extra}`;
   }
 

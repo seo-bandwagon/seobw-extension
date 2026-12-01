@@ -8,7 +8,9 @@ A release passes a person three times:
    Center; `CHROMEWEBSTORE.md` → "Microsoft Edge Add-ons (Partner Center)") from the commit
    you name (default `main`), and creates the GitHub release `vX.Y.Z` with both zips, their SHA-256s, the
    "What's new" block from `docs/CWS-LISTING.md` §6 and GitHub's list of merged pull
-   requests. It stops if `vX.Y.Z` already exists. It doesn't touch the store.
+   requests. It stops if `vX.Y.Z` already exists, or if §6's heading is not
+   "What's new in X.Y.Z" for the version being released (so bring §6 up to date
+   first). It doesn't touch the store.
 2. **Submit to Chrome Web Store** (Actions → *Submit to Chrome Web Store* → Run
    workflow, on `main`, version `X.Y.Z`). Starting this run is the approval. It
    downloads that release's zip, checks the version inside it, uploads it, and
@@ -25,6 +27,8 @@ Developer Dashboard by hand, before step 2 if they changed.
 Why two workflows: this repository is private on GitHub's Free plan, which has no
 environment approval gates. A separate run that only the owner starts is the gate.
 (On GitHub Team, an environment with required reviewers could replace it.)
+**2026-11-30:** GitHub reports this repository as public, so its releases and
+their notes are public. The separate run is still the gate.
 
 ## One-time setup (owner, about 15 minutes)
 

@@ -204,3 +204,47 @@ describe('the AI Overview study (1.13.3): its own yes, and nothing else turns it
     expect(await C.check('aioStudy')).toEqual({ ok: true });
   });
 });
+
+describe('rank readings (1.15.0): their own yes, withdrawable', () => {
+  it('nothing is sent until the yes: no key-based acceptance, no switch', async () => {
+    expect(C.FLOWS.rankReading.acceptedBy).toBe('action');
+    expect(C.FLOWS.rankReading.chromeSwitch).toBeUndefined();
+    expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: false, reason: 'not_accepted' });
+    // A connected account is not the yes.
+    expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: false, reason: 'not_accepted' });
+  });
+
+  it('the yes is recorded with the words\' version, and withdrawing it stops the send again', async () => {
+    expect(await C.accept('rankReading', Date.UTC(2026, 10, 29))).toBe(true);
+    expect(local[C.STORAGE_KEY].rankReading).toEqual({ acceptedAt: '2026-11-29T00:00:00.000Z', version: 1 });
+    expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: true });
+    await C.withdraw('rankReading');
+    expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: false, reason: 'not_accepted' });
+    expect(await C.acceptance('rankReading')).toBeNull();
+  });
+
+  it('on Chrome and Edge the yes alone decides: no Google results setting turns it on or off', async () => {
+    await C.accept('rankReading');
+    local.serpSettings = { overlay: false, figuresOn: false, keywordsOn: false };
+    expect(await C.check('rankReading')).toEqual({ ok: true });
+  });
+
+  it('its yes is its own: figures, keyword data and the study are not it, and it is not theirs', async () => {
+    await C.accept('serpFigures');
+    await C.accept('keywordData');
+    await C.accept('aioStudy');
+    expect(await C.check('rankReading')).toEqual({ ok: false, reason: 'not_accepted' });
+    await C.accept('rankReading');
+    await C.withdraw('rankReading');
+    expect(await C.check('serpFigures')).toEqual({ ok: true });
+    expect(await C.check('keywordData')).toEqual({ ok: true });
+    expect(await C.check('aioStudy')).toEqual({ ok: true });
+  });
+
+  it('on Firefox, the yes asks the browser for the search terms and the page content', async () => {
+    const request = vi.fn(async () => true);
+    globalThis.browser = { runtime: { getBrowserInfo: () => {} }, permissions: { contains: async () => true, request } };
+    expect(await C.accept('rankReading')).toBe(true);
+    expect(request).toHaveBeenCalledWith({ data_collection: ['searchTerms', 'websiteContent'] });
+  });
+});

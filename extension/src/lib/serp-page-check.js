@@ -151,6 +151,72 @@
     return rules;
   }
 
+  /**
+   * 1.15.1: the session rule that stops the extension's own requests (no
+   * tab) to Google's search, redirect and ad-click paths, for every feature
+   * and for as long as the browser runs. Each fetcher already refuses such
+   * an address it is handed (SBWLinkCheck.isGoogleSearch); this is for the
+   * hop a fetch can't see, a link that redirects there. It never touches a
+   * tab: a person's own search, and a search the person opens from the
+   * extension, are a tab's requests. Priority 3, above the allow rule that
+   * keeps "View as" off Google's hosts (src/lib/ua-switch.js, priority 2),
+   * which is for tabs only and so never meets a request with no tab.
+   */
+  const GOOGLE_RULE_ID = 4800;
+  const GOOGLE_SEARCH_FILTER = '^https?://(www\\.)?google\\.[a-z]{2,3}(\\.[a-z]{2,3})?\\.?(:[0-9]+)?/(search|url|goto|imgres|aclk|sorry)([/?#]|$)';
+
+  function googleSearchBlockRule() {
+    return {
+      id: GOOGLE_RULE_ID,
+      priority: 3,
+      action: { type: 'block' },
+      condition: { regexFilter: GOOGLE_SEARCH_FILTER, tabIds: [-1], resourceTypes: ['xmlhttprequest', 'other'] }
+    };
+  }
+
+  /**
+   * Which of the worker's own requests a redirect took to a Google search
+   * address. The rule above stops that hop, and the fetch then fails like
+   * any dropped connection, so Link Check would call a working link broken:
+   * a `g.co/kgs/…` link to a business's panel is one. The worker feeds this
+   * its own redirect hops (`webRequest.onBeforeRedirect`) and asks, when a
+   * check fails, whether that was why.
+   *   onRedirect({ requestId, url, redirectUrl, tabId })
+   *   wentToGoogleSearch(url) → Promise<boolean>, once for each time it happened
+   * `wait`: the browser reports a hop and fails the fetch on two paths, so
+   * an answer of "no" waits a moment for a hop still on its way.
+   */
+  const REDIRECT_WATCH_KEEP = 200;
+
+  function createRedirectWatch(deps) {
+    const isGoogleSearch = deps.isGoogleSearch;
+    const wait = deps.wait || (() => new Promise((done) => setTimeout(done, 40)));
+    const starts = new Map(); // requestId -> the address the worker asked for
+    const flagged = new Set(); // addresses a redirect took to a Google search
+
+    function trim(collection) {
+      while (collection.size > REDIRECT_WATCH_KEEP) collection.delete(collection.keys().next().value);
+    }
+
+    function onRedirect(details) {
+      if (!details || details.tabId >= 0) return;
+      const id = String(details.requestId);
+      if (!starts.has(id)) starts.set(id, details.url);
+      trim(starts);
+      if (isGoogleSearch(details.redirectUrl)) {
+        flagged.add(starts.get(id));
+        trim(flagged);
+      }
+    }
+
+    async function wentToGoogleSearch(url) {
+      if (!flagged.has(url)) await wait();
+      return flagged.delete(url);
+    }
+
+    return { onRedirect, wentToGoogleSearch, size: () => starts.size + flagged.size };
+  }
+
   function failure(code, extra) {
     return Object.assign(new Error(code), { code }, extra || {});
   }
@@ -438,5 +504,5 @@
     return decoder.decode(bytes);
   }
 
-  return { createSerpPageCheck, fetchText, isLocalHost, localBlockRules, LOCAL_DOMAINS, charsetOf, decode, ROW_PREFIX, SITE_PREFIX, PENDING_KEY, CONCURRENCY };
+  return { createSerpPageCheck, fetchText, isLocalHost, localBlockRules, googleSearchBlockRule, GOOGLE_RULE_ID, createRedirectWatch, REDIRECT_WATCH_KEEP, LOCAL_DOMAINS, charsetOf, decode, ROW_PREFIX, SITE_PREFIX, PENDING_KEY, CONCURRENCY };
 });

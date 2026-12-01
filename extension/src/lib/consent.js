@@ -26,6 +26,8 @@
 // disclosure sends the person to Options.
 // 1.13.3: the AI Overview study has its own yes, in its own Options card; no
 // switch beside it, so on Chrome and Edge the yes alone decides.
+// 1.15.0: a saved rank reading has its own yes too (`rankReading`), in its
+// first-use disclosure on Google or its Options card, and no switch beside it.
 //
 // Dual-export pattern (see src/lib/sync-state.js): attaches to
 // `globalThis.SBWConsent` when loaded as a classic <script> or via
@@ -79,6 +81,21 @@
       why: 'So SEO Bandwagon can answer with each one’s monthly searches, difficulty, cost per click, competition and 12-month trend from DataForSEO, and your own rank tracker’s history for the search.',
       firefox: ['searchTerms'],
       chromeSwitch: { area: 'local', key: 'serpSettings', on: (v) => !(v && (v.overlay === false || v.keywordsOn === false)) },
+      acceptedBy: 'action',
+      version: 1
+    },
+    // A rank reading (1.15.0): one site's position on the Google results
+    // page a person opened, saved to their account only when they click Save
+    // in the panel. Its own yes, in the first-use disclosure on Google or its
+    // own Options card; no switch beside it, so the yes alone decides.
+    // The words are SBWSerpReading.DISCLOSURE's (the content
+    // script does not load this file; tests/unit/serp-reading.test.js keeps
+    // the two the same).
+    rankReading: {
+      title: 'Rank readings you save',
+      sends: 'When you click Save on a rank reading in the panel on a Google results page you opened, with an account connected: the words of that search, Google’s country and language for it, the site you listed in Your sites and whether it is in the pages you have open or added, its position there and its address, the Google page numbers covered, the time you read the page, the place Google lists for the search (such as a city or ZIP code) and whether you were signed in to Google. Never another result’s address, title or snippet, never anything from a page you did not open or add, never a request to Google, and never without your click.',
+      why: 'So SEO Bandwagon can keep it in your account with the keyword it is for, as your own reading with its date and place, apart from your rank tracker’s own checks, which it never replaces.',
+      firefox: ['searchTerms', 'websiteContent'],
       acceptedBy: 'action',
       version: 1
     },

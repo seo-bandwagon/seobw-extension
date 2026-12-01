@@ -76,6 +76,7 @@
     captureSync: { kind: 'dataCollection', label: 'Send analyses to SEO Bandwagon' },
     serpFigures: { kind: 'consent', label: 'Send result addresses and show figures' },
     keywordData: { kind: 'consent', label: 'Send my searches for keyword data' },
+    rankReading: { kind: 'consent', label: 'Save rank readings to my account' },
     aioStudy: { kind: 'consent', label: 'Study sends (invited testers only)' }
   };
 
@@ -83,6 +84,7 @@
     captureSync: 'seobandwagon.com, into your account',
     serpFigures: 'seobandwagon.com, which looks the figures up with DataForSEO',
     keywordData: 'seobandwagon.com, which looks the figures up with DataForSEO',
+    rankReading: 'seobandwagon.com, into your account',
     aioStudy: 'seobandwagon.com, to the study, apart from your account'
   };
 
@@ -154,6 +156,11 @@
       id: 'keywords',
       title: 'Your searches, for keyword data',
       text: 'Each search’s words, in lower case without punctuation, are kept with their figures for 30 days, then deleted, without who asked. Your account keeps only a count. A search you add with Add to my keywords is kept in your rank tracker like any keyword you track.'
+    },
+    {
+      id: 'readings',
+      title: 'Rank readings you save',
+      text: 'Each reading is kept in your account with the keyword it is for, as your own reading with its date and place, seen only by your account. To have one deleted, write to ' + CONTACT_EMAIL + '.'
     },
     {
       id: 'account-items',

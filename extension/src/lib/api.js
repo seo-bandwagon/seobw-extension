@@ -361,6 +361,19 @@
     return sbwFetch('/v1/keywords', { method: 'POST', body });
   }
 
+  // 1.15.0: "Save" on the results panel's Rank reading group (POST
+  // /api/v1/keywords/readings, scope `readings`; a key minted before it
+  // answers 403 'forbidden'). `body` is the one SBWSerpReading.body() built
+  // (src/lib/serp-reading.js has the route's shape). A 201 is `ok`, a 200
+  // means the same UTC day's reading was replaced, and a 409 ('conflict')
+  // carries `no_tracker` or `not_tracked` in its data. The caller
+  // (src/lib/serp-reading-service.js) has already asked the consent module
+  // (flow `rankReading`), and only a click on Save gets here.
+  async function saveReading(body) {
+    if (!(await hasApiKey())) return noKeyResult();
+    return sbwFetch('/v1/keywords/readings', { method: 'POST', body });
+  }
+
   // 1.13.3: the AI Overview study (scope `study`; a key minted before it
   // answers 403 'insufficient_scope', which sbwFetch reports as 'forbidden').
   // The study answers an error as { error: '<code>' } in `data`, and its
@@ -767,6 +780,7 @@
     serpMetrics,
     keywordMetrics,
     addKeyword,
+    saveReading,
     aioStudyToday,
     aioStudySend,
     aioStudyStop,
