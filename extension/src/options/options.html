@@ -5,6 +5,7 @@
   <title>SEO Bandwagon Settings</title>
   <link rel="stylesheet" href="../styles/fonts.css">
   <script src="../lib/browser.js"></script>
+  <script src="../lib/problem-report.js"></script>
   <script src="../lib/theme-mode.js"></script>
   <link rel="stylesheet" href="../styles/popup.css">
 </head>
@@ -154,6 +155,23 @@
       <div class="section-title">Keyboard shortcut</div>
       <p class="hint">Analyze the current page: <kbd class="shortcut-keys" id="shortcutKeys">…</kbd></p>
       <button type="button" id="shortcutChange" class="secondary">Change shortcut</button>
+    </div>
+
+    <div class="section" id="report-a-problem">
+      <div class="section-title">Report a problem</div>
+      <p class="help-text">Something not working? This opens SEO Bandwagon&rsquo;s bug form on GitHub with the lines below filled in, so you only have to say what happened. You need a GitHub account, and anyone can read a report: it is public.</p>
+      <label for="reportDetails">What the form is filled in with</label>
+      <textarea id="reportDetails" rows="11" readonly></textarea>
+      <div class="checkbox-row">
+        <input type="checkbox" id="reportIncludeErrors" checked>
+        <label for="reportIncludeErrors">Include the errors the extension recorded</label>
+      </div>
+      <p class="help-text">The extension keeps the last 3 errors it hit, in this browser only, with web addresses, email addresses and your account key taken out. Nothing is sent until you click the button below; the click gives GitHub these lines in the form&rsquo;s address.</p>
+      <div class="btn-row">
+        <button type="button" id="reportOpen">Open the bug form on GitHub</button>
+        <button type="button" id="reportForget" class="secondary" hidden>Forget these errors</button>
+      </div>
+      <p class="help-text">No GitHub account? <a href="https://seobandwagon.com/contact?utm_source=chrome_extension&amp;utm_medium=extension&amp;utm_campaign=options" target="_blank" rel="noopener" id="reportContact">Write to us at seobandwagon.com/contact</a> instead.</p>
     </div>
 
     <button id="saveBtn">Save Settings</button>

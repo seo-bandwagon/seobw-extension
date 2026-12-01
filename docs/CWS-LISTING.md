@@ -598,6 +598,16 @@ for lending purposes.
 
 **Privacy policy**: https://seobandwagon.com/privacy
 
+**1.15.3: Report a problem.** No answer above changes. The last 3 errors the
+extension itself hit stay in the browser (`chrome.storage.local`), with web
+addresses, email addresses and the account key replaced, and none is sent to
+us. On the user's click in Settings, a tab opens this repository's bug form on
+github.com with the extension's version, the browser's version line and those
+errors in the form's address; the user then writes and submits the report
+there. That is the user's own visit to GitHub and a public report they choose
+to file, not data SEO Bandwagon collects. (This session's reading of the nine
+categories, 2026-12-01; the answers are the owner's.)
+
 **1.9.5: `management`, `topSites`, `search`.** The installed-theme check, the
 most-visited list and searches stay in the browser; none is collected, stored
 by us or sent. A search goes to the user's own default search engine, exactly as
@@ -605,9 +615,10 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.15.2 (release notes, ≤ 10 lines)
+## 6. What's new in 1.15.3 (release notes, ≤ 10 lines)
 
-The upload after F, 1.15.1 and 1.15.2 (built 2026-11-30, not submitted):
+The upload after F, 1.15.1 to 1.15.3 (1.15.3 is on main from 2026-12-01 and
+has no release yet):
 
 ```
 - The store name is now "SEO Rank Tracker and On-Page SEO Audit". Every
@@ -617,7 +628,13 @@ The upload after F, 1.15.1 and 1.15.2 (built 2026-11-30, not submitted):
   check" and is not counted as broken.
 - Hreflang and Rendering follow the same rule, and "View as" never sends
   the User-Agent you choose to Google's sites.
+- Report a problem, in Settings: it opens our bug form with your version,
+  browser and the extension's last errors filled in, after showing you
+  them. Nothing is sent before your click.
 ```
+
+1.15.1 and 1.15.2 alone (the release v1.15.2, built 2026-11-30, not
+submitted) went out with the first seven lines of that block.
 
 Submission F, 1.14.0 and 1.15.0 (published 2026-11-30). It had no block here
 when it was built, so its GitHub release, v1.15.0, went out headed "What's

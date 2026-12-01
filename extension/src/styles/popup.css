@@ -2431,6 +2431,12 @@ pre {
   resize: vertical;
 }
 .page-options textarea:focus { outline: none; border-color: var(--pink); box-shadow: 0 0 0 3px rgba(245, 55, 150, 0.25); }
+/* Report a problem (1.15.3): its help text follows a title, the box and a
+   row of buttons, not a field, so it is not pulled up under one. */
+#report-a-problem .help-text { margin-top: 0; margin-bottom: 12px; }
+#report-a-problem textarea { margin-bottom: 12px; }
+#report-a-problem .btn-row { margin-bottom: 12px; }
+#report-a-problem .help-text:last-child { margin-bottom: 0; }
 .page-options #google-results > label { margin-top: 14px; }
 
 /* ============================================================

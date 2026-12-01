@@ -189,7 +189,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   initNewTab();
   initGoogleResults();
   initAioStudyConsent();
+  initReport();
 });
+
+/* Report a problem (1.15.3): the lines the bug form on GitHub is filled in
+   with, shown first. About in the popup lands on #report-a-problem. The
+   click is the only thing that sends them (src/lib/problem-report.js). */
+function initReport() {
+  const P = globalThis.SBWProblemReport;
+  if (!P) return;
+  const ready = P.mount(document, {
+    version: chrome.runtime.getManifest().version,
+    browser: P.browserLine(SBWBrowser.name, navigator.userAgent),
+    open: (url) => chrome.tabs.create({ url })
+  });
+  // An error recorded while the page is open shows without a reload.
+  chrome.storage.onChanged.addListener(async (changes, area) => {
+    if (area !== 'local' || !changes[P.KEY]) return;
+    const section = await ready;
+    if (section) section.refresh();
+  });
+}
 
 /* Google results (1.11.0): the results-page settings, the figures' consent
    and your own sites. A link from a results page lands on #google-results. */
