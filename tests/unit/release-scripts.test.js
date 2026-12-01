@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { publishRelease, itemName } from '../../scripts/cws-publish.mjs';
-import { whatsNew, notes } from '../../scripts/release-notes.mjs';
+import { whatsNew, notes, staleNotes, zipVersion } from '../../scripts/release-notes.mjs';
 
 const ITEM = 'abcdefghijklmnopabcdefghijklmnop';
 let zip;
@@ -99,6 +99,18 @@ describe('release notes', () => {
     const n = notes(listing, 'seo-bw-extension-1.8.0.zip', 'ab'.repeat(32));
     expect(n).toContain('`seo-bw-extension-1.8.0.zip`');
     expect(n).toContain('SHA-256: `' + 'ab'.repeat(32) + '`');
+  });
+
+  // v1.15.0's release went out headed "What's new in 1.13.10" (2026-11-30).
+  it('stops a release whose notes are headed for another version', () => {
+    const at = (v) => `intro\n## 6. What's new in ${v} (release notes, ≤ 10 lines)\n\n\`\`\`\n- One thing.\n\`\`\`\n`;
+    expect(zipVersion('seo-bw-extension-1.15.2.zip')).toBe('1.15.2');
+    expect(zipVersion('seo-bw-extension-edge-1.15.2.zip')).toBe('1.15.2');
+    expect(zipVersion('seo-bw-extension.zip')).toBe(null);
+    expect(staleNotes(at('1.15.2'), 'seo-bw-extension-1.15.2.zip')).toBe(null);
+    expect(staleNotes(at('1.13.10'), 'seo-bw-extension-1.15.0.zip')).toMatch(/headed "What's new in 1\.13\.10", and this release is 1\.15\.0/);
+    // A zip with no version in its name (npm run zip's default) is not a release.
+    expect(staleNotes(at('1.13.10'), 'seo-bw-extension.zip')).toBe(null);
   });
 
   it('lists every package of the release (1.13.6: the Chrome zip and the Edge zip)', () => {

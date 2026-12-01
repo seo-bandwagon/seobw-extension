@@ -73,7 +73,7 @@ probably finish up a few more versions quickly"; until then B was
 published 2026-11-17; planned as 1.13.3–1.15.0 with the Firefox gate, which
 was not run, since the Firefox package has no sidebar until 2.0.0); **E** one
 upload of 1.13.10, carrying 1.13.9 (published 2026-11-18); then **F**
-1.14.0–1.15.0, **G** 1.16.0–1.18.0 and **H** 1.19.0–2.0.0 (owner, 2026-11-17),
+1.14.0–1.15.0 (published 2026-11-30), **G** 1.16.0–1.18.0 and **H** 1.19.0–2.0.0 (owner, 2026-11-17),
 so the welcome page, which opens on feature updates from 1.15.0 on, opens
 three times (the 2026-10-23 plan said at most twice, at D and E, which went out
 as patches only). Renumbered 2026-10-31: 1.9.5, 1.10.0 and 1.10.1 shipped the Neon
@@ -243,8 +243,8 @@ policies, Limited Use and User Data FAQ.
 | Store: the listing, the privacy policy and what the extension does agree | **Not today:** the first two lines below |
 
 Open, before submission F:
-- [ ] Owner, in the dashboard: the live listing (1.13.10, read 2026-11-30) still says the results overlay looks up the domains shown and never the query, and that signed out nothing is sent. It names neither keyword data (1.13.0) nor the AI Overview study (1.13.3), and the published version sends the search for both, after their yes. Its categories read Location, Web history, User activity and Website content. This is "Store listing, now" above, open since 2026-11-17, and the largest gap this review found: paste `docs/CWS-LISTING.md` §2 and set the categories, with or before submission F's texts
-- [ ] Website: seobandwagon.com/privacy shows the rank reading's paragraph (website change `b5c5e8b1`; at 16:06 UTC on 2026-11-30 the live page named 1.11.0 and 1.13.0 only)
+- [ ] Owner, in the dashboard: the live listing (1.13.10, read 2026-11-30) still says the results overlay looks up the domains shown and never the query, and that signed out nothing is sent. It names neither keyword data (1.13.0) nor the AI Overview study (1.13.3), and the published version sends the search for both, after their yes. Its categories read Location, Web history, User activity and Website content. This is "Store listing, now" above, open since 2026-11-17, and the largest gap this review found: paste `docs/CWS-LISTING.md` §2 and set the categories, with or before submission F's texts. Later that day 1.15.0 was published and the description had not changed; §2 describes the rank reading from then (RANK READING, and what a reading sends under PRIVACY), so it is the text to paste, and no upload is needed for it. On 2026-12-01 the owner submitted that description for review ("Submitted the description for review"); at 14:38 UTC the live listing still carried the earlier one. This stays open until the live listing shows RANK READING and the categories are set
+- [x] Website: seobandwagon.com/privacy shows the rank reading's paragraph (website change `b5c5e8b1`; at 16:06 UTC on 2026-11-30 the live page named 1.11.0 and 1.13.0 only; read again later that day, it names 1.15.0 and what Save sends)
 - [ ] Owner: one real reading saved from the unpacked 1.15.0, and the keyword's row showing "From your Chrome" (`MANUAL_SMOKE_TEST.md` §8). Every test so far ran against a stand-in for the route
 - [x] A patch, 1.15.1 (owner, 2026-11-30: "Yes, build it"): the worker refuses to request a Google search address for any feature. No screen offered a check on a results page, but Link Check's, Hreflang's and Rendering's fetchers took any address, so a page that linked to a Google search got that link requested. Such a link reads "Can't check", as a store link does (`isUncheckable`), "View as"'s User-Agent rule leaves Google's hosts alone (a tab set to another User-Agent and then taken to Google sent it there), and a test fails if a shipped file can request `google.<tld>/search`. Built as the section "1.15.1" below, which also covers a link that redirects to a search
 
