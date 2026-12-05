@@ -197,3 +197,16 @@ describe('keyChanged', () => {
     expect(SBWOptions.keyChanged('', 'sbw_abc123')).toBe(true);
   });
 });
+
+describe('accountSitesLine (1.16.0)', () => {
+  it('names the account sites, the first five and how many more', () => {
+    expect(SBWOptions.accountSitesLine(['example.com'], true)).toBe('From your account, marked as yours on Google results: example.com.');
+    const seven = ['a.example', 'b.example', 'c.example', 'd.example', 'e.example', 'f.example', 'g.example'];
+    expect(SBWOptions.accountSitesLine(seven, true)).toBe('From your account, marked as yours on Google results: a.example, b.example, c.example, d.example, e.example, and 2 more.');
+  });
+
+  it('says how to get them when not connected, and when the tracker has none', () => {
+    expect(SBWOptions.accountSitesLine(['example.com'], false)).toMatch(/^Connect your account/);
+    expect(SBWOptions.accountSitesLine([], true)).toMatch(/^Your rank tracker tracks no sites yet/);
+  });
+});

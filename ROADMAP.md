@@ -483,6 +483,7 @@ merge; their headings are not changed yet.* No GitHub issue carries this
 item.
 - [x] **Save results** on any Google web results page (all results or the Web filter, not Images, News or Shopping): with an account connected, one click on "Save page 1" or "Save pages 1 to N" sends the page or the pages open or added with Collect (up to 10) to `POST /api/v1/serp/pages`: every organic result with its exact overall position, the ads, the map pack, the AI Overview's text and sources, People also ask, related searches, the featured snippet's source, and the search's context (query as typed, country and language, host, the place Google listed and how it found it, signed in to Google or not, result stats, which pages and when)
 - [x] Nothing to set up first: "Your sites" stays only as an optional highlight, and Save never reads it
+- [x] Your sites from the account: the "Your site" marks on the bars, the table and the popup include the account's own sites, the domains its rank tracker tracks, from the account check the extension already makes (`GET /api/v1/me` answers `sites`, website keepkalm/platform#674). The worker asks again when the cached answer is over 10 minutes old, never without a key or with collection off, and five minutes after one failed; it sends the key alone, never the search. Options shows them above the typed list, which stays for other sites. Owner, 2026-12-05: "Why would we make a user add their website when we connect our SaaS to their GSC? Never made any sense", then "Let's get it working immediately"
 - [x] Never the page's HTML, never the Google name, email or photo, never a page not opened or added, never a request to Google
 - [x] The `rankReading` consent raised to version 2 with new words, so everyone is asked again on the first Save; the first Save shows what will be sent and asks for the yes, and Not now sends nothing
 - [x] The server writes the positions of the account's own tracked sites to its rank tracker from the account's trackers: the panel says per tracked site what happened, and offers "Add to my keywords" when the tracker does not follow the search
@@ -604,6 +605,12 @@ device, which the owner's ruling of 2026-12-05 replaces.
   added (up to 10), in the results panel, on Google's all-results page and
   its Web filter and not on Images, News or Shopping. It shows with "Your
   sites" empty: that list is only an optional highlight.
+- **Your sites from the account.** The "Your site" marks include the
+  account's own sites, the domains its rank tracker tracks, read from the
+  `/v1/me` answer the extension already caches (`sites`, new on the website
+  in keepkalm/platform#674). The worker refreshes it at most every 10
+  minutes for an open results page (`accountSites`), with the key alone;
+  Options lists them, and the typed list is for other sites.
 - **What goes** (`POST /api/v1/serp/pages`): every organic result (page,
   position, exact overall position, address, domain, title, snippet, date,
   site name, display address, breadcrumb, rating, type), the ads (top or

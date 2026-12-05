@@ -16,8 +16,10 @@
 //               (Night) or 'light' (Day)
 //   collapsed   the panel folded to its one header line
 //   figures     which figures each bar shows (FIGURES)
-//   ownSites    the person's own sites, highlighted on the bars; a local
-//               list until 1.14.0 fills it from the account
+//   ownSites    other sites the person marks as theirs, typed in Options.
+//               (1.16.0) The account's own sites, the domains its rank
+//               tracker tracks, come from the /v1/me answer cached as
+//               sbwUser (accountSitesOf) and are marked as well
 //   tableColumns  (1.12.0) the results table's columns; a column is shown
 //               unless set false (src/lib/serp-table.js COLUMNS)
 //   compareTo   (1.12.0) the table marks each cell against the search's
@@ -67,6 +69,9 @@
   const LOADS = ['auto', 'click'];
   const COMPARES = ['median', 'pinned'];
   const MAX_OWN_SITES = 50;
+  // An agency's account tracks each client's domain; a long list costs
+  // nothing to compare against, but it stays bounded.
+  const MAX_ACCOUNT_SITES = 500;
 
   function defaults() {
     const figures = {};
@@ -138,12 +143,45 @@
     return HOST_RE.test(host) ? host : '';
   }
 
-  function normalizeSites(list) {
+  function normalizeSites(list, max) {
+    const cap = max || MAX_OWN_SITES;
     const out = [];
     (list || []).forEach((item) => {
       const site = siteOf(item);
-      if (site && !out.includes(site) && out.length < MAX_OWN_SITES) out.push(site);
+      if (site && !out.includes(site) && out.length < cap) out.push(site);
     });
+    return out;
+  }
+
+  /**
+   * (1.16.0) The account's own sites from a /v1/me answer (sbwUser.data):
+   * each domain its rank tracker tracks. [] when the answer has none, or
+   * comes from a website older than the field.
+   */
+  function accountSitesOf(me) {
+    return me && typeof me === 'object' && Array.isArray(me.sites) ? normalizeSites(me.sites, MAX_ACCOUNT_SITES) : [];
+  }
+
+  // The cached /v1/me answer is reused this long, as the popup and Options
+  // reuse it (src/lib/sbw-data.js VERIFY_TTL_MS).
+  const ACCOUNT_SITES_TTL_MS = 10 * 60 * 1000;
+
+  /**
+   * Does the cached account (sbwUser, { data, at }) need asking again for
+   * its sites? Yes when there is none, it is older than the TTL, or it came
+   * from a website older than the field.
+   */
+  function accountSitesStale(user, now) {
+    if (!user || typeof user !== 'object' || typeof user.at !== 'number') return true;
+    if (!user.data || !Array.isArray(user.data.sites)) return true;
+    const t = typeof now === 'number' ? now : Date.now();
+    return t - user.at >= ACCOUNT_SITES_TTL_MS || user.at > t;
+  }
+
+  /** The sites marked as the person's: the account's, then any typed ones. */
+  function mergeSites(accountSites, typedSites) {
+    const out = (accountSites || []).slice();
+    (typedSites || []).forEach((site) => { if (!out.includes(site)) out.push(site); });
     return out;
   }
 
@@ -189,10 +227,15 @@
     LOADS,
     COMPARES,
     MAX_OWN_SITES,
+    MAX_ACCOUNT_SITES,
     defaults,
     normalize,
     siteOf,
     parseSiteList,
+    accountSitesOf,
+    accountSitesStale,
+    ACCOUNT_SITES_TTL_MS,
+    mergeSites,
     isOwnSite,
     load,
     save

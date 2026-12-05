@@ -511,6 +511,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  // 1.16.0: the account's own sites, for the overlay's "Your site" marks.
+  // The cached /v1/me answer (sbwUser) is reused for its TTL; past it, or
+  // from a website older than the field, /v1/me is asked again (with the
+  // key alone, never the search) and the fresh answer stored, which the
+  // open results pages follow. No key or collection off: nothing is asked.
+  if (request.action === 'accountSites' && sender.tab) {
+    refreshAccountSites().then(sendResponse, () => sendResponse({ ok: false, sites: null }));
+    return true;
+  }
+
   // 1.10.2: "Compare in two tabs". The overlay's two window.open() calls
   // from one click opened one tab: Chrome lets a page open one pop-up a
   // click. Only Google results URLs on the overlay's own hosts open.
@@ -1918,6 +1928,31 @@ function answerSiteMessage(message, sendResponse) {
 
   sendResponse({ ok: false });
   return false;
+}
+
+// --- The account's own sites (1.16.0) ---
+// One /v1/me at a time however many results pages ask at once, and none
+// for five minutes after one failed (a refused key, a rate limit, offline),
+// so a run of searches never becomes a run of requests.
+let accountSitesAsking = null;
+let accountSitesFailedAt = 0;
+const ACCOUNT_SITES_RETRY_MS = 5 * 60 * 1000;
+
+async function refreshAccountSites() {
+  const { sbwUser } = await chrome.storage.local.get('sbwUser');
+  const cached = SBWSerpSettings.accountSitesOf(sbwUser && sbwUser.data);
+  if (!SBWSerpSettings.accountSitesStale(sbwUser, Date.now())) return { ok: true, sites: cached };
+  if (!(await SBW.hasApiKey()) || !(await SBW.isDataCollectionEnabled())) return { ok: true, sites: cached };
+  if (Date.now() - accountSitesFailedAt < ACCOUNT_SITES_RETRY_MS) return { ok: false, sites: cached };
+  if (!accountSitesAsking) {
+    accountSitesAsking = (async () => {
+      const res = await SBW.verifyKey();
+      if (!res.ok) { accountSitesFailedAt = Date.now(); return { ok: false, sites: cached }; }
+      await chrome.storage.local.set({ sbwUser: { data: res.data, at: Date.now() } });
+      return { ok: true, sites: SBWSerpSettings.accountSitesOf(res.data) };
+    })().finally(() => { accountSitesAsking = null; });
+  }
+  return accountSitesAsking;
 }
 
 // --- Connect asks the person (1.13.7, src/lib/site-connect.js) ---

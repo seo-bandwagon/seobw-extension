@@ -73,6 +73,14 @@
   let toolbarEl = null;
   let mutationTimer = null;
   let settings = Settings.defaults();
+  // 1.16.0: the account's own sites (the domains its rank tracker tracks),
+  // from the /v1/me answer cached as sbwUser. Marked as the person's along
+  // with any typed in Options, so nobody has to type their own site.
+  let accountSites = [];
+
+  function ownSites() {
+    return Settings.mergeSites(accountSites, settings.ownSites);
+  }
 
   // Figures, by the parser's result key (row._key). `figState` is the last
   // answer for the page as a whole: 'idle' (nothing asked yet), 'loading',
@@ -268,7 +276,7 @@
     const bar = el('div', 'sbw-serp-bar');
     bar.setAttribute('data-sbw-look', lookName());
     if (!row.siteUnknown && row.domain) bar.setAttribute('data-domain', row.domain);
-    const own = !row.siteUnknown && Settings.isOwnSite(row.domain, settings.ownSites);
+    const own = !row.siteUnknown && Settings.isOwnSite(row.domain, ownSites());
     if (own) bar.setAttribute('data-own', 'true');
 
     const posEl = el('span', 'sbw-serp-pos', '#' + row.position);
@@ -736,7 +744,7 @@
     const kv = keywordsView();
     return rows.map((r) => Object.assign({}, r, {
       figures: figuresByKey.get(r._key) || undefined,
-      ownSite: !r.siteUnknown && Settings.isOwnSite(r.domain, settings.ownSites),
+      ownSite: !r.siteUnknown && Settings.isOwnSite(r.domain, ownSites()),
       // 1.13.0: where the person's rank tracker last saw this site.
       trackedPosition: kv && !r.siteUnknown ? kv.trackedPositionFor(r.domain) : null
     }));
@@ -1749,7 +1757,7 @@
 
   // The listed sites that are not in this page's results, for the popup.
   function absentSites() {
-    const sites = settings.ownSites || [];
+    const sites = ownSites();
     if (!sites.length) return [];
     const rows = S.parseResults(document);
     if (!rows.length) return [];
@@ -1844,7 +1852,7 @@
     rowsOut.forEach((rec) => {
       const tr = el('tr');
       if (rec.pinnedRow) tr.setAttribute('data-pinned', 'true');
-      if (!rec.pinnedRow && rec.row.domain && Settings.isOwnSite(rec.row.domain, settings.ownSites)) tr.setAttribute('data-own', 'true');
+      if (!rec.pinnedRow && rec.row.domain && Settings.isOwnSite(rec.row.domain, ownSites())) tr.setAttribute('data-own', 'true');
       cols.forEach((col) => {
         const td = el(col.key === 'result' ? 'th' : 'td');
         if (col.key === 'result') {
@@ -2087,7 +2095,7 @@
     pinInput.className = 'sbw-serp-location-custom sbw-pin-input';
     pinInput.placeholder = 'Your page, e.g. https://example.com/plumbing';
     pinInput.setAttribute('aria-label', 'Your page, to compare with the results');
-    const ownRow = currentRows().find((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, settings.ownSites));
+    const ownRow = currentRows().find((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, ownSites()));
     if (ownRow && ownRow.url) pinInput.value = ownRow.url;
     const pinBtn = el('button', 'sbw-btn', 'Pin');
     pinBtn.type = 'button';
@@ -2234,16 +2242,7 @@
       return;
     }
     applyLook();
-    barsByKey.forEach((bar, key) => {
-      const row = rowsByKey.get(key);
-      if (!row || !bar.isConnected) return;
-      const own = !row.siteUnknown && Settings.isOwnSite(row.domain, settings.ownSites);
-      if (own !== (bar.getAttribute('data-own') === 'true')) {
-        const fresh = makeBar(row);
-        bar.replaceWith(fresh);
-        barsByKey.set(key, fresh);
-      }
-    });
+    remarkBars();
     placePanel();
     // A study tab's panel stays open, as renderToolbar leaves it.
     setCollapsed(studyInfo ? false : settings.collapsed);
@@ -2251,6 +2250,21 @@
     scheduleTable();
     scheduleSave();
     if (settings.figuresOn && settings.load === 'auto') loadFigures(false);
+  }
+
+  // A bar whose "Your site" mark no longer matches the list is redrawn.
+  function remarkBars() {
+    const sites = ownSites();
+    barsByKey.forEach((bar, key) => {
+      const row = rowsByKey.get(key);
+      if (!row || !bar.isConnected) return;
+      const own = !row.siteUnknown && Settings.isOwnSite(row.domain, sites);
+      if (own !== (bar.getAttribute('data-own') === 'true')) {
+        const fresh = makeBar(row);
+        bar.replaceWith(fresh);
+        barsByKey.set(key, fresh);
+      }
+    });
   }
 
   function processResultsFresh() {
@@ -2267,6 +2281,26 @@
     } catch (e) {
       return Settings.defaults();
     }
+  }
+
+  async function readAccountSites() {
+    try {
+      const got = await chrome.storage.local.get('sbwUser');
+      return Settings.accountSitesOf(got && got.sbwUser && got.sbwUser.data);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // A new list re-marks the bars and the table; the same list changes
+  // nothing, and nothing is asked again.
+  function setAccountSites(list) {
+    const next = Settings.accountSitesOf({ sites: list });
+    if (next.length === accountSites.length && next.every((s, i) => s === accountSites[i])) return;
+    accountSites = next;
+    if (!overlayOn()) return;
+    remarkBars();
+    scheduleTable();
   }
 
   // ---------- observe + init ----------
@@ -2307,11 +2341,25 @@
 
   async function init() {
     settings = await readSettings();
+    accountSites = await readAccountSites();
     processResults();
     startObserver();
+    // The cached answer may be older than the account's newest tracker: the
+    // worker asks /v1/me again when it is (never with no key, and it sends
+    // only the key, not this search). Its answer arrives as an sbwUser change.
+    if (settings.overlay) {
+      send({ action: 'accountSites' }, (reply) => {
+        if (reply && Array.isArray(reply.sites)) setAccountSites(reply.sites);
+      });
+    }
     try {
       if (chrome.storage && chrome.storage.onChanged) {
         chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'local' && changes.sbwUser) {
+            // Connected, refreshed or signed out (the account caches go).
+            const user = changes.sbwUser.newValue;
+            setAccountSites(Settings.accountSitesOf(user && user.data));
+          }
           if (area === 'local' && changes[Settings.STORAGE_KEY]) {
             applySettings(Settings.normalize(changes[Settings.STORAGE_KEY].newValue));
           } else if (area === 'local' && (changes.sbwConsent || changes.sbwAccountEpoch)) {
@@ -2372,7 +2420,7 @@
         checked: rows.filter((r) => (checksByKey.get(r._key) || {}).state === 'done').length,
         features: S.detectFeatures(document),
         aiCitations: S.aiOverviewCitations(document).length,
-        ownSites: rows.filter((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, settings.ownSites)).map((r) => r.position),
+        ownSites: rows.filter((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, ownSites())).map((r) => r.position),
         // 1.15.0: the listed sites that are not in the results covered, each with
         // how many results that is (the popup says so).
         ownAbsent: absentSites(),

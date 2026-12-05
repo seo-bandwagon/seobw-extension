@@ -210,7 +210,7 @@ test('save results: the group, the yes, the one request, every answer, page 2', 
       body.pages[0].organic.forEach((r, i) => { expect(r.position).toBe(i + 1); expect(Object.keys(r)).toEqual(ORGANIC_KEYS); });
       expect(body.pages[0].organic[0].absolute).toBe(1);
       // Never the page's own HTML, nor the account's name.
-      expect(JSON.stringify(body)).not.toMatch(/<(div|a|span|script)[ >]/i);
+      expect(JSON.stringify(body)).not.toMatch(/<\/?(div|a|span|script)\b/i);
       expect(save).toHaveText('Save page 1');
     });
 
@@ -229,7 +229,10 @@ test('save results: the group, the yes, the one request, every answer, page 2', 
       await options.goto(`chrome-extension://${id}/src/options/options.html#rank-reading`);
       await expect(options.locator('#rrConsentTitle')).toHaveText('Save Google results pages to your account?');
       await expect(options.locator('#rrConsentStatus')).toContainText('a page is sent only when you click Save');
-      await expect(options.locator('label[for="ownSites"] + textarea + .help-text')).toHaveText('Optional. Marks these sites as yours on Google results. Saving a page does not need it.');
+      // 1.16.0: the account's own sites are marked with nothing typed; the
+      // list is only for other sites.
+      await expect(options.locator('#ownSites + .help-text')).toHaveText('Optional: other sites to mark as yours, one a line. Saving a page does not need it.');
+      await expect(options.locator('#accountSites')).toContainText('marked as yours on Google results');
       await options.locator('#rrConsentWithdraw').click();
       await expect(options.locator('#rrConsentStatus')).toHaveText('Not turned on: no page is sent.');
       await page.bringToFront();

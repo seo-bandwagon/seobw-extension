@@ -256,6 +256,19 @@ async function initGoogleResults() {
   });
   paintConsent();
 
+  // 1.16.0: the account's own sites come from its /v1/me answer (sbwUser),
+  // the domains its rank tracker tracks; the list below is only for others.
+  const accountLine = document.getElementById('accountSites');
+  async function paintAccountSites() {
+    const [{ sbwUser }, hasKey] = await Promise.all([chrome.storage.local.get('sbwUser'), SBW.hasApiKey()]);
+    const list = SBWSerpSettings.accountSitesOf(sbwUser && sbwUser.data);
+    accountLine.textContent = SBWOptions.accountSitesLine(list, hasKey);
+  }
+  paintAccountSites();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.sbwUser) paintAccountSites();
+  });
+
   const sites = document.getElementById('ownSites');
   const sitesStatus = document.getElementById('ownSitesStatus');
   sites.value = (await SBWSerpSettings.load()).ownSites.join('\n');
