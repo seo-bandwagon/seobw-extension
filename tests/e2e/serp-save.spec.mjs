@@ -210,7 +210,7 @@ test('save results: the group, the yes, the one request, every answer, page 2', 
       body.pages[0].organic.forEach((r, i) => { expect(r.position).toBe(i + 1); expect(Object.keys(r)).toEqual(ORGANIC_KEYS); });
       expect(body.pages[0].organic[0].absolute).toBe(1);
       // Never the page's own HTML, nor the account's name.
-      expect(JSON.stringify(body)).not.toMatch(/<(div|a|span|script)[ >]/);
+      expect(JSON.stringify(body)).not.toMatch(/<(div|a|span|script)[ >]/i);
       expect(save).toHaveText('Save page 1');
     });
 
