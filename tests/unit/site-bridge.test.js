@@ -50,13 +50,16 @@ describe('a message the bridge takes', () => {
     expect(p.close).toHaveBeenCalled();
   });
 
-  it('passes connect and status through unchanged', () => {
+  it('passes connect, status and (1.17.0) openPrivateSearch through unchanged', () => {
     const key = 'sbw_' + '0'.repeat(48);
+    const search = { type: 'openPrivateSearch', engine: 'bing', query: 'emergency plumber', gl: 'us', hl: 'en' };
     post({ data: { sbwBridge: 1, message: { type: 'connect', apiKey: key } } });
     post({ data: { sbwBridge: 1, message: { type: 'status' } } });
+    post({ data: { sbwBridge: 1, message: search } });
     expect(sent).toEqual([
       { action: 'siteBridge', message: { type: 'connect', apiKey: key } },
-      { action: 'siteBridge', message: { type: 'status' } }
+      { action: 'siteBridge', message: { type: 'status' } },
+      { action: 'siteBridge', message: search }
     ]);
   });
 

@@ -1,7 +1,8 @@
 // SEO Bandwagon — the Connect bridge on seobandwagon.com (1.13.6)
 //
 // The site's API keys page and the extension's welcome page talk to the
-// extension. Until 1.13.6 they could only do it with
+// extension, and from 1.17.0 the rank tracker, which asks it to open a
+// keyword's search in a private window. Until 1.13.6 they could only do it with
 // chrome.runtime.sendMessage(EXTENSION_ID, …) over externally_connectable,
 // which needs the store's item ID; Microsoft Edge Add-ons assigns its own ID
 // at the first upload, so on Edge that call reaches nothing. This content
@@ -11,12 +12,13 @@
 //
 // The protocol, which the site builds against (keepkalm/platform,
 // src/lib/extension/browser-messaging.ts):
-//   1. Here (top frame only, from document_start, on /dashboard/api-keys* and
-//      /seo-chrome-extension/welcome* only, by the manifest), the root element
-//      gets data-sbw-bridge="1", so the page knows the bridge is there.
+//   1. Here (top frame only, from document_start, on /dashboard/api-keys*,
+//      /seo-chrome-extension/welcome* and (1.17.0) /dashboard/rank-tracker*
+//      only, by the manifest), the root element gets data-sbw-bridge="1", so
+//      the page knows the bridge is there.
 //   2. The page posts { sbwBridge: 1, message } to its own window with one
 //      MessageChannel port transferred. `message` is what it would send by ID:
-//      { type: 'ping' | 'connect' | 'status', … }.
+//      { type: 'ping' | 'connect' | 'status' | 'openPrivateSearch', … }.
 //   3. A window message is taken only when it comes from this window, from
 //      https://seobandwagon.com, with sbwBridge === 1 and exactly one port.
 //      Anything else is ignored, unanswered.

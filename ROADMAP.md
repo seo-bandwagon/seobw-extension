@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.16.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.17.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -491,6 +491,21 @@ item.
 - [x] No new permission or host
 - [ ] Website: the route `POST /api/v1/serp/pages` (a 404 reads "Saving results is not available on SEO Bandwagon yet. Nothing was saved."), `seobandwagon.com/privacy`, and the store's answers (`docs/CWS-LISTING.md` §5) before the submission
 
+### 1.17.0: a rank tracker search in a private window (new 2026-12-05)
+seobandwagon.com's rank tracker (`/dashboard/rank-tracker`) gives each
+keyword icons to open it in Google, in Bing and in a private window. A web
+page can't open a private window; the extension can, and already does for
+Search Console's rows (1.10.2), so the site asks it. *The planned "1.17.0:
+your site in the extension" below, like the GEO checks, takes the next free
+minor number when it merges; its heading is not changed yet.* No GitHub
+issue carries this item.
+- [x] A site message, `{ type: 'openPrivateSearch', engine: 'google' | 'bing', query, gl?, hl? }`, answered by the worker's `answerSiteMessage` whether it comes by ID (`externally_connectable`, seobandwagon.com only) or through the Connect bridge
+- [x] The address is built from those four fields alone (`src/lib/private-search.js`): Google `q`, `gl`, `hl`, `pws=0`; Bing `q`, `cc`, `setlang`. A query of 1 to 400 characters once trimmed and an engine of exactly `google` or `bing`, else `{ ok: false }` and no window; a `gl` that isn't two lower-case letters, or an `hl` that isn't a language tag, is left out
+- [x] `chrome.windows.create({ url, incognito: true })` answers `{ ok: true, incognito: true }`; if the browser refuses, the search opens in a normal window and the answer is `{ ok: true, incognito: false, privateSwitches }`, Search Console's fallback, now one function for both
+- [x] The Connect bridge also runs on `https://seobandwagon.com/dashboard/rank-tracker*`, so the Edge and Firefox packages, whose IDs differ from the Chrome Web Store item's, reach the worker from the rank tracker too. Same host as the host permission: the install warnings are unchanged (`getPermissionWarningsByManifest`, Chrome for Testing 159.0.8154.6, in `tests/e2e/edge-bridge.spec.mjs`)
+- [x] Nothing is sent to SEO Bandwagon, and the extension requests nothing: the search is a tab's, in the window the person's click opened
+- [ ] Website: the rank tracker's three icons, asking the extension for the private one (keepkalm/platform, the rank tracker's improvements)
+
 ### 1.15.0: onboarding after feature releases (the first half of 1.14.0 until 2026-11-17)
 *Renumbering pending (owner): the rank reading shipped as 1.15.0 on 2026-11-29, so this release and each one after it takes the next number. The headings below are not changed yet.*
 The approved design (vault `Extension_Onboarding_And_Fixes_Design`, part 3),
@@ -590,6 +605,48 @@ Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
 
 ---
+
+## Changelog — v1.17.0 (2026-12-05)
+
+A rank tracker search in a private window. seobandwagon.com's rank tracker
+is getting an icon on each keyword that opens it in a private window, which
+a web page can't do; the extension opens it for the site.
+
+- **The message.** `{ type: 'openPrivateSearch', engine: 'google' | 'bing',
+  query, gl?, hl? }`, by ID over `externally_connectable` (seobandwagon.com
+  only) or through the Connect bridge, both answered by `answerSiteMessage`.
+- **The address** (`src/lib/private-search.js`, `SBWPrivateSearch`), built
+  from those fields alone, never from an address the site sends: Google
+  `https://www.google.com/search?q=…&gl=…&hl=…&pws=0`, Bing
+  `https://www.bing.com/search?q=…&cc=…&setlang=…`. The query is trimmed and
+  must be 1 to 400 characters, the engine exactly `google` or `bing`; else
+  `{ ok: false }` and no window. `gl` is kept only as two lower-case letters
+  and `hl` only as a language tag (`en`, `pt-BR`, `zh-Hant`).
+- **The window.** `{ ok: true, incognito: true }` once it opens private.
+  When the browser refuses (Firefox without "Run in Private Windows",
+  Incognito turned off by policy), the search opens in a normal window and
+  the answer is `{ ok: true, incognito: false, privateSwitches }`, the
+  switch's words for the site to show. Chrome opens the private window for
+  an extension not allowed in Incognito and hands back no window; that
+  counts as private, as it did for Search Console. Search Console's private
+  icon now goes through the same function (`openPrivateWindow`), and its
+  address (`gscSearchUrl`: `q`, `gl`, `pws=0`) is built by the same module,
+  unchanged.
+- **The bridge** runs on `/dashboard/rank-tracker*` as well as the API keys
+  and welcome pages, so the Edge and Firefox packages reach the worker from
+  the rank tracker. Same host as the host permission: install warnings
+  unchanged.
+- **Sent:** nothing to SEO Bandwagon, and no request by the extension; the
+  search is the window's, opened by the person's click.
+- **Tests:** `tests/unit/private-search.test.js` (the addresses, what a
+  request must carry, the window and its fallback, the worker's branches);
+  `tests/e2e/edge-bridge.spec.mjs` (the marker on the rank tracker, refused
+  requests, and Bing's address opened in a private window through the
+  bridge, every request aborted).
+- **Store text.** `CHROMEWEBSTORE.md`: the bridge's content-script row and
+  the Version History row; `docs/CWS-LISTING.md` §3 (the bridge's
+  paragraph), §5 (no answer changes) and §6. The dashboard steps are the
+  owner's.
 
 ## Changelog — v1.16.0 (2026-12-05)
 

@@ -1,6 +1,12 @@
 # Chrome Web Store listing text — next submission: G (after 1.15.0)
 
 The listing text for the next store submission, kept current with `main`.
+**2026-12-05, later:** 1.17.0 (a rank tracker search in a private window)
+follows 1.16.0. It adds one content-script match on seobandwagon.com, the
+Connect bridge on the rank tracker, so §3 gains the bridge's paragraph
+("Content script on seobandwagon.com"), §5 a note that no answer changes and
+§6 a line, headed for 1.17.0. §2 and §4 stay as 1.16.0 left them: the
+private window is opened for the website's own icon, and nothing new is sent.
 **2026-12-05:** the next upload after 1.15.3 includes 1.16.0, Save results
 (owner, 2026-12-05). It changes §2 (SAVE RESULTS replaces RANK READING, and
 PRIVACY's sentences on readings), §4 (a new text for 1.16.0), §5 (the
@@ -488,7 +494,21 @@ removed rather than narrowed.
 the extension directly (`chrome.runtime.onMessageExternal`) to hand it a
 freshly minted API key, which the extension then verifies the same way a
 key pasted into Options is verified. No other site can message the
-extension this way.
+extension this way. From 1.17.0 the rank tracker's pages use it too, to ask
+for a keyword's search in a private window (below).
+
+**Content script on seobandwagon.com** (`https://seobandwagon.com/dashboard/api-keys*`,
+`https://seobandwagon.com/seo-chrome-extension/welcome*`, and from 1.17.0
+`https://seobandwagon.com/dashboard/rank-tracker*`; the Connect bridge,
+1.13.6) — for the Host permission justification field:
+
+> On three pages of SEO Bandwagon's own site only (the API keys page, the welcome page and the rank tracker), in the top frame, the script marks the page so the site can tell the extension is installed, and passes the site's messages to the extension and the extension's answer back, on a private message port: connect, ping and status, and from the rank tracker a request to open a keyword's Google or Bing search in a private window. It accepts a message only from that page itself and from https://seobandwagon.com. It reads nothing else on the page and sends nothing anywhere. The extension builds the search address itself from the keyword, country and language, and opens it only in a window; nothing is fetched and nothing is sent to SEO Bandwagon.
+
+It is how the site reaches a package whose ID differs from the Chrome Web
+Store item's (the Edge and Firefox ones), where `externally_connectable`
+needs the ID. The same host as the host permission, so no install warning
+(measured with `getPermissionWarningsByManifest`: the same four with and
+without it).
 
 ---
 
@@ -700,6 +720,16 @@ train an AI model, and are used combined across accounts, without who saved
 them, to improve SEO Bandwagon's ranking data. No permission and no host is
 new (§3 stays as it is).
 
+**1.17.0: a rank tracker search in a private window.** No answer above
+changes. The keyword, its country and its language come from
+seobandwagon.com's own rank tracker page, which already holds them, and go
+only into the Google or Bing address the extension opens in a window, on the
+person's click on the site's icon. Nothing is read from the page, nothing is
+stored, and nothing is sent to SEO Bandwagon; the search is the window's
+own, as when the person opens it from Search Console's rows. (This
+session's reading of the nine categories, 2026-12-05; the answers are the
+owner's.)
+
 **1.15.3: Report a problem.** No answer above changes. The last 3 errors the
 extension itself hit stay in the browser (`chrome.storage.local`), with web
 addresses, email addresses and the account key replaced, and none is sent to
@@ -717,10 +747,10 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.16.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.17.0 (release notes, ≤ 10 lines)
 
-The next upload, in place of 1.15.3 (built 2026-12-05 as v1.16.0 from
-`49aee11c`, not submitted):
+The next upload, 1.16.0 and 1.17.0 (1.16.0 built 2026-12-05 as v1.16.0 from
+`49aee11c`, not submitted; 1.17.0 has no release yet):
 
 ```
 - Save results: on a Google results page, one click saves the whole page
@@ -732,7 +762,11 @@ The next upload, in place of 1.15.3 (built 2026-12-05 as v1.16.0 from
 - Your tracked sites are found in what you saved, and each one's position
   goes on its keyword, apart from the tracker's own checks.
 - The first Save asks for your yes. A page is saved only when you click.
+- The website's rank tracker opens a keyword in a private window.
 ```
+
+v1.16.0 alone (the release built 2026-12-05) went out with the first nine
+lines of that block.
 
 The upload after F, 1.15.1 to 1.15.3 (built 2026-12-01 as v1.15.3, not
 submitted):

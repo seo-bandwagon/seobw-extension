@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.16.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.17.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -16,6 +16,7 @@ Instant on-page SEO analysis, local-SEO citation checks, and link-building revie
 - **Link Building** — side panel view of your outlets (qualified prospects), pitches (draft/approved), and results (placements, funnel, spend), plus "Add current tab as outlet."
 - **SERP overlay** — on Google's own results pages, keyword data for the search (monthly searches, difficulty, CPC, competition and trend, with volumes for its related searches and People also ask, and "Add to my keywords" for the rank tracker), a stats bar under each organic result, one-click results/PAA export, **Save results** (from 1.16.0, in place of 1.15.0's one-site rank reading: the whole results page you opened, or the pages you added, saved to your free account on a click), and a location simulator for seeing what searchers in another metro are shown.
 - **Search Console helpers** — row-level "open in Google Search" actions and compare-mode percent-change badges on Search Console's own Performance report.
+- **Rank tracker helper** (1.17.0) — opens a keyword from seobandwagon.com's rank tracker in a private window, which the website can't do itself.
 - **Tools** — a right-click "SEO Bandwagon tools" submenu (and matching popup row) for Google Search Console, PageSpeed Insights, Rich Results Test, Wayback Machine, `site:` search, and sitemap.xml/robots.txt shortcuts.
 
 ## Installation
@@ -133,6 +134,27 @@ are bundled in `src/styles/fonts/` because MV3 blocks remote `font-src`.
 The Advanced API URL field (Options page) is an allowlist, not "any URL": `seobandwagon.com` and any of its subdomains, or `http://localhost`/`http://127.0.0.1` (any port). The Netlify deploy-preview hosts were dropped in 1.10.3: the site no longer runs on Netlify. Every other host is rejected client-side before it's ever saved.
 
 There is no `identity` permission and no OAuth — connecting an account is just an API key.
+
+## The rank tracker's private window (1.17.0)
+
+seobandwagon.com's rank tracker (`/dashboard/rank-tracker`) has icons on each
+keyword to open it in Google, in Bing and in a private window. A web page
+can't open a private window, so for that one the site asks the extension:
+`{ type: 'openPrivateSearch', engine: 'google' | 'bing', query, gl?, hl? }`,
+by ID (`externally_connectable`) or through the Connect bridge, which from
+1.17.0 also runs on the rank tracker so the Edge and Firefox packages can be
+reached there too. The worker builds the address itself from those fields
+alone (`src/lib/private-search.js`):
+`https://www.google.com/search?q=<query>&gl=<gl>&hl=<hl>&pws=0` or
+`https://www.bing.com/search?q=<query>&cc=<gl>&setlang=<hl>`. A query must
+be 1 to 400 characters once trimmed and the engine exactly `google` or
+`bing`, or the answer is `{ ok: false }` and nothing opens; a `gl` that
+isn't two lower-case letters, or an `hl` that isn't a language tag, is left
+out. The answer is `{ ok: true, incognito: true }`, or, when the browser
+won't open a private window (Firefox without "Run in Private Windows",
+Incognito turned off by policy), `{ ok: true, incognito: false,
+privateSwitches }` with the search in a normal window, the same fallback as
+Search Console's private icon below. Nothing is sent to SEO Bandwagon.
 
 ## Search Console helpers
 
@@ -573,6 +595,8 @@ Apart from the fields listed above as stripped, nothing else is trimmed or summa
 
 **Report a problem keeps the extension's own errors in your browser, and sends them only on your click** (Settings, 1.15.3+): the last 3 errors the extension itself hit (one no code caught, or a promise nobody caught, in its own pages and its worker, never in a script inside a web page) are kept in `chrome.storage.local`, with any web address, email address and account key replaced first. Settings shows them, **Forget these errors** removes them, and **Open the bug form on GitHub** opens this repository's public bug form with the extension's version, your browser's version line and, unless you untick them, those errors in the form's address. Nothing is requested before that click, with or without a key, and nothing goes to SEO Bandwagon.
 
+**The rank tracker's private-window icon opens a search, and sends nothing** (seobandwagon.com, 1.17.0+): the keyword, country and language come from the site's own page, and the extension only puts them into a Google or Bing search address and opens it in a window, on your click on the site. Nothing is read from the page, stored, or sent to SEO Bandwagon.
+
 Nothing is sent without a key configured, regardless of the toggle; the one exception is the visit to GitHub that your own click on Report a problem makes, above.
 
 ## Credits
@@ -641,6 +665,9 @@ extension/               # the only folder that ships (load unpacked from here; 
                              # 1.13.3: aio-study.js (the AI Overview study's search address, gates
                              # and words), aio-study-service.js (the worker's side: today's terms,
                              # the private window, send and stop)
+                             # 1.17.0: private-search.js (the Google and Bing addresses the worker
+                             # opens for Search Console and the rank tracker, and the private window
+                             # with its fallback to a normal one)
     offscreen/              # 1.12.0: the offscreen document Analyze on Google reads HTML in
     options/                # Settings page (API key, Advanced endpoint, dashboard links, Google results)
     overlay/                # SERP overlay content scripts (see "SERP overlay" above): serp-overlay.js,
