@@ -180,6 +180,15 @@ describe('the AI Overview study (1.13.3): its own yes, and nothing else turns it
     expect(await C.acceptance('aioStudy')).toBeNull();
   });
 
+  it('a stored yes to version 1 (one site\'s rank reading) no longer counts: everyone is asked again', async () => {
+    local[C.STORAGE_KEY] = { rankReading: { acceptedAt: '2026-11-29T00:00:00.000Z', version: 1 } };
+    expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: false, reason: 'not_accepted' });
+    expect(await C.acceptance('rankReading')).toBeNull();
+    expect(await C.accept('rankReading')).toBe(true);
+    expect(local[C.STORAGE_KEY].rankReading.version).toBe(2);
+    expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: true });
+  });
+
   it('on Chrome and Edge the yes alone decides: no Google results setting turns it on or off', async () => {
     await C.accept('aioStudy');
     local.serpSettings = { overlay: false, figuresOn: false, keywordsOn: false };
@@ -205,7 +214,7 @@ describe('the AI Overview study (1.13.3): its own yes, and nothing else turns it
   });
 });
 
-describe('rank readings (1.15.0): their own yes, withdrawable', () => {
+describe('saving results pages (1.15.0, the whole page 1.16.0): their own yes, withdrawable', () => {
   it('nothing is sent until the yes: no key-based acceptance, no switch', async () => {
     expect(C.FLOWS.rankReading.acceptedBy).toBe('action');
     expect(C.FLOWS.rankReading.chromeSwitch).toBeUndefined();
@@ -216,7 +225,7 @@ describe('rank readings (1.15.0): their own yes, withdrawable', () => {
 
   it('the yes is recorded with the words\' version, and withdrawing it stops the send again', async () => {
     expect(await C.accept('rankReading', Date.UTC(2026, 10, 29))).toBe(true);
-    expect(local[C.STORAGE_KEY].rankReading).toEqual({ acceptedAt: '2026-11-29T00:00:00.000Z', version: 1 });
+    expect(local[C.STORAGE_KEY].rankReading).toEqual({ acceptedAt: '2026-11-29T00:00:00.000Z', version: 2 });
     expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: true });
     await C.withdraw('rankReading');
     expect(await C.check('rankReading', { hasKey: true })).toEqual({ ok: false, reason: 'not_accepted' });

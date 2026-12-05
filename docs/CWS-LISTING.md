@@ -1,6 +1,13 @@
 # Chrome Web Store listing text — next submission: G (after 1.15.0)
 
 The listing text for the next store submission, kept current with `main`.
+**2026-12-05:** the next upload after 1.15.3 includes 1.16.0, Save results
+(owner, 2026-12-05). It changes §2 (SAVE RESULTS replaces RANK READING, and
+PRIVACY's sentences on readings), §4 (a new text for 1.16.0), §5 (the
+Privacy tab answers, below) and §6 (its release notes are now the first
+block). It adds no permission and no host, so §3 does not change. Nothing of
+it is submitted or published yet; the description and the Privacy tab
+answers are the owner's step in the dashboard.
 **2026-12-01, later:** the next upload is 1.15.3, built as v1.15.3 from
 `d06bc1b` with 1.15.1 and 1.15.2 in it (owner: "Yes, build it"; skipping
 1.15.2 in the store "doesn't really matter"). Its release notes are §6's
@@ -119,6 +126,42 @@ Read in the dashboard 2026-10-27: the live description has no NEW TAB
 section. It goes from SIDE PANELS straight to EXPORTS AND SHORTCUTS; the NEW
 TAB paragraph below has never been pasted in.
 
+**2026-12-05, Save results (1.16.0).** The owner's ruling, 2026-12-05: "Why
+would we only save the one result? Just save the entire page of results. Get
+all the data you can.", and typing sites into Options before Save appears is
+"totally unnecessary". 1.16.0's Save sends the whole page, or the pages
+added, to `POST /api/v1/serp/pages`, so the block below changed in two
+places, both with the owner-approved words:
+
+- **SAVE RESULTS** replaces RANK READING, whole, in the same place (after
+  RESULTS PAGE OVERLAY). It no longer needs a listed site, says what Save
+  keeps, that a tracked site's position is also saved on its keyword, as
+  the account's own reading apart from the tracker's checks, and that
+  nothing is set up first. The first Save shows what will be sent and
+  asks for a yes; the `rankReading` consent is raised to version 2 with new
+  words, so everyone is asked again.
+- **PRIVACY:** the sentences from "Readings of your position are off until"
+  through "never anything you did not open or add." are replaced by "Saving
+  results is off until you say yes to its own note, ..." (the query with its
+  country and language, each listing's position, address, title and
+  description, the ads, map pack, AI overview, questions and related
+  queries, which pages and when, the place listed, signed in there or not;
+  never your name or email there; saved pages stay in the account, are used
+  combined with others' to improve SEO Bandwagon's tracking data, and are
+  never sold). "That place is the one shown with the results ..." stays.
+- **Trades for the caps.** The approved words took "seo" and "keyword" to six
+  and "page" to 28 (the caps are five, five and 25), so, outside those two
+  passages: NEW TAB "With SEO Bandwagon's Neon Night or Neon Day theme
+  installed," became "With the Neon Night or Neon Day theme installed,"
+  and "each keyword that fell" became "each query that fell"; HREFLANG
+  "whether the page points to itself" became "whether it points to itself";
+  BROKEN LINK CHECK "every link on the page, up to 300" became "every
+  link it finds, up to 300"; and STRUCTURED DATA "on the page, including
+  nested items" became "found there, including nested items". (None of the
+  cuts is in a block the combined submission's test compares.) The block is
+  15,261 characters of 16,000 (15,389 before). `tests/unit/listing-copy.test.js` and
+  `tests/unit/paste-combined-submission.test.js` read these passages.
+
 **2026-11-30, the rank reading (1.15.0, published that day).** The live
 description, read with 1.15.0 in the store, still said the results overlay
 never sends the query and named no keyword data, rank reading or study, while
@@ -181,27 +224,27 @@ Open the popup anywhere for a score from 0 to 100, a letter grade and four sub-s
 The analysis goes well past the headline number. You get a preview of how the listing could look in results, with the title and meta description measured in pixels and cut where results usually cut them. The heading outline shows every H1 to H6 in order, flags a level that is skipped or a heading left empty, and one click highlights them where they sit. Links are split into internal and external and marked when they carry nofollow, sponsored or user-generated attributes. Images without alt text are counted apart from decorative ones, which carry an empty alt on purpose, and can be highlighted where they sit. The content view gives the word count in any language, the reading level of English text and the phrases used most often, which helps you see what the text is really about. A technical view shows where the canonical tag points, reads the robots and Googlebot directives, catches a title, description or canonical repeated in the head, checks the declared language, viewport and character set, and flags insecure resources on a secure page along with images that only load as you scroll. Loading and layout speed are reported as your own browser measured them on this visit, using the Core Web Vitals, so the numbers reflect a real visit rather than a lab estimate, and a measure the visit did not give says so instead of guessing. The extension also names the technology behind the site, such as the content management system, the framework or the analytics in use.
 
 BROKEN LINK CHECK
-On request, the extension tests every link on the page, up to 300, and groups them by what happened to each request, so working links, redirects and each kind of failure are kept apart. Broken ones can be highlighted right where they appear, and the full list exports to a spreadsheet file. A check keeps running in the background if the popup closes or you switch tabs, and opening the popup again shows its progress or the finished results. Each address is requested without your cookies. Links to the Chrome Web Store are marked as ones Chrome does not let extensions open, instead of being counted as broken.
+On request, the extension tests every link it finds, up to 300, and groups them by what happened to each request, so working links, redirects and each kind of failure are kept apart. Broken ones can be highlighted right where they appear, and the full list exports to a spreadsheet file. A check keeps running in the background if the popup closes or you switch tabs, and opening the popup again shows its progress or the finished results. Each address is requested without your cookies. Links to the Chrome Web Store are marked as ones Chrome does not let extensions open, instead of being counted as broken.
 
 INDEXABILITY
 Shows how the address you are on was reached: every redirect hop, its status code and whether a script moved you along, with loops flagged. Response headers that matter for crawling, such as X-Robots-Tag and the canonical link header, sit next to the robots meta tag and canonical on the page itself, and together they produce a plain yes or no on whether search engines may index it. You can trace a different address too: type it in and the extension follows its redirects in a background tab and reports the same way.
 
 HREFLANG
-For multilingual sites, every language and region annotation is checked: whether each code is written correctly, whether two tags claim the same language, whether the page points to itself and whether an x-default exists. On request it fetches the alternate versions, up to 50, and confirms each one links back. Missing return links are a common reason these annotations get ignored.
+For multilingual sites, every language and region annotation is checked: whether each code is written correctly, whether two tags claim the same language, whether it points to itself and whether an x-default exists. On request it fetches the alternate versions, up to 50, and confirms each one links back. Missing return links are a common reason these annotations get ignored.
 
 RENDERING
 Compares the HTML the server sent with what your browser displayed after scripts ran, field by field, from the title and meta description through to the heading, link and image counts and the length of the text. A summary tells you whether the page is static, hydrated or built by JavaScript, which matters when crawlers may not run your scripts. The View as option reloads the current tab with the user agent of a crawler or a phone, for testing server-side rendering and cloaking on your own sites. It changes only that tab and switches off when you choose Default or close it.
 
 STRUCTURED DATA
-Reads the JSON-LD, Microdata and RDFa on the page, including nested items, and compares each item with the properties its type requires and recommends. A local business without a phone number, or a product without an offer, is flagged with the exact field to add. Complete items show the rich result they qualify for, limited to rich results that currently appear, and types whose rich result has been retired are still validated as markup with a note saying so. Each item's data can be copied for a closer look.
+Reads the JSON-LD, Microdata and RDFa found there, including nested items, and compares each item with the properties its type requires and recommends. A local business without a phone number, or a product without an offer, is flagged with the exact field to add. Complete items show the rich result they qualify for, limited to rich results that currently appear, and types whose rich result has been retired are still validated as markup with a note saying so. Each item's data can be copied for a closer look.
 
 RESULTS PAGE OVERLAY
 On Google's results pages, a bar under each organic listing shows its position and, with a free account, figures for that listing: the referring domains, backlinks, link rank and estimated traffic of the listing and of its site, how old the domain is, with its registrar and dates when you point at it, and your own checklist score where you analyzed it. Link and traffic figures come from DataForSEO and the domain dates from the registries' public records, and each figure says where it came from. You choose which figures show, whether they load with the page or when you ask, and the look: matching the results in light or dark, Night or Day. A free account gets a monthly allowance of figures, and the panel shows what is left of it. Sites you list in Settings are marked as yours. Signed out, the bars show positions and nothing is sent. One panel below the results, or above them if you prefer, copies the listings to your clipboard as a table or exports them to a spreadsheet, with each listing's type, its figures and the features shown with them, such as an AI overview or a map pack. Each row keeps what Google showed for that result, its description and breadcrumb included, along with an approximate overall position when you are past the first page. Dates, ratings and ad labels are read in the language the results are in. Results pages can also be collected one at a time: add each page with a click, move on with the next-page link, and the pages you added become one list with repeats removed and an exact overall position for every listing, ready to copy or export. Another button copies the questions from the People Also Ask box. A location option reopens the same query as it would appear in another city, from 54 metro presets or any place you type, and can open two locations side by side for comparison.
 
 Analyze checks a listing right under it: its title and description measured in pixels, headings, word count, structured data, canonical, whether it can be indexed and why not, its status and redirects, the technology behind it, whether its site's robots.txt shuts out AI crawlers and whether it has an llms.txt, all read from its HTML in your browser without your cookies, with no new tab. One click checks the top ten. A table in the panel lines the listings up, with position, type, the query's words in each title, address and description, title length, date, figures, domain age, words, schema and checklist, each cell marked above or below the median, or below your own page once you pin it as the first row. The sources an AI overview cites get a table of their own.
 
-RANK READING
-List your site in Settings and the panel says where it stands: its exact position, counted across every page you have open or added, or that it is not among the results. With a free account connected, Save keeps that reading in your account with the query it is for, its date and the place it was for, as your own reading apart from your tracker's own checks on seobandwagon.com, which it never replaces. Saving again the same day replaces that day's reading. A position past the first page needs each earlier one added first, so the number is exact and never an estimate. A reading is saved only for a site and a query your tracker already follows; when the query is new, the panel offers to add it first. The first Save shows what will be sent and asks for your yes. A reading is never looked up for you: it comes only from what you opened yourself, never from a check in the background or on a schedule, and only when you click Save.
+SAVE RESULTS
+Save keeps the results page you are looking at in your free SEO Bandwagon account: every listing on the pages you have open or added, with its exact overall position, and the ads, map pack, AI overview and its sources, People Also Ask questions and related queries shown with them, with the place the results were for and the date. When the page holds a site your tracker follows, for a query it follows, that position is saved on the keyword too, as your own reading apart from the tracker's own checks, which it never replaces. Nothing to set up first. The first Save shows what will be sent and asks for your yes. A page is saved only when you click Save, never in the background or on a schedule.
 
 KEYWORD DATA
 Above the listings, a strip shows figures for the query you typed: how many times a month it is looked up, how hard it is to reach the top ten, what advertisers pay a click, how many of them bid, and a line for the last twelve months. The related queries at the foot of the results and each People Also Ask question get their monthly volume beside them, in the same request, and in a list you can export. It loads when you click, or each time if you choose that in Settings, and the figures come from DataForSEO and say so. Add to my keywords puts the query, or any related query or question, in your rank tracker on seobandwagon.com, and asks which tracker when you have more than one. When your tracker already follows the query, your listing shows its position over time. This needs a free account and its own yes: the first time, a note says what is sent before anything is, and your plan's allowance applies, with what is left shown under the strip.
@@ -219,7 +262,7 @@ SIDE PANELS
 A side panel keeps the checks open while you work, with pass, warning and fail counts for the current tab. A second view holds your citations and link building work.
 
 NEW TAB
-With SEO Bandwagon's Neon Night or Neon Day theme installed, each new tab becomes a summary of your recent work: the addresses you analyzed most recently, each in full with its score, the first issues found, the date, and how far its score moved since its previous analysis, then the latest analysis and the first issue it found, with what to change. Without one of those themes your new tab stays Chrome's own, and a setting can show the summary always or never. A box takes a site address, opens it in that tab and analyzes it; it only opens addresses. Another setting adds Chrome's usual items below the summary: a box that queries your own default engine, and your most visited sites. With an account connected, it leads with what moved in your tracker over the last week, one tracked site at a time: each keyword that fell, from its old position to its new one, the address of yours that lost it, the one shown instead when they were swapped, and the first issue found at that address when you have analyzed it, with a link to an explanation of the drop on seobandwagon.com. Those that rose and a short list of tasks follow, asked of your account at most every ten minutes. Signed out, it reads only analyses stored on your computer and opening a new tab sends nothing.
+With the Neon Night or Neon Day theme installed, each new tab becomes a summary of your recent work: the addresses you analyzed most recently, each in full with its score, the first issues found, the date, and how far its score moved since its previous analysis, then the latest analysis and the first issue it found, with what to change. Without one of those themes your new tab stays Chrome's own, and a setting can show the summary always or never. A box takes a site address, opens it in that tab and analyzes it; it only opens addresses. Another setting adds Chrome's usual items below the summary: a box that queries your own default engine, and your most visited sites. With an account connected, it leads with what moved in your tracker over the last week, one tracked site at a time: each query that fell, from its old position to its new one, the address of yours that lost it, the one shown instead when they were swapped, and the first issue found at that address when you have analyzed it, with a link to an explanation of the drop on seobandwagon.com. Those that rose and a short list of tasks follow, asked of your account at most every ten minutes. Signed out, it reads only analyses stored on your computer and opening a new tab sends nothing.
 
 EXPORTS AND SHORTCUTS
 Headings, links, images and the results of each check export as spreadsheet files you save yourself, and the whole analysis can be saved as one JSON file. File names include the page and the time, so one export never replaces another. A right-click menu opens the current address in tools you already use, including Search Console's URL inspection, PageSpeed Insights and the Wayback Machine, and can count the words and characters in any text you select.
@@ -230,7 +273,7 @@ Choose Night, Day or Auto, which follows your system setting. Two matching Chrom
 PRIVACY
 No account is needed for the analysis, the checks or the exports, and their results stay on your computer. Signed out, nothing is sent to us. With an account connected, the analyses you run are saved to your account; untick Send analyses to SEO Bandwagon in the popup or in Settings to stop saving them. Figures under results are off until you turn them on in Settings, which says what they send first: the address of each listing shown, never your query. Saved analyses keep the page address, its metadata and the names of its structured data fields, never their values. Screenshots are saved to your computer only and never uploaded. Fetches made for the checks leave out your cookies. Your account key is stored in the browser and sent only to seobandwagon.com.
 
-Analyze reads a listing from your browser without your cookies, and nothing it reads is sent to us. Keyword data is off until you say yes to its own note, which says what it sends first: the words of your query with the related queries and questions shown with it, never a listing's address. Readings of your position are off until you say yes to their own note, which says what one sends first, and one goes only when you click Save: the words of that query with its country and language, the site you listed and whether it was found, its position and address, which pages were covered, the time you read them, the place Google lists for the query, such as a city or ZIP code, and whether you were signed in there. Never another listing's address, title or description, and never anything you did not open or add. That place is the one shown with the results, or the one you chose with the location option: your browser is never asked where you are. Study mode is for invited testers of SEO Bandwagon's AI Overview study and is off until you turn it on in Settings, which says what it sends first: the study's search and the export of its results when you click Send to study and, when you click its stop button, a note that you were stopped that day, to the study and not to your account.
+Analyze reads a listing from your browser without your cookies, and nothing it reads is sent to us. Keyword data is off until you say yes to its own note, which says what it sends first: the words of your query with the related queries and questions shown with it, never a listing's address. Saving results is off until you say yes to its own note, which says what is sent first, and a page goes only when you click Save: the query with its country and language, each listing's position, address, title and description, the ads, map pack, AI overview, questions and related queries shown with them, which pages they were and when you read them, the place listed for the query, such as a city or ZIP code, and whether you were signed in there. Never your name or email there, and never anything you did not open or add. Saved pages stay in your account, are used combined with others' to improve SEO Bandwagon's tracking data, and are never sold. That place is the one shown with the results, or the one you chose with the location option: your browser is never asked where you are. Study mode is for invited testers of SEO Bandwagon's AI Overview study and is off until you turn it on in Settings, which says what it sends first: the study's search and the export of its results when you click Send to study and, when you click its stop button, a note that you were stopped that day, to the study and not to your account.
 
 GETTING STARTED
 1. Add the extension and pin it to the toolbar.
@@ -451,6 +494,23 @@ extension this way.
 
 ## 4. Single-purpose statement
 
+**1.16.0, to save with its upload** (995 of 1,000 characters). 1.13.0's text
+below with one change of meaning: the account sentence now reads "it saves
+those analyses, chosen keywords and the results pages the user saves to the
+user's own SEO Bandwagon account", because Save results stores the results
+page the user is viewing, which is on-page data of the same search the
+extension numbers and analyzes, so the purpose does not widen. That
+sentence grew the text to 1,032 characters, so, on 2026-12-05, three
+phrases were cut: "checks the user's local business citations" became
+"checks local business citations", "it summarizes the user's recent
+analyses" became "it summarizes recent analyses", and "Findings export as
+files the user saves." became "Findings export as files." Nothing else
+differs from 1.13.0's text.
+
+SEO Bandwagon analyzes the on-page SEO of the web page the user is viewing, to show what the page gets right and what it misses. In one click it scores the page and lists what it found in the title and description, headings, links, images, structured data, canonical and hreflang tags, indexability and redirects, and compares the raw HTML with the rendered page. On Google results pages it numbers each result, shows its link, traffic and domain-age figures and the query's keyword data, and analyzes any of them in one click. With an account connected, it saves those analyses, chosen keywords and the results pages the user saves to the user's own SEO Bandwagon account, checks local business citations against their business record, and lists their link-building prospects and placements. On its new tab page, shown with its Neon themes or when chosen in settings, it summarizes recent analyses, the first issue found and the rank changes of their tracked keywords. Findings export as files.
+
+The earlier texts follow as history.
+
 **1.13.0, to save with the combined submission** (998 of 1,000
 characters). Checked against 1.13.0's keyword data: the volumes, difficulty,
 cost per click, competition and trend of the query and of the related
@@ -530,7 +590,12 @@ with the reasoning behind each:
   Website content: the search, its Google country and language, the time, the
   listed site, its position and page address, the page numbers covered and
   whether the user was signed in to Google, on that same click; never another
-  result's address, title or snippet.
+  result's address, title or snippet. **From 1.16.0** (Save results), the same
+  place goes with the saved page, and so does how Google found it as the
+  results page states it: the device's address (IP), a precise location, past
+  activity, the account, search history, or a location the user chose in the
+  extension. The extension still never asks the browser for the user's
+  location.
 - **Web history — Yes.** Each synced capture carries the URL and timestamp of
   a page the user chose to analyze. (Until 1.10.2 the results overlay also
   sent the bare domain names of the results shown on a Google results page;
@@ -603,6 +668,38 @@ for lending purposes.
 
 **Privacy policy**: https://seobandwagon.com/privacy
 
+**1.16.0: Save results.** What changes in the answers above, for a user who
+connects an account, says yes to Save's own note and clicks Save on a Google
+web results page (this repo's reading of the nine categories, 2026-12-05;
+the answers are the owner's step in the Privacy tab of the dashboard):
+
+- **Web history: Yes** (unchanged): the search the user made, its Google
+  country and language, host and page language, which pages and when.
+- **Website content: Yes** (now more): every result's page address, domain,
+  title, snippet, date, site name, display address, breadcrumb and rating,
+  the ads, the map listings, the AI Overview's text and sources, People
+  also ask, related searches and the featured snippet's source, from the
+  pages the user has open or added, on the Save click only.
+- **Location: Yes** (unchanged from 1.15.0): the place Google lists for the
+  search and how Google found it.
+- **Authentication information: Yes** (unchanged): the API key, to
+  seobandwagon.com only.
+- **Personally identifiable information: No.** Never the Google name,
+  email or photo shown on the page, and never the page's HTML.
+- **User activity: No.** Nothing is read from clicks, scrolling or typing,
+  and nothing is sent in the background. Note: the live form has this ticked
+  (read in the dashboard), the reverse of this record; the owner sets it
+  there.
+- **Certifications, all three unchanged:** the data is not sold to third
+  parties; it is not used or transferred for purposes unrelated to the
+  extension's single purpose; it is not used to determine creditworthiness or
+  for lending purposes.
+
+Saved pages are kept until the account is deleted, are never sold or used to
+train an AI model, and are used combined across accounts, without who saved
+them, to improve SEO Bandwagon's ranking data. No permission and no host is
+new (§3 stays as it is).
+
 **1.15.3: Report a problem.** No answer above changes. The last 3 errors the
 extension itself hit stay in the browser (`chrome.storage.local`), with web
 addresses, email addresses and the account key replaced, and none is sent to
@@ -620,7 +717,21 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.15.3 (release notes, ≤ 10 lines)
+## 6. What's new in 1.16.0 (release notes, ≤ 10 lines)
+
+The upload after 1.15.3 (not built or submitted yet):
+
+```
+- Save results: on a Google results page, one click saves the whole page
+  to your free account, not just your own site: every listing with its
+  exact position, the ads, map pack, AI overview and its sources, People
+  Also Ask and related searches.
+- Nothing to set up first, and no site to list in Settings.
+- Add pages with Collect first and Save pages 1 to 3 keeps them all.
+- Your tracked sites are found in what you saved, and each one's position
+  goes on its keyword, apart from the tracker's own checks.
+- The first Save asks for your yes. A page is saved only when you click.
+```
 
 The upload after F, 1.15.1 to 1.15.3 (built 2026-12-01 as v1.15.3, not
 submitted):

@@ -81,7 +81,7 @@
     captureSync: { kind: 'dataCollection', label: 'Send analyses to SEO Bandwagon' },
     serpFigures: { kind: 'consent', label: 'Send result addresses and show figures' },
     keywordData: { kind: 'consent', label: 'Send my searches for keyword data' },
-    rankReading: { kind: 'consent', label: 'Save rank readings to my account' },
+    rankReading: { kind: 'consent', label: 'Save results pages to my account' },
     aioStudy: { kind: 'consent', label: 'Study sends (invited testers only)' }
   };
 
@@ -169,8 +169,8 @@
     },
     {
       id: 'readings',
-      title: 'Rank readings you save',
-      text: 'Each reading is kept in your account with the keyword it is for, as your own reading with its date and place, seen only by your account. To have one deleted, write to ' + CONTACT_EMAIL + '.'
+      title: 'Results pages you save',
+      text: 'Each page is kept in your account with its search, its date and its place until you delete your account. Combined with pages others save, and without who saved it, it also improves SEO Bandwagon’s ranking data. It is never sold. To have one deleted, write to ' + CONTACT_EMAIL + '.'
     },
     {
       id: 'account-items',

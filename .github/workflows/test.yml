@@ -101,12 +101,12 @@ jobs:
       # stand-ins for seobandwagon.com's pages, the Search Console spec
       # (1.13.8, #158) serves a stand-in Search Console at its real
       # addresses, the panels spec (1.13.10) opens each side panel from the
-      # other's button, the rank reading spec (1.15.0) answers google.com/search
-      # from tests/fixtures and seobandwagon.com's readings and keywords routes
+      # other's button, the save results spec (1.16.0) answers google.com/search
+      # from tests/fixtures and seobandwagon.com's serp pages and keywords routes
       # from stubs, and all of them block everything else. No secrets.
       # The production canary stays in canary.yml.
       - name: Run offline e2e under xvfb
-        run: xvfb-run --auto-servernum -- npm run test:e2e -- tests/e2e/serp-collect.spec.mjs tests/e2e/account.spec.mjs tests/e2e/analysis.spec.mjs tests/e2e/serp-figures.spec.mjs tests/e2e/serp-keywords.spec.mjs tests/e2e/serp-analyze.spec.mjs tests/e2e/serp-study.spec.mjs tests/e2e/edge-bridge.spec.mjs tests/e2e/gsc-icons.spec.mjs tests/e2e/panels.spec.mjs tests/e2e/first-run.spec.mjs tests/e2e/serp-reading.spec.mjs tests/e2e/google-guard.spec.mjs tests/e2e/report-problem.spec.mjs
+        run: xvfb-run --auto-servernum -- npm run test:e2e -- tests/e2e/serp-collect.spec.mjs tests/e2e/account.spec.mjs tests/e2e/analysis.spec.mjs tests/e2e/serp-figures.spec.mjs tests/e2e/serp-keywords.spec.mjs tests/e2e/serp-analyze.spec.mjs tests/e2e/serp-study.spec.mjs tests/e2e/edge-bridge.spec.mjs tests/e2e/gsc-icons.spec.mjs tests/e2e/panels.spec.mjs tests/e2e/first-run.spec.mjs tests/e2e/serp-save.spec.mjs tests/e2e/google-guard.spec.mjs tests/e2e/report-problem.spec.mjs
 
       - name: Upload trace on failure
         if: failure()

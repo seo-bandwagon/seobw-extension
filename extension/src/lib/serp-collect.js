@@ -115,6 +115,9 @@
       rows,
       context: Object.assign({}, page.context || {})
     };
+    // 1.16.0: the page's record (SBWSerpPage.pageRecord().page), kept so that
+    // "Save results" on a later page can send this one too.
+    if (page.record && typeof page.record === 'object' && !Array.isArray(page.record)) next.record = page.record;
     const pages = c.pages.filter(p => p.start !== start).concat(next).sort((a, b) => a.start - b.start);
     return { collection: Object.assign({}, c, { pages, updatedAt: now }), added: existing ? 'replaced' : 'new', moved };
   }

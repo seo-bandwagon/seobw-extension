@@ -55,11 +55,11 @@ describe('what is sent: one row per consent flow, with its switch', () => {
     }
   });
 
-  it('lists the rank reading flow, withdrawn in Options like the other yeses, going into the account', () => {
+  it('lists the saved results pages flow, withdrawn in Options like the other yeses, going into the account', () => {
     const row = Y.flowRows().find((r) => r.name === 'rankReading');
-    expect(row).toMatchObject({ title: 'Rank readings you save', to: 'seobandwagon.com, into your account', switch: { kind: 'consent', label: 'Save rank readings to my account' } });
+    expect(row).toMatchObject({ title: 'Save Google results pages to your account?', to: 'seobandwagon.com, into your account', switch: { kind: 'consent', label: 'Save results pages to my account' } });
     expect(row.sends).toMatch(/only|click Save/);
-    expect(Y.KEPT.find((r) => r.id === 'readings').text).toMatch(/seen only by your account/);
+    expect(Y.KEPT.find((r) => r.id === 'readings').text).toMatch(/until you delete your account[^]*without who saved it[^]*never sold/);
   });
 
   it('names the click-only sends and the two pages the extension opens', () => {

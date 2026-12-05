@@ -68,13 +68,13 @@
       </div>
 
       <div class="consent-card" id="rank-reading" aria-labelledby="rrConsentTitle">
-        <div class="consent-title" id="rrConsentTitle">Rank readings you save</div>
-        <p class="consent-text">When you click Save on a rank reading in the panel on a Google results page you opened, with an account connected, the extension sends SEO Bandwagon: the words of that search, Google&rsquo;s country and language for it, the site you listed in Your sites below and whether it is in the pages you have open or added, its position there and its address, the Google page numbers covered, the time you read the page, the place Google lists for the search (such as a city or ZIP code) and whether you were signed in to Google. Never another result&rsquo;s address, title or snippet, never anything from a page you did not open or add, never a request to Google, and never without your click. A reading is your own, for your place, and is kept apart from your rank tracker&rsquo;s own checks. It needs a connected account (free).</p>
+        <div class="consent-title" id="rrConsentTitle">Save Google results pages to your account?</div>
+        <p class="consent-text">When you click Save in the panel on a Google results page you opened, with an account connected: the words of that search, Google&rsquo;s country and language for it, and every result on the pages you have open or added, with its position, address, title, description, date and rating; the ads, map listings, AI Overview with its sources, People also ask questions and related searches shown with them; which pages they were and when you read each; the place Google lists for the search (such as a city or ZIP code) and how Google found it; and whether you were signed in to Google. Never your Google name or email, never a page you did not open or add, never a request to Google, and never without your click. So SEO Bandwagon can keep the page in your account, put your tracked sites&rsquo; positions on your rank tracker, and, combined with pages others save and without who saved them, improve its ranking data. Saved pages are never sold.</p>
         <p class="consent-text">See the <a href="https://seobandwagon.com/privacy?utm_source=chrome_extension&amp;utm_medium=extension&amp;utm_campaign=options" target="_blank" rel="noopener">privacy policy</a>.</p>
-        <p class="consent-status" id="rrConsentStatus" role="status">Not turned on: no reading is sent.</p>
+        <p class="consent-status" id="rrConsentStatus" role="status">Not turned on: no page is sent.</p>
         <div class="btn-row">
-          <button type="button" id="rrConsentAccept">Save rank readings to my account</button>
-          <button type="button" id="rrConsentWithdraw" class="secondary" hidden>Stop saving rank readings</button>
+          <button type="button" id="rrConsentAccept">Save results pages to my account</button>
+          <button type="button" id="rrConsentWithdraw" class="secondary" hidden>Stop saving results pages</button>
         </div>
       </div>
 
@@ -82,7 +82,7 @@
 
       <label for="ownSites">Your sites</label>
       <textarea id="ownSites" rows="3" placeholder="example.com&#10;shop.example.com"></textarea>
-      <p class="help-text">One site a line. Their results are marked &ldquo;Your site&rdquo; on Google. Kept in this browser only.</p>
+      <p class="help-text">Optional. Marks these sites as yours on Google results. Saving a page does not need it.</p>
       <button type="button" id="saveOwnSites" class="secondary">Save sites</button>
       <div class="status" id="ownSitesStatus"></div>
     </div>

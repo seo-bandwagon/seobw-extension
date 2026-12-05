@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.15.3** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.16.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -463,6 +463,25 @@ the submission after it.
 - [x] A test fails on any other raw `fetch` in a shipped file (`tests/unit/google-guard.test.js`), and an end-to-end spec reads both rules back from Chrome's own matcher and checks a link that redirects to a search, with every host but the local server unreachable (`tests/e2e/google-guard.spec.mjs`, on every pull request)
 - [x] No permission, host or data flow; the manifest's permissions and hosts are 1.15.0's, so the install warning is unchanged. Two permission justifications gain a use: `CHROMEWEBSTORE.md`, "Texts for the submission after F (1.15.1)"
 
+### 1.16.0: save the whole results page (new 2026-12-05)
+Owner, 2026-12-05: "Why would we only save the one result? Just save the
+entire page of results. Get all the data you can." Typing sites into Options
+before Save appears is "totally unnecessary". This replaces 1.15.0's
+one-site rank reading, and supersedes the 1.6.0 line below that deleted the
+old `/serp/collect` call and kept results "entirely client-side": the
+owner's ruling of 2026-12-05 is the newer one. *The GEO checks planned under
+the numbers G (1.16.0 to 1.18.0) take the next free minor numbers when they
+merge; their headings are not changed yet.* No GitHub issue carries this
+item.
+- [x] **Save results** on any Google web results page (all results or the Web filter, not Images, News or Shopping): with an account connected, one click on "Save page 1" or "Save pages 1 to N" sends the page or the pages open or added with Collect (up to 10) to `POST /api/v1/serp/pages`: every organic result with its exact overall position, the ads, the map pack, the AI Overview's text and sources, People also ask, related searches, the featured snippet's source, and the search's context (query as typed, country and language, host, the place Google listed and how it found it, signed in to Google or not, result stats, which pages and when)
+- [x] Nothing to set up first: "Your sites" stays only as an optional highlight, and Save never reads it
+- [x] Never the page's HTML, never the Google name, email or photo, never a page not opened or added, never a request to Google
+- [x] The `rankReading` consent raised to version 2 with new words, so everyone is asked again on the first Save; the first Save shows what will be sent and asks for the yes, and Not now sends nothing
+- [x] The server writes the positions of the account's own tracked sites to its rank tracker from the account's trackers: the panel says per tracked site what happened, and offers "Add to my keywords" when the tracker does not follow the search
+- [x] Saved pages are kept until the account is deleted, never sold, never used to train an AI model, and used combined across accounts without who saved them to improve SEO Bandwagon's ranking data
+- [x] No new permission or host
+- [ ] Website: the route `POST /api/v1/serp/pages` (a 404 reads "Saving results is not available on SEO Bandwagon yet. Nothing was saved."), `seobandwagon.com/privacy`, and the store's answers (`docs/CWS-LISTING.md` §5) before the submission
+
 ### 1.15.0: onboarding after feature releases (the first half of 1.14.0 until 2026-11-17)
 *Renumbering pending (owner): the rank reading shipped as 1.15.0 on 2026-11-29, so this release and each one after it takes the next number. The headings below are not changed yet.*
 The approved design (vault `Extension_Onboarding_And_Fixes_Design`, part 3),
@@ -562,6 +581,52 @@ Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
 
 ---
+
+## Changelog — v1.16.0 (2026-12-05)
+
+Save results: the whole results page, in place of one site's position. A
+person opens a Google web results page, clicks Save, and after the first
+Save's own yes the page, or the pages they added with Collect, go to their
+free account. Owner, 2026-12-05: "Why would we only save the one result? Just
+save the entire page of results. Get all the data you can." It supersedes
+1.15.0's one-site reading and the 1.6.0 line that kept results on the
+device, which the owner's ruling of 2026-12-05 replaces.
+
+- **The button.** "Save page 1", or "Save pages 1 to N" for N pages open or
+  added (up to 10), in the results panel, on Google's all-results page and
+  its Web filter and not on Images, News or Shopping. It shows with "Your
+  sites" empty: that list is only an optional highlight.
+- **What goes** (`POST /api/v1/serp/pages`): every organic result (page,
+  position, exact overall position, address, domain, title, snippet, date,
+  site name, display address, breadcrumb, rating, type), the ads (top or
+  bottom, order, advertiser domain, display address, headline, description),
+  the map pack (order, name, place id, rating, review count, category,
+  website, sponsored), the AI Overview's text and sources, People also ask,
+  related searches, the featured snippet's source, which other blocks
+  appeared, and the context (query as typed, country and language, host,
+  page language, the place Google listed and how it found it, signed in to
+  Google or not, result stats, which pages and when each was read, the
+  extension and record version). Never the page's HTML, never the Google
+  name, email or photo, never a page not opened or added, never a request to
+  Google.
+- **Consent.** The `rankReading` flow stays, at version 2 with new words, so
+  everyone is asked again on the first Save; Not now sends nothing.
+- **Tracked sites.** The server writes the positions of the account's own
+  tracked sites to its rank tracker from the account's trackers; the panel
+  says per tracked site what happened and offers "Add to my keywords" when
+  the tracker does not follow the search, then Save again.
+- **Words.** "Saved N results from page 1."; "This page was already saved.";
+  "Connect free to save results." signed out; "Saving results is not
+  available on SEO Bandwagon yet. Nothing was saved." when the route is
+  missing.
+- **Kept.** Until the account is deleted, never sold, never used to train an
+  AI model, used combined across accounts, without who saved them, to
+  improve SEO Bandwagon's ranking data.
+- **Store text.** `docs/CWS-LISTING.md` §2 (SAVE RESULTS, PRIVACY, four small
+  cuts for the keyword caps), §4 (995 of 1,000 characters), §5 and §6, and
+  the `CHROMEWEBSTORE.md` Version History row; the dashboard steps are the
+  owner's.
+- **Not changed:** no permission, host or manifest match.
 
 ## Changelog — v1.15.3 (2026-12-01)
 

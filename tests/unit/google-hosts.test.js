@@ -26,8 +26,8 @@ describe('Google search hosts', () => {
     expect(new Set(hosts).size).toBe(30);
   });
 
-  it('the overlay loads the figures, settings, table, study (1.13.3) and rank reading (1.15.0) modules before itself, and keyword data (1.13.0) after it', () => {
-    expect(overlay.js).toEqual(['src/lib/serp.js', 'src/lib/serp-figures.js', 'src/lib/serp-settings.js', 'src/lib/serp-table.js', 'src/lib/aio-study.js', 'src/lib/serp-reading.js', 'src/overlay/serp-overlay.js', 'src/lib/serp-keywords.js', 'src/overlay/serp-keywords.js']);
+  it('the overlay loads the figures, settings, table, study (1.13.3), page-reading (1.15.0) and Save results (1.16.0) modules before itself, and keyword data (1.13.0) after it', () => {
+    expect(overlay.js).toEqual(['src/lib/serp.js', 'src/lib/serp-figures.js', 'src/lib/serp-settings.js', 'src/lib/serp-table.js', 'src/lib/aio-study.js', 'src/lib/serp-reading.js', 'src/lib/serp-page.js', 'src/overlay/serp-overlay.js', 'src/lib/serp-keywords.js', 'src/overlay/serp-keywords.js']);
   });
 
   it.each(['src/popup/popup.js', 'src/lib/sbw-data.js'])('%s names the same hosts as the manifest', (file) => {

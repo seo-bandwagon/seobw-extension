@@ -1722,6 +1722,433 @@
     };
   });
 
+  // ============================================
+  // Whole-page readers (Save results)
+  // ============================================
+  //
+  // Four reads of the Google results page the person has open, for saving
+  // the whole page: its text ads, its map pack, the featured snippet's
+  // source and where Google got the person's place. Every one takes a
+  // Document (or any element) and returns [] / null on anything unexpected,
+  // never throws, never requests anything: they read what is already in the
+  // page, and never a name, address or account of the person.
+
+  // One address, only when it is a real http(s) page off Google: a Google
+  // redirect (/url?q=, /url?url=) is followed to its target when the target
+  // is plainly in it; /goto tokens, aclk and googleadservices links are not.
+  const AD_HOST_RE = /(^|\.)(googleadservices|googlesyndication|doubleclick)\.(com|net)$/i;
+
+  function offGoogleUrl(href) {
+    let u;
+    try {
+      u = new URL(String(href || ''), 'https://www.google.com');
+    } catch (e) {
+      return null;
+    }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (GOOGLE_HOST_RE.test(u.hostname) && REDIRECT_PATH_RE.test(u.pathname)) {
+      const q = u.searchParams.get('q') || u.searchParams.get('url');
+      return q && /^https?:\/\//i.test(q) ? offGoogleUrl(q) : null;
+    }
+    if (GOOGLE_HOST_RE.test(u.hostname) || AD_HOST_RE.test(u.hostname)) return null;
+    return u.href;
+  }
+
+  function cleanOrNull(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    return t || null;
+  }
+
+  // ---------- Ads ----------
+
+  // Top ads are inside #tads; bottom ads inside #tadsb, which Google nests in
+  // #bottomads (both fixtures with bottom ads show that), or #bottomads
+  // itself. An ad outside both says its place in data-ta-slot (0 is the top).
+  function adBlock(ad) {
+    if (ad.closest('#tads')) return 'top';
+    if (ad.closest('#tadsb, #bottomads')) return 'bottom';
+    const slot = ad.getAttribute('data-ta-slot');
+    return slot && slot !== '0' ? 'bottom' : 'top';
+  }
+
+  function adParts(ad) {
+    const clone = ad.cloneNode(true);
+    clone.querySelectorAll(NOT_SHOWN_TEXT + ', svg, g-dialog, [role="button"], [aria-hidden="true"]').forEach((n) => n.remove());
+    const link = clone.querySelector('a[role="link"], a[href]') || null;
+    const headingAnchor = Array.from(clone.querySelectorAll('a')).find((a) => a.querySelector('[role="heading"]')) || link;
+    const heading = clone.querySelector('[role="heading"]');
+    // The headline row holds the link, the shown address (twice: once in the
+    // link, once beside "Why this ad?"). What follows it is the body text,
+    // then extensions ("10K+ visits in past month") that are not the body.
+    const head = headingAnchor && headingAnchor.parentElement;
+    let description = null;
+    if (head && head.parentElement) {
+      for (let n = head.nextElementSibling; n && !description; n = n.nextElementSibling) {
+        description = cleanOrNull(cleanText(n).replace(/\s*Read more$/i, ''));
+      }
+    } else {
+      const copy = clone.cloneNode(true);
+      copy.querySelectorAll('a, [role="heading"]').forEach((n) => n.remove());
+      description = cleanOrNull(cleanText(copy));
+    }
+    return { heading, description };
+  }
+
+  /**
+   * The text ads on the page, each once, in page order:
+   * `{ block: 'top' | 'bottom', rank (from 1 within its block), domain,
+   * displayUrl, url, title, description }`. Only text ads (`data-text-ad`), only
+   * ones that show something; shopping units are not read. `domain` is the
+   * advertiser's (Google's `data-dtld`, else the shown address, else the
+   * link); `url` is the real http(s) destination only when the page says it
+   * (the link itself, or `data-pcu`), never a Google or ad-click address.
+   * Reads nothing outside the ad.
+   */
+  function parseAds(doc) {
+    try {
+      if (!doc || typeof doc.querySelectorAll !== 'function') return [];
+      const ads = topMost(doc.querySelectorAll('[data-text-ad]')).filter((el) => showsSomething(el));
+      const ranks = { top: 0, bottom: 0 };
+      const out = [];
+      for (const ad of ads) {
+        const block = adBlock(ad);
+        const { heading, description } = adParts(ad);
+        const title = heading ? cleanOrNull(cleanText(heading)) : null;
+        const dtldEl = ad.querySelector('[data-dtld]');
+        const displayUrl = dtldEl ? cleanOrNull(cleanText(dtldEl)) : null;
+        const anchor = ad.querySelector('a[data-pcu], a[href]');
+        let url = anchor ? offGoogleUrl(anchor.getAttribute('href')) : null;
+        if (!url && anchor) {
+          const pcu = String(anchor.getAttribute('data-pcu') || '').split(',')[0].trim();
+          url = offGoogleUrl(pcu);
+        }
+        let domain = null;
+        const dtld = dtldEl && dtldEl.getAttribute('data-dtld');
+        if (dtld) domain = bareDomain('https://' + dtld.trim());
+        if (!domain && displayUrl) domain = bareDomain(/^https?:/i.test(displayUrl) ? displayUrl : 'https://' + displayUrl.split(/\s/)[0]);
+        if (!domain && url) domain = bareDomain(url);
+        ranks[block] += 1;
+        out.push({ block, rank: ranks[block], domain, displayUrl, url, title, description });
+      }
+      return out;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // ---------- Map pack ----------
+
+  const PACK_NAME_SELECTOR = '.dbg0pd, [role="heading"], .OSrXXb, .qBF1Pd';
+  const PACK_SKIP = '[data-text-ad], [data-pla], .commercial-unit-desktop-top, .commercial-unit-desktop-rhs, .cu-container';
+  const PACK_MARKER = '[data-cid], .VkpGBb, [data-local-attribute], a[href*="ludocid="], a[href*="/maps/place/"]';
+  const PACK_SCOPE = '#lu_map, [data-local-attribute], [data-attrid*="kc:/local" i], .VkpGBb';
+  const PACK_HEADINGS = new Set(['places', 'businesses', 'local results', 'local businesses']);
+  const WEBSITE_WORDS = new Set(['website', 'webseite', 'site web', 'sitio web', 'sito web', 'site', 'websites']);
+  const PACK_SPONSORED_RE = new RegExp('^(?:' + SPONSORED_WORDS.concat(AD_WORDS).join('|') + ')$', 'iu');
+  const RATING_ANY_RE = new RegExp(RATING_RE.source.slice(1), 'giu');
+  const VISIBLE_RATING_RE = /(?:^|\s)(5(?:[.,]0)?|[0-4](?:[.,]\d)?)\s*\(\s*(\d[\d.,\s  ]*\s*[KkMm]?)\s*\)/;
+  const REVIEWS_LABEL_RE = /(\d[\d.,\s  ]*\s*[KkMm]?)\s*(?:reviews?|ratings?|bewertungen|avis|reseñas|opiniones|recensioni|beoordelingen|avaliações)\b/i;
+
+  function reviewCount(raw) {
+    const s = String(raw || '').replace(/[\s  ]/g, '');
+    const m = /^(\d[\d.,]*)([KkMm])?$/.exec(s);
+    if (!m) return null;
+    if (m[2]) {
+      const n = Number(m[1].replace(',', '.'));
+      return Number.isFinite(n) ? Math.round(n * (/k/i.test(m[2]) ? 1000 : 1000000)) : null;
+    }
+    const n = Number(m[1].replace(/[.,]/g, ''));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // The words of a listing in order, one space between nodes, without what is
+  // not shown (scripts, dialogs, icons).
+  function listingText(el) {
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll(NOT_SHOWN_TEXT + ', svg, g-dialog, [role="dialog"], [style*="display:none"], [style*="display: none"]').forEach((n) => n.remove());
+    const parts = [];
+    (function walk(n) {
+      for (let c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) {
+          const t = c.nodeValue.replace(/\s+/g, ' ').trim();
+          if (t) parts.push(t);
+        } else if (c.nodeType === 1) {
+          // A block starts a new line, so one line's words never run into the next.
+          const block = /^(DIV|P|LI|UL|OL|A|TR|TD|SECTION)$/.test(c.tagName) && !(c.tagName === 'A' && c.children.length === 0);
+          if (block) parts.push('\n');
+          walk(c);
+          if (block) parts.push('\n');
+        }
+      }
+    })(clone);
+    return parts.join(' ').replace(/[ \t]*\n[ \t\n]*/g, '\n').trim();
+  }
+
+  function hexToDecimal(hex) {
+    try {
+      return BigInt('0x' + hex).toString();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function packPlaceId(el) {
+    const own = el.getAttribute && el.getAttribute('data-cid');
+    if (own && /^\d+$/.test(own.trim())) return own.trim();
+    const withCid = el.querySelector('[data-cid]');
+    const inner = withCid && withCid.getAttribute('data-cid');
+    if (inner && /^\d+$/.test(inner.trim())) return inner.trim();
+    let hex = null;
+    const attrs = [el].concat(Array.from(el.querySelectorAll('[href], [data-fid], [data-feature-id], [data-ftid]')));
+    for (const a of attrs) {
+      const href = a.getAttribute('href') || '';
+      const cid = /[?&;]ludocid=(\d+)/.exec(href);
+      if (cid) return cid[1];
+      if (!hex) {
+        const h = /0x[0-9a-f]+:0x([0-9a-f]+)/i.exec(href + ' ' + (a.getAttribute('data-fid') || a.getAttribute('data-feature-id') || a.getAttribute('data-ftid') || ''));
+        if (h) hex = h[1];
+      }
+    }
+    return hex ? hexToDecimal(hex) : null;
+  }
+
+  function packSection(heading) {
+    return heading.closest('g-section-with-header, [data-hveid]') || (heading.parentElement && heading.parentElement.parentElement);
+  }
+
+  function distinctPlaces(el) {
+    const ids = new Set();
+    el.querySelectorAll('[data-cid]').forEach((n) => { if (/^\d+$/.test(n.getAttribute('data-cid').trim())) ids.add(n.getAttribute('data-cid').trim()); });
+    el.querySelectorAll('a[href*="ludocid="]').forEach((a) => {
+      const m = /ludocid=(\d+)/.exec(a.getAttribute('href') || '');
+      if (m) ids.add(m[1]);
+    });
+    return ids.size;
+  }
+
+  // The element that is one whole listing for a marker inside it: the
+  // nearest ancestor with a name, widened while it still holds a single
+  // name and a single place.
+  function listingFor(marker) {
+    let node = marker;
+    for (let i = 0; i < 10 && node && !node.querySelector(PACK_NAME_SELECTOR); i++) node = node.parentElement;
+    if (!node || !node.querySelector) return null;
+    for (let i = 0; i < 6; i++) {
+      const parent = node.parentElement;
+      if (!parent || !parent.querySelectorAll || parent.tagName === 'BODY') break;
+      if (parent.querySelectorAll(PACK_NAME_SELECTOR).length > 1 || distinctPlaces(parent) > 1) break;
+      node = parent;
+    }
+    return node;
+  }
+
+  function packWebsite(el) {
+    const links = Array.from(el.querySelectorAll('a[href]'));
+    const labelOf = (a) => (cleanText(a) || a.getAttribute('aria-label') || '').toLowerCase();
+    const labeled = links.filter((a) => WEBSITE_WORDS.has(labelOf(a)));
+    const others = links.filter((a) => !/ludocid=|tbm=lcl|\/maps\//.test(a.getAttribute('href') || ''));
+    for (const a of labeled.concat(others)) {
+      const url = offGoogleUrl(a.getAttribute('href'));
+      if (url && bareDomain(url)) return url;
+    }
+    return null;
+  }
+
+  function packCategory(text, name) {
+    const lines = text.replace(RATING_ANY_RE, ' ').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    let at = lines.findIndex((l) => VISIBLE_RATING_RE.test(l));
+    let rest;
+    if (at >= 0) {
+      const m = VISIBLE_RATING_RE.exec(lines[at]);
+      rest = lines[at].slice(m.index + m[0].length);
+    } else {
+      at = lines.findIndex((l) => name && l.indexOf(name) >= 0);
+      rest = at >= 0 ? lines.slice(at + 1, at + 3).join(' · ') : '';
+    }
+    const segments = rest.split(/\s*[·⋅•]\s*/).map((s) => s.replace(/^[,\s]+|[,\s]+$/g, '')).filter(Boolean);
+    for (const s of segments) {
+      if (PACK_SPONSORED_RE.test(s) || WEBSITE_WORDS.has(s.toLowerCase())) continue;
+      if (/^[$€£¥]+$/.test(s) || /^\d/.test(s) || /\b(yrs?|years?)\b/i.test(s)) continue;
+      if (/^(open|closed|opens|closes|directions|call|order|hours)\b/i.test(s)) continue;
+      if (s.length > 60) continue;
+      return s;
+    }
+    return null;
+  }
+
+  function packListing(el) {
+    const nameEl = el.querySelector('.dbg0pd') || Array.from(el.querySelectorAll(PACK_NAME_SELECTOR)).find((n) => {
+      const t = cleanText(n);
+      return t && !PACK_SPONSORED_RE.test(t);
+    });
+    const name = nameEl ? cleanOrNull(cleanText(nameEl)) : null;
+    const text = listingText(el);
+    let rating = null;
+    let reviews = null;
+    const labels = Array.from(el.querySelectorAll('[aria-label]')).map((n) => n.getAttribute('aria-label'));
+    for (const label of labels) {
+      if (rating === null) {
+        const m = RATING_RE.exec(label || '');
+        if (m && Number(m[2].replace(',', '.')) === 5) {
+          const v = Number(m[1].replace(',', '.'));
+          if (v >= 0 && v <= 5) rating = v;
+        }
+      }
+      if (reviews === null) {
+        const r = REVIEWS_LABEL_RE.exec(label || '');
+        if (r) reviews = reviewCount(r[1]);
+      }
+    }
+    const vis = VISIBLE_RATING_RE.exec(text);
+    if (vis) {
+      if (rating === null) rating = Number(vis[1].replace(',', '.'));
+      if (reviews === null) reviews = reviewCount(vis[2]);
+    }
+    const website = packWebsite(el);
+    const sponsored = hasSponsoredLabel(el) ||
+      Array.from(el.querySelectorAll('*')).some((n) => !n.children.length && PACK_SPONSORED_RE.test(cleanText(n))) ||
+      labels.some((l) => isAdLabel(l));
+    return {
+      name,
+      placeId: packPlaceId(el),
+      rating: rating !== null && Number.isFinite(rating) ? rating : null,
+      reviews: reviews !== null && Number.isFinite(reviews) && reviews >= 0 ? reviews : null,
+      category: packCategory(text, name),
+      website,
+      domain: website ? bareDomain(website) : null,
+      sponsored: !!sponsored
+    };
+  }
+
+  /**
+   * The map pack (the three local listings under a "Places" heading):
+   * `{ rank, name, placeId, rating, reviews, category, website, domain,
+   * sponsored }` in page order. A listing is found by what only a pack has:
+   * a `data-cid`, a `ludocid=` or `/maps/place/` link, Google's listing
+   * classes, or a section headed Places or Businesses. `placeId` is the
+   * decimal CID (a hex `0x…:0x…` pair is converted). Ads and organic results
+   * are never read; no field is read from outside the listing.
+   */
+  function parseLocalPack(doc) {
+    try {
+      if (!doc || typeof doc.querySelectorAll !== 'function') return [];
+      const markers = [];
+      Array.from(doc.querySelectorAll(PACK_MARKER)).forEach((m) => {
+        if (m.closest(PACK_SKIP)) return;
+        // Other blocks carry a data-cid too (the video cards': 8 hex digits);
+        // a place's CID is all decimal digits.
+        if (m.hasAttribute('data-cid') && !m.matches(PACK_MARKER.replace('[data-cid], ', '')) && !/^\d{5,}$/.test(m.getAttribute('data-cid').trim())) return;
+        if (m.matches('a[href*="/maps/place/"]') && !m.matches('a[href*="ludocid="]') && !m.closest(PACK_SCOPE + ', [data-cid]')) {
+          const section = m.closest('g-section-with-header, [data-hveid]');
+          const head = section && section.querySelector('[role="heading"]');
+          if (!head || !PACK_HEADINGS.has(cleanText(head).toLowerCase())) return;
+        }
+        markers.push(m);
+      });
+      const found = [];
+      markers.forEach((m) => {
+        const el = listingFor(m);
+        if (el && !found.includes(el) && showsSomething(el)) found.push(el);
+      });
+      const listings = topMost(found).sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+      const out = [];
+      const seen = new Set();
+      for (const el of listings) {
+        const item = packListing(el);
+        if (!item.name) continue;
+        const key = item.placeId || item.name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(Object.assign({ rank: out.length + 1 }, item));
+        if (out.length >= 20) break;
+      }
+      return out;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // ---------- Featured snippet's source ----------
+
+  /**
+   * The page the featured snippet credits: `{ url, domain, title }`, or
+   * null when the page has no snippet. The source is the link with an h3
+   * inside the snippet box (the same boxes `detectFeatures` calls a featured
+   * snippet); `url` is http(s) and off Google, redirects followed as for a
+   * result (so it can be the site alone when that is all the page shows).
+   * Reads the answer's source only, never the answer text.
+   */
+  function featuredSnippet(doc) {
+    try {
+      if (!doc || typeof doc.querySelectorAll !== 'function') return null;
+      const selector = FEATURES.find((f) => f[0] === 'featured_snippet')[2];
+      let boxes = [];
+      featureRoots(doc).forEach((r) => { boxes = boxes.concat(Array.from(r.querySelectorAll(selector))); });
+      boxes = topMost(boxes).filter((el) => isShown(el) && !isAd(el) && !el.closest(AI_OVERVIEW_SELECTOR + ', ' + PAA_CONTAINER_SELECTOR));
+      for (const box of boxes) {
+        // The credited page is usually beside the answer, not inside the
+        // element that matched: widen to the nearest ancestors that still
+        // hold one title (two is the results list).
+        const scopes = [box];
+        for (let n = box.parentElement; n && scopes.length < 5 && n.querySelectorAll('h3').length <= 1; n = n.parentElement) scopes.push(n);
+        for (const scope of scopes) {
+          for (const h of Array.from(scope.querySelectorAll('h3'))) {
+            const anchor = h.closest('a[href]') || h.querySelector('a[href]') ||
+              (h.parentElement && h.parentElement.closest('a[href]'));
+            if (!anchor || isAd(anchor)) continue;
+            const title = cleanOrNull(cleanText(h));
+            const resolved = resolveResultUrl(anchor, anchor.contains(h) ? anchor : h);
+            const url = resolved && /^https?:\/\//i.test(resolved.url || '') ? resolved.url : null;
+            const domain = url ? bareDomain(url) : null;
+            if (url && domain) return { url, domain, title };
+          }
+        }
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // ---------- Where the place came from ----------
+
+  const PLACE_SOURCES = [
+    ['from your ip address', 'ip'],
+    ['using precise location', 'precise'],
+    ['based on your past activity', 'past_activity'],
+    ['from your google account', 'account'],
+    ['based on your search history', 'search_history']
+  ];
+  // The footer's line ("Seattle, Washington - From your IP address"); the
+  // same shape serp-reading.js reads the place from.
+  const PLACE_SOURCE_RE = /^(?:.{1,120}?\s*[-–—]\s*)?(From your IP address|Using precise location|Based on your past activity|From your Google Account|Based on your search history)\.?$/i;
+
+  /**
+   * How Google got the place of this search: 'chosen' when the person chose
+   * it in the extension (`chosenPlace`, read from `uule`), else the footer's
+   * wording as 'ip', 'precise', 'past_activity', 'account' or
+   * 'search_history', else null. Reads the footer's one line, never the
+   * place's name.
+   */
+  function placeSource(doc, chosenPlace) {
+    try {
+      if (typeof chosenPlace === 'string' && chosenPlace.trim()) return 'chosen';
+      if (!doc || typeof doc.querySelectorAll !== 'function') return null;
+      const scope = doc.querySelector('#sfooter, #footcnt') || doc;
+      const nodes = scope.querySelectorAll('a[role="button"], a, [role="button"], div, span');
+      for (const n of nodes) {
+        const m = PLACE_SOURCE_RE.exec(cleanText(n));
+        if (!m) continue;
+        const wording = m[1].toLowerCase();
+        const hit = PLACE_SOURCES.find((p) => p[0] === wording);
+        if (hit) return hit[1];
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   return {
     bareDomain,
     parseResults,
@@ -1752,6 +2179,10 @@
     aiOverviewText,
     aiOverviewState,
     aiOverviewRedirectCount,
+    parseAds,
+    parseLocalPack,
+    featuredSnippet,
+    placeSource,
     RESULT_CSV_COLUMNS
   };
 });
