@@ -719,7 +719,8 @@ one typed into Chrome's own new tab would.
 
 ## 6. What's new in 1.16.0 (release notes, ≤ 10 lines)
 
-The upload after 1.15.3 (not built or submitted yet):
+The next upload, in place of 1.15.3 (built 2026-12-05 as v1.16.0 from
+`49aee11c`, not submitted):
 
 ```
 - Save results: on a Google results page, one click saves the whole page
