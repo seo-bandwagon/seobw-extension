@@ -512,10 +512,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   // 1.16.0: the account's own sites, for the overlay's "Your site" marks.
-  // The cached /v1/me answer (sbwUser) is reused for its TTL; past it, or
-  // from a website older than the field, /v1/me is asked again (with the
-  // key alone, never the search) and the fresh answer stored, which the
-  // open results pages follow. No key or collection off: nothing is asked.
+  // The cached /v1/me answer (sbwUser) is reused for its TTL, with or
+  // without the field; past it, /v1/me is asked again (with the key alone,
+  // never the search) and the fresh answer stored, which the open results
+  // pages follow. No key or collection off: nothing is asked.
   if (request.action === 'accountSites' && sender.tab) {
     refreshAccountSites().then(sendResponse, () => sendResponse({ ok: false, sites: null }));
     return true;

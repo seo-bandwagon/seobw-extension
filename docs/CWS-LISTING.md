@@ -1012,7 +1012,11 @@ use only `activeTab` and `scripting`, which the features below also exercise.
   PAA (in the SEO Bandwagon panel below the results) put the rows or
   questions on the clipboard.
 - **Figures (1.11.0)**: with a key connected, the bars say "Turn on figures"
-  and still nothing is sent. In the extension's settings, under Google
+  and still nothing about the page is sent. (From 1.16.0, with a key
+  connected, a results page may have the worker read `GET /api/v1/me`, the
+  account check Options already makes, at most every 10 minutes: it sends
+  the key alone, never the search, and its `sites` are the domains the
+  account's rank tracker tracks, marked "Your site" on their results.) In the extension's settings, under Google
   results, the card "Figures under each result" says what is sent;
   "Send result addresses and show figures" turns them on. Reload the results
   page: each bar shows its figures, and the panel the plan and what is left

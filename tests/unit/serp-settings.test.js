@@ -64,11 +64,14 @@ describe("the account's own sites (1.16.0)", () => {
     expect(S.mergeSites([], [])).toEqual([]);
   });
 
-  it('asks again when there is no answer, it is old, or it has no sites field', () => {
+  it('asks again when there is no answer or it is old, and only then', () => {
     const now = 1_000_000_000;
     expect(S.accountSitesStale(undefined, now)).toBe(true);
     expect(S.accountSitesStale({ data: { sites: [] } }, now)).toBe(true);
-    expect(S.accountSitesStale({ data: { email: 'a@example.com' }, at: now }, now)).toBe(true);
+    // An answer from a website older than the field: fresh for the TTL, so
+    // a run of searches is not a run of /v1/me requests.
+    expect(S.accountSitesStale({ data: { email: 'a@example.com' }, at: now - 60_000 }, now)).toBe(false);
+    expect(S.accountSitesStale({ data: { email: 'a@example.com' }, at: now - S.ACCOUNT_SITES_TTL_MS }, now)).toBe(true);
     expect(S.accountSitesStale({ data: { sites: ['example.com'] }, at: now - 60_000 }, now)).toBe(false);
     expect(S.accountSitesStale({ data: { sites: [] }, at: now - S.ACCOUNT_SITES_TTL_MS }, now)).toBe(true);
     expect(S.accountSitesStale({ data: { sites: [] }, at: now + 60_000 }, now)).toBe(true);

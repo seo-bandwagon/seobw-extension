@@ -168,12 +168,12 @@
 
   /**
    * Does the cached account (sbwUser, { data, at }) need asking again for
-   * its sites? Yes when there is none, it is older than the TTL, or it came
-   * from a website older than the field.
+   * its sites? Yes when there is none or it is older than the TTL. An answer
+   * without the field (a website older than it) is fresh like any other, so
+   * it is asked again once a TTL, never once a results page.
    */
   function accountSitesStale(user, now) {
     if (!user || typeof user !== 'object' || typeof user.at !== 'number') return true;
-    if (!user.data || !Array.isArray(user.data.sites)) return true;
     const t = typeof now === 'number' ? now : Date.now();
     return t - user.at >= ACCOUNT_SITES_TTL_MS || user.at > t;
   }
