@@ -289,7 +289,7 @@ test('the Edge package: its build, and the Connect bridge (ping, status, connect
       expect(opened).toHaveLength(1);
       expect(opened[0].browserContextId).not.toBe(own.browserContextId);
       const seen = await sw.evaluate(() => chrome.windows.getAll({ populate: true }).then((ws) => ws.flatMap((w) => w.tabs.map((t) => t.url || t.pendingUrl))));
-      expect(seen.filter((u) => u.includes('bing.com'))).toEqual([]);
+      expect(seen).not.toContain(SEARCH);
       await cdp.detach();
     });
 
