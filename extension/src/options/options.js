@@ -256,6 +256,19 @@ async function initGoogleResults() {
   });
   paintConsent();
 
+  // 1.16.0: the account's own sites come from its /v1/me answer (sbwUser),
+  // the domains its rank tracker tracks; the list below is only for others.
+  const accountLine = document.getElementById('accountSites');
+  async function paintAccountSites() {
+    const [{ sbwUser }, hasKey] = await Promise.all([chrome.storage.local.get('sbwUser'), SBW.hasApiKey()]);
+    const list = SBWSerpSettings.accountSitesOf(sbwUser && sbwUser.data);
+    accountLine.textContent = SBWOptions.accountSitesLine(list, hasKey);
+  }
+  paintAccountSites();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.sbwUser) paintAccountSites();
+  });
+
   const sites = document.getElementById('ownSites');
   const sitesStatus = document.getElementById('ownSitesStatus');
   sites.value = (await SBWSerpSettings.load()).ownSites.join('\n');
@@ -302,8 +315,9 @@ function initKeywordConsent() {
   paint();
 }
 
-/* Rank readings (1.15.0): a reading leaves the browser only after this yes (or
-   the same yes in its disclosure on Google), and only on a click of Save. Its
+/* Saving results pages (1.15.0, the whole page since 1.16.0): a page leaves the
+   browser only after this yes (or the same yes in its disclosure on Google),
+   and only on a click of Save. Its
    own flow: no switch beside it, so nothing else turns it on or off. */
 function initReadingConsent() {
   const status = document.getElementById('rrConsentStatus');
@@ -317,10 +331,10 @@ function initReadingConsent() {
     withdraw.hidden = !record;
     if (record) {
       const when = record.acceptedAt ? new Date(record.acceptedAt).toLocaleDateString() : '';
-      status.textContent = `On since ${when}: a reading is sent only when you click Save.` +
+      status.textContent = `On since ${when}: a page is sent only when you click Save.` +
         (hasKey ? '' : ' Connect your account above to save one.');
     } else {
-      status.textContent = 'Not turned on: no reading is sent.';
+      status.textContent = 'Not turned on: no page is sent.';
     }
   }
   accept.addEventListener('click', async () => {

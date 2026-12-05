@@ -753,6 +753,10 @@ function handleMessage(msg) {
         : { study: false };
     case 'aioStudySend': return { state: 'sent' };
     case 'serpKeywordsReady': return { hasKey: true, accepted: true };
+    // 1.16.0: the panel's Save results group.
+    case 'serpPageReady': return { hasKey: true, accepted: true };
+    case 'serpPageAccept': return { ok: true };
+    case 'serpPageSave': return { state: 'saved', pageId: 'pg_preview', results: 10, pages: [1], sites: [] };
     case 'serpKeywords': return serpKeywordsReply(msg);
     case 'captureScreenshot': return { ok: true, dataUrl: SHOT };
     // src/content/page-scroller.js, driven by the full-page proof: a

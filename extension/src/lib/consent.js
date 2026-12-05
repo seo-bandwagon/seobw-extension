@@ -28,6 +28,7 @@
 // switch beside it, so on Chrome and Edge the yes alone decides.
 // 1.15.0: a saved rank reading has its own yes too (`rankReading`), in its
 // first-use disclosure on Google or its Options card, and no switch beside it.
+// 1.16.0: it covers saving the whole results page (version 2).
 //
 // Dual-export pattern (see src/lib/sync-state.js): attaches to
 // `globalThis.SBWConsent` when loaded as a classic <script> or via
@@ -84,20 +85,22 @@
       acceptedBy: 'action',
       version: 1
     },
-    // A rank reading (1.15.0): one site's position on the Google results
-    // page a person opened, saved to their account only when they click Save
+    // Saving results pages (1.16.0, first said 1.15.0 as one site's "rank
+    // reading"): the whole Google results page a person opened, and the pages
+    // they added to Collect, saved to their account only when they click Save
     // in the panel. Its own yes, in the first-use disclosure on Google or its
-    // own Options card; no switch beside it, so the yes alone decides.
-    // The words are SBWSerpReading.DISCLOSURE's (the content
-    // script does not load this file; tests/unit/serp-reading.test.js keeps
-    // the two the same).
+    // own Options card; no switch beside it, so the yes alone decides. The flow
+    // keeps its name `rankReading`. 2 (1.16.0): the whole page, not one site's
+    // position, so a yes to version 1 no longer counts and everyone is asked
+    // again. The words are SBWSerpPage.DISCLOSURE's (the content script does
+    // not load this file; tests/unit/serp-page.test.js keeps the two the same).
     rankReading: {
-      title: 'Rank readings you save',
-      sends: 'When you click Save on a rank reading in the panel on a Google results page you opened, with an account connected: the words of that search, Google’s country and language for it, the site you listed in Your sites and whether it is in the pages you have open or added, its position there and its address, the Google page numbers covered, the time you read the page, the place Google lists for the search (such as a city or ZIP code) and whether you were signed in to Google. Never another result’s address, title or snippet, never anything from a page you did not open or add, never a request to Google, and never without your click.',
-      why: 'So SEO Bandwagon can keep it in your account with the keyword it is for, as your own reading with its date and place, apart from your rank tracker’s own checks, which it never replaces.',
+      title: 'Save Google results pages to your account?',
+      sends: 'When you click Save in the panel on a Google results page you opened, with an account connected: the words of that search, Google’s country and language for it, and every result on the pages you have open or added, with its position, address, title, description, date and rating; the ads, map listings, AI Overview with its sources, People also ask questions and related searches shown with them; which pages they were and when you read each; the place Google lists for the search (such as a city or ZIP code) and how Google found it; and whether you were signed in to Google. Never your Google name or email, never a page you did not open or add, never a request to Google, and never without your click.',
+      why: 'So SEO Bandwagon can keep the page in your account, put your tracked sites’ positions on your rank tracker, and, combined with pages others save and without who saved them, improve its ranking data. Saved pages are never sold.',
       firefox: ['searchTerms', 'websiteContent'],
       acceptedBy: 'action',
-      version: 1
+      version: 2
     },
     // The AI Overview study (1.13.3): a results page the study itself opened,
     // sent as its CSV export only when the person clicks Send to study. For

@@ -45,6 +45,39 @@ describe('your own sites', () => {
   });
 });
 
+describe("the account's own sites (1.16.0)", () => {
+  it('reads them from the /v1/me answer, as bare hosts, and none from an older website', () => {
+    expect(S.accountSitesOf({ sites: ['Example.com', 'www.shop.example.org', 'not a site', 'example.com'] })).toEqual(['example.com', 'shop.example.org']);
+    expect(S.accountSitesOf({ email: 'a@example.com' })).toEqual([]);
+    expect(S.accountSitesOf({ sites: null })).toEqual([]);
+    expect(S.accountSitesOf(undefined)).toEqual([]);
+  });
+
+  it("keeps an agency's long list, past the 50 a person types", () => {
+    const many = Array.from({ length: 120 }, (_, i) => `client${i}.example`);
+    expect(S.accountSitesOf({ sites: many })).toHaveLength(120);
+    expect(S.accountSitesOf({ sites: many.concat(Array.from({ length: 600 }, (_, i) => `more${i}.example`)) })).toHaveLength(S.MAX_ACCOUNT_SITES);
+  });
+
+  it("marks the account's sites and the typed ones, each once", () => {
+    expect(S.mergeSites(['example.com'], ['example.com', 'other.example'])).toEqual(['example.com', 'other.example']);
+    expect(S.mergeSites([], [])).toEqual([]);
+  });
+
+  it('asks again when there is no answer or it is old, and only then', () => {
+    const now = 1_000_000_000;
+    expect(S.accountSitesStale(undefined, now)).toBe(true);
+    expect(S.accountSitesStale({ data: { sites: [] } }, now)).toBe(true);
+    // An answer from a website older than the field: fresh for the TTL, so
+    // a run of searches is not a run of /v1/me requests.
+    expect(S.accountSitesStale({ data: { email: 'a@example.com' }, at: now - 60_000 }, now)).toBe(false);
+    expect(S.accountSitesStale({ data: { email: 'a@example.com' }, at: now - S.ACCOUNT_SITES_TTL_MS }, now)).toBe(true);
+    expect(S.accountSitesStale({ data: { sites: ['example.com'] }, at: now - 60_000 }, now)).toBe(false);
+    expect(S.accountSitesStale({ data: { sites: [] }, at: now - S.ACCOUNT_SITES_TTL_MS }, now)).toBe(true);
+    expect(S.accountSitesStale({ data: { sites: [] }, at: now + 60_000 }, now)).toBe(true);
+  });
+});
+
 describe('saving', () => {
   it('merges a change into what is stored, figure by figure', async () => {
     const data = {};

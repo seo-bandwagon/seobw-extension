@@ -121,6 +121,19 @@
     return String(prev || '').trim() !== String(next || '').trim();
   }
 
+  /**
+   * (1.16.0) The line above "Your sites" in Options: the account's own
+   * sites, marked with nothing typed, or how to get them.
+   */
+  function accountSitesLine(sites, hasKey) {
+    const list = Array.isArray(sites) ? sites.filter((s) => typeof s === 'string' && s) : [];
+    if (!hasKey) return 'Connect your account and the sites your rank tracker tracks are marked as yours on Google results, with nothing to type.';
+    if (!list.length) return 'Your rank tracker tracks no sites yet. The sites it tracks are marked as yours on Google results, with nothing to type.';
+    const shown = list.slice(0, 5).join(', ');
+    const more = list.length > 5 ? `, and ${list.length - 5} more` : '';
+    return `From your account, marked as yours on Google results: ${shown}${more}.`;
+  }
+
   return {
     API_DEFAULT_URL,
     isLocalhostUrl,
@@ -129,6 +142,7 @@
     dashboardOrigin,
     verifyStatusMessage,
     verifyStatusClass,
-    keyChanged
+    keyChanged,
+    accountSitesLine
   };
 });

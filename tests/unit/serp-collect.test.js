@@ -184,3 +184,18 @@ describe('1.13.2: the AI Overview study fields, page by page', () => {
     expect(body.map(r => r[col('AI Overview text')])).toEqual(['one', '']);
   });
 });
+
+describe('1.16.0: a page keeps its record for Save results', () => {
+  it('stores a plain-object record on the page, and leaves it off otherwise', () => {
+    const record = { page: 2, start: 10, organic: [{ position: 1, url: 'https://a.example/' }] };
+    const row = { position: 1, url: 'https://a.example/', domain: 'a.example', link: 'https://a.example/' };
+    const withRecord = C.addPage(C.emptyCollection('k'), { start: 10, rows: [row], record }).collection;
+    expect(withRecord.pages[0].record).toEqual(record);
+    const without = C.addPage(C.emptyCollection('k'), { start: 10, rows: [row] }).collection;
+    expect('record' in without.pages[0]).toBe(false);
+    const bad = C.addPage(C.emptyCollection('k'), { start: 10, rows: [row], record: 'x' }).collection;
+    expect('record' in bad.pages[0]).toBe(false);
+    const arr = C.addPage(C.emptyCollection('k'), { start: 10, rows: [row], record: [1] }).collection;
+    expect('record' in arr.pages[0]).toBe(false);
+  });
+});

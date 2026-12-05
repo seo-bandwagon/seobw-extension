@@ -122,7 +122,10 @@ describe('the results page sends only what the figures need, and never the searc
     // serpCollect 'get' reads session storage in the worker; it sends nothing.
     // 1.13.3: aioStudyTab asks the worker whether the AI Overview study opened
     // this tab (it answers from its own record); the figures wait for it.
-    expect(sentMessages.map((m) => [m.action, m.op])).toEqual([['aioStudyTab', undefined], ['serpCollect', 'get'], ['serpFigures', undefined]]);
+    // 1.16.0: accountSites asks the worker for the account's own sites; at
+    // most it sends the key to /v1/me, never the search.
+    expect(sentMessages.map((m) => [m.action, m.op])).toEqual([['aioStudyTab', undefined], ['serpCollect', 'get'], ['accountSites', undefined], ['serpFigures', undefined]]);
+    expect(JSON.stringify(sentMessages.find((m) => m.action === 'accountSites'))).not.toContain('confidential');
     expect(sentMessages.some((m) => m.action === 'serpStats')).toBe(false);
     const figures = sentMessages.find((m) => m.action === 'serpFigures');
     expect(figures.items.map(({ url, domain }) => ({ url, domain }))).toEqual([
@@ -1180,6 +1183,52 @@ describe('1.11.0: the panel and the look', () => {
     expect(barFor('beta.example').getAttribute('data-own')).toBe('true');
     expect(barFor('beta.example').querySelector('.sbw-serp-own').textContent).toBe('Your site');
     expect(barFor('alpha.example').hasAttribute('data-own')).toBe(false);
+  });
+
+  // 1.16.0: the account's own sites come from the cached /v1/me answer.
+  function storageWith(settings, sbwUser) {
+    window.chrome.storage.local = {
+      get: vi.fn(async (k) => (k === 'sbwUser' ? { sbwUser } : { serpSettings: settings })),
+      set: vi.fn(async () => {})
+    };
+  }
+
+  it("marks the account's own sites with nothing typed in Options", async () => {
+    storageWith({}, { data: { sites: ['beta.example'] }, at: Date.now() });
+    freshDom(['alpha.example', 'beta.example']);
+    await loadOverlay();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(barFor('beta.example').getAttribute('data-own')).toBe('true');
+    expect(barFor('alpha.example').hasAttribute('data-own')).toBe(false);
+    expect(sentMessages.some((m) => m.action === 'accountSites')).toBe(true);
+  });
+
+  it("marks the sites the worker's fresh answer names, and follows the account changing", async () => {
+    let changed = null;
+    storageWith({ ownSites: ['gamma.example'] }, undefined);
+    window.chrome.storage.onChanged = { addListener: (fn) => { changed = fn; } };
+    sendMessageImpl = (msg, cb) => {
+      if (msg.action === 'accountSites') { setTimeout(() => cb({ ok: true, sites: ['alpha.example'] }), 5); return; }
+      defaultSendMessageImpl(msg, cb);
+    };
+    freshDom(['alpha.example', 'beta.example', 'gamma.example']);
+    await loadOverlay();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(barFor('alpha.example').getAttribute('data-own')).toBe('true');
+    expect(barFor('gamma.example').getAttribute('data-own')).toBe('true');
+    expect(barFor('beta.example').hasAttribute('data-own')).toBe(false);
+
+    changed({ sbwUser: { newValue: { data: { sites: ['beta.example'] }, at: Date.now() } } }, 'local');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(barFor('beta.example').getAttribute('data-own')).toBe('true');
+    expect(barFor('alpha.example').hasAttribute('data-own')).toBe(false);
+    expect(barFor('gamma.example').getAttribute('data-own')).toBe('true');
+
+    // Signed out: the account caches go, the typed site stays marked.
+    changed({ sbwUser: { oldValue: {}, newValue: undefined } }, 'local');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(barFor('beta.example').hasAttribute('data-own')).toBe(false);
+    expect(barFor('gamma.example').getAttribute('data-own')).toBe('true');
   });
 
   it('answers the popup\'s exports', async () => {

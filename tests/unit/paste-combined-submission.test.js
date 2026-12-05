@@ -86,7 +86,11 @@ describe('To paste with the combined submission (1.13.5)', () => {
   // Google publishes". Each of those is undone here before comparing, so the
   // blocks stay the record of that submission and every other word must
   // still match.
-  const READING_PRIVACY = / Readings of your position are off until .*? your browser is never asked where you are\./;
+  //
+  // 2026-12-05, 1.16.0: Save results replaced the rank reading, and the
+  // PRIVACY sentences on readings became the ones on saved pages; the
+  // sentence on the place after them stays. Both are undone here the same way.
+  const READING_PRIVACY = / Saving results is off until .*? your browser is never asked where you are\./;
   const asSubmitted = (text) => text
     .replace('untick Send analyses to SEO Bandwagon in the popup', 'untick Help improve SEO insights in the popup')
     .replace('Signed out, nothing is sent to us. With an account connected,', 'Signed out, nothing is sent. With an account connected,')
