@@ -6,7 +6,7 @@
 // lists the same files before this one, read from these calls by
 // scripts/targets/firefox.mjs, so they are loaded already.
 
-if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js');
+if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js', '../lib/private-search.js');
 
 // 1.13.7: the account key and the API address (chrome.storage.sync) are for
 // the extension's own pages and this worker only. By default every content
@@ -360,26 +360,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   // …and in a new incognito/private window. If the browser refuses (the
   // extension is not allowed in Incognito/Private), fall back to a normal
-  // window and say so — the content script shows the user how to enable it.
+  // window and say so — the content script shows the user how to enable it,
+  // with the switch's words from src/lib/browser.js, which it can't load.
+  // The same window and fallback as the rank tracker's (1.17.0,
+  // src/lib/private-search.js).
   if (request.action === 'openIncognitoSearch') {
     const query = (request.query || '').trim();
     if (!query) {
       sendResponse({ ok: false });
       return true;
     }
-    const searchUrl = gscSearchUrl(query, request.gl);
-    chrome.windows.create({ url: searchUrl, incognito: true }, () => {
-      if (chrome.runtime.lastError) {
-        // The words for the switch that allows private windows, from
-        // src/lib/browser.js, which Search Console's content script can't
-        // load itself.
-        chrome.windows.create({ url: searchUrl }, () => {
-          sendResponse({ ok: true, incognito: false, privateSwitches: SBWBrowser.privateSwitches });
-        });
-      } else {
-        sendResponse({ ok: true, incognito: true });
-      }
-    });
+    SBWPrivateSearch.openPrivateWindow(chrome, gscSearchUrl(query, request.gl), SBWBrowser.privateSwitches, sendResponse);
     return true;
   }
 
@@ -1145,12 +1136,9 @@ function isOverlaySearchUrl(url) {
 // A Search Console row's search: the property's country (`gl`, from
 // src/lib/gsc-inject.js propertyCountry) when it has one, and
 // personalisation off, so the results are closer to what the report counts.
+// Built by src/lib/private-search.js (1.17.0), with no language: q, gl, pws=0.
 function gscSearchUrl(query, gl) {
-  const url = new URL('https://www.google.com/search');
-  url.searchParams.set('q', query);
-  if (typeof gl === 'string' && /^[a-z]{2}$/.test(gl)) url.searchParams.set('gl', gl);
-  url.searchParams.set('pws', '0');
-  return url.toString();
+  return SBWPrivateSearch.googleSearchUrl(query, { gl });
 }
 
 // Search Console switches report tabs with history.pushState. The content
@@ -1905,6 +1893,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 //     assigns.
 // `message` is { type: 'ping' | 'connect' | 'status', apiKey? }. 'status' is
 // not answered yet ({ ok: false }), and the site falls back to 'ping'.
+// 1.17.0: or { type: 'openPrivateSearch', engine: 'google' | 'bing', query,
+// gl?, hl? }, the rank tracker's private-window icon.
 function answerSiteMessage(message, sendResponse) {
   if (!message || typeof message !== 'object') {
     sendResponse({ ok: false });
@@ -1923,6 +1913,15 @@ function answerSiteMessage(message, sendResponse) {
       return true;
     }
     startConnect(apiKey, sendResponse);
+    return true;
+  }
+
+  // The rank tracker's keyword in a private window (1.17.0). The address is
+  // built from engine, query, gl and hl alone (src/lib/private-search.js):
+  // { ok: false } and no window for anything else; if the browser refuses a
+  // private window, a normal one and the switch that allows them.
+  if (message.type === 'openPrivateSearch') {
+    SBWPrivateSearch.openSiteSearch(chrome, message, SBWBrowser.privateSwitches, sendResponse);
     return true;
   }
 

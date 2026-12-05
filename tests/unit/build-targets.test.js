@@ -101,7 +101,7 @@ describe('the Edge manifest', () => {
   it('keeps externally_connectable and the Connect bridge', () => {
     expect(m.externally_connectable).toEqual({ matches: ['https://seobandwagon.com/*'] });
     expect(m.content_scripts).toContainEqual({
-      matches: ['https://seobandwagon.com/dashboard/api-keys*', 'https://seobandwagon.com/seo-chrome-extension/welcome*'],
+      matches: ['https://seobandwagon.com/dashboard/api-keys*', 'https://seobandwagon.com/seo-chrome-extension/welcome*', 'https://seobandwagon.com/dashboard/rank-tracker*'],
       js: ['src/content/site-bridge.js'],
       run_at: 'document_start',
       all_frames: false

@@ -17,8 +17,8 @@
 // What this verifies:
 //   1. the Edge build: its manifest, no welcome tab, no "Chrome" on its
 //      options page and popup, and no new-tab or theme settings;
-//   2. the bridge's marker on the API keys and welcome pages, and nowhere
-//      else, not in a frame;
+//   2. the bridge's marker on the API keys, welcome and (1.17.0) rank
+//      tracker pages, and nowhere else, not in a frame;
 //   3. ping, status and connect through the bridge: the worker's answers, a
 //      bad key refused, and (1.13.7) nothing stored until the person clicks
 //      Connect in the extension's own window, which names the account; a new
@@ -27,7 +27,11 @@
 //   4. messages the bridge ignores: wrong flag, no port, from a frame;
 //   5. install warnings (getPermissionWarningsByManifest): the bridge adds
 //      none to the Chrome package, and the Edge one has Chrome's less the new
-//      tab's and `management`'s.
+//      tab's and `management`'s;
+//   6. (1.17.0) the rank tracker's openPrivateSearch through the bridge: a
+//      request that isn't one answers { ok: false } and opens nothing; a
+//      valid one opens Bing's address, built from its fields alone, in a
+//      private window (the window's request is aborted like any other).
 
 import { test, expect, chromium } from '@playwright/test';
 import fs from 'node:fs';
@@ -164,8 +168,8 @@ test('the Edge package: its build, and the Connect bridge (ping, status, connect
 
     const tab = await context.newPage();
 
-    await test.step('the marker: on the API keys and welcome pages, top frame only', async () => {
-      for (const p of ['/dashboard/api-keys/', '/seo-chrome-extension/welcome/?ref=install']) {
+    await test.step('the marker: on the API keys, welcome and (1.17.0) rank tracker pages, top frame only', async () => {
+      for (const p of ['/dashboard/api-keys/', '/seo-chrome-extension/welcome/?ref=install', '/dashboard/rank-tracker/?tracker=1']) {
         await tab.goto(`https://seobandwagon.com${p}`);
         expect(await tab.evaluate(() => document.documentElement.dataset.sbwBridge), p).toBe('1');
       }
@@ -256,6 +260,37 @@ test('the Edge package: its build, and the Connect bridge (ping, status, connect
       await win.locator('#connectNo').click();
       expect(await answer).toEqual({ response: { ok: false, error: 'Declined in the extension' } });
       expect(await storedKey()).toBe(KEY_SAME);
+    });
+
+    await test.step('openPrivateSearch (1.17.0): the rank tracker opens a keyword in a private window, built from its fields alone', async () => {
+      await tab.goto('https://seobandwagon.com/dashboard/rank-tracker/');
+      const ask = (message) => tab.evaluate((m) => window.bridge(m), message);
+      // Not a request: no window, and nothing requested.
+      expect(await ask({ type: 'openPrivateSearch', engine: 'google', query: '   ' })).toEqual({ response: { ok: false } });
+      expect(await ask({ type: 'openPrivateSearch', engine: 'yahoo', query: 'emergency plumber' })).toEqual({ response: { ok: false } });
+      expect(other).toEqual([]);
+
+      // Chromium opens the private window for an extension not allowed in
+      // Incognito, and shows the extension none of it, so the answer is
+      // incognito: true. The route below sees the window's request (and
+      // aborts it, as the resolver would): the address the extension built.
+      const SEARCH = 'https://www.bing.com/search?q=emergency+plumber&cc=us&setlang=en';
+      expect(await ask({ type: 'openPrivateSearch', engine: 'bing', query: ' emergency plumber ', gl: 'us', hl: 'en', url: 'https://evil.example/' }))
+        .toEqual({ response: { ok: true, incognito: true } });
+      await expect.poll(() => other.slice()).toEqual([SEARCH]);
+      other.length = 0;
+
+      // It is private: its page is in a browser context of its own, not the
+      // one the site's tab is in, and the extension's windows don't list it.
+      const cdp = await context.newCDPSession(tab);
+      const { targetInfos } = await cdp.send('Target.getTargets');
+      const own = targetInfos.find((t) => t.type === 'page' && t.url.startsWith('https://seobandwagon.com/dashboard/rank-tracker/'));
+      const opened = targetInfos.filter((t) => t.type === 'page' && t.url === SEARCH);
+      expect(opened).toHaveLength(1);
+      expect(opened[0].browserContextId).not.toBe(own.browserContextId);
+      const seen = await sw.evaluate(() => chrome.windows.getAll({ populate: true }).then((ws) => ws.flatMap((w) => w.tabs.map((t) => t.url || t.pendingUrl))));
+      expect(seen).not.toContain(SEARCH);
+      await cdp.detach();
     });
 
     expect(other).toEqual([]);
