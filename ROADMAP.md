@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.15.3** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.15.3** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -128,6 +128,12 @@ stopped being true at 1.13.0. The dashboard's data categories are set to the
 record and the description is pasted from `docs/CWS-LISTING.md` §2 (owner,
 2026-11-17), once the dashboard allows it: an item in review can't be edited
 (seen 2026-10-27).
+*2026-12-05: the description is fixed. The live listing carries §2's text,
+RANK READING included, and says keyword data sends "the words of your query".
+The categories are not: they still read Location, Web history, User activity
+and Website content, where §5 answers Authentication information, Location,
+Web history and Website content. Tick Authentication information and untick
+User activity.*
 
 **Website, now (no extension version):** Link Building spend scoped to the
 caller (`/api/link-building/results` sums every account's jobs); Connect keeps
@@ -243,7 +249,7 @@ policies, Limited Use and User Data FAQ.
 | Store: the listing, the privacy policy and what the extension does agree | **Not today:** the first two lines below |
 
 Open, before submission F:
-- [ ] Owner, in the dashboard: the live listing (1.13.10, read 2026-11-30) still says the results overlay looks up the domains shown and never the query, and that signed out nothing is sent. It names neither keyword data (1.13.0) nor the AI Overview study (1.13.3), and the published version sends the search for both, after their yes. Its categories read Location, Web history, User activity and Website content. This is "Store listing, now" above, open since 2026-11-17, and the largest gap this review found: paste `docs/CWS-LISTING.md` §2 and set the categories, with or before submission F's texts. Later that day 1.15.0 was published and the description had not changed; §2 describes the rank reading from then (RANK READING, and what a reading sends under PRIVACY), so it is the text to paste, and no upload is needed for it. On 2026-12-01 the owner submitted that description for review ("Submitted the description for review"); at 14:38 UTC the live listing still carried the earlier one. This stays open until the live listing shows RANK READING and the categories are set
+- [ ] Owner, in the dashboard: the live listing (1.13.10, read 2026-11-30) still says the results overlay looks up the domains shown and never the query, and that signed out nothing is sent. It names neither keyword data (1.13.0) nor the AI Overview study (1.13.3), and the published version sends the search for both, after their yes. Its categories read Location, Web history, User activity and Website content. This is "Store listing, now" above, open since 2026-11-17, and the largest gap this review found: paste `docs/CWS-LISTING.md` §2 and set the categories, with or before submission F's texts. Later that day 1.15.0 was published and the description had not changed; §2 describes the rank reading from then (RANK READING, and what a reading sends under PRIVACY), so it is the text to paste, and no upload is needed for it. On 2026-12-01 the owner submitted that description for review ("Submitted the description for review"); at 14:38 UTC the live listing still carried the earlier one. This stays open until the live listing shows RANK READING and the categories are set. *2026-12-05: the live listing shows RANK READING and §2's text; the categories still read Location, Web history, User activity and Website content, so this stays open for the categories alone (tick Authentication information, untick User activity)*
 - [x] Website: seobandwagon.com/privacy shows the rank reading's paragraph (website change `b5c5e8b1`; at 16:06 UTC on 2026-11-30 the live page named 1.11.0 and 1.13.0 only; read again later that day, it names 1.15.0 and what Save sends)
 - [ ] Owner: one real reading saved from the unpacked 1.15.0, and the keyword's row showing "From your Chrome" (`MANUAL_SMOKE_TEST.md` §8). Every test so far ran against a stand-in for the route
 - [x] A patch, 1.15.1 (owner, 2026-11-30: "Yes, build it"): the worker refuses to request a Google search address for any feature. No screen offered a check on a results page, but Link Check's, Hreflang's and Rendering's fetchers took any address, so a page that linked to a Google search got that link requested. Such a link reads "Can't check", as a store link does (`isUncheckable`), "View as"'s User-Agent rule leaves Google's hosts alone (a tab set to another User-Agent and then taken to Google sent it there), and a test fails if a shipped file can request `google.<tld>/search`. Built as the section "1.15.1" below, which also covers a link that redirects to a search
@@ -391,7 +397,7 @@ Moved up on 2026-11-06 so the Edge package can go to Microsoft Edge Add-ons now.
 - [x] On Edge: no new-tab settings, no Neon theme prompt or links, no review prompt or "Rate us" until the listing exists, and no welcome tab or uninstall survey (the site's pages say "Chrome extension")
 - [x] The Connect bridge (vault design, decision 4): a content script on `/dashboard/api-keys*` and `/seo-chrome-extension/welcome*`, top frame, `document_start`; it marks the page `data-sbw-bridge="1"`, takes a window message only from this window and `https://seobandwagon.com` with `sbwBridge: 1` and exactly one port, and answers on the port; the worker answers it with the function that answers `externally_connectable`, which stays in both builds
 - [x] Release attaches both zips: `seo-bw-extension-<version>.zip` (Chrome, the name `store-submit.yml` downloads) and `seo-bw-extension-edge-<version>.zip`
-- [ ] Website (its own session): the messaging tries the bridge first, then `sendMessage(EXTENSION_ID)` (`src/lib/extension/browser-messaging.ts`); the API keys page's button and the welcome and uninstall pages name no browser
+- [x] Website (its own session): the messaging tries the bridge first, then `sendMessage(EXTENSION_ID)` (`src/lib/extension/browser-messaging.ts`); the API keys page's button and the welcome and uninstall pages name no browser (website `9b7722da`, keepkalm/platform#558, 2026-11-06)
 
 ### 1.13.7: Connect asks, and the key stays with the extension (patch; the security audit of 2026-11-09)
 From the source audit of 1.13.6 (vault: Extension_Security_Audit_2026-11, the account-key leads). The planned 1.13.7 and 1.13.8 move up one.
@@ -445,9 +451,11 @@ their place, never the tracker's US desktop position
 (`Extension_vs_DataForSEO_Rank_Readings_2026-11`).
 - [x] A "Rank reading" group in the results panel with a site under Your sites: "Save #N for <site>" or "Save: <site> not in pages 1 to N", per site, on a click only; the position is Collect's exact absolute one (page 1 alone counts), and one that is not exact is not offered (`src/lib/serp-reading.js`; the worker's `peek` adds the open page to Collect's pages without storing it)
 - [x] A listed site that is not in the results says so: "<site> is not in these N results", in the panel and the popup
+
+*2026-12-05: in the store's 1.15.0 the group is hidden until Options › Your sites lists a site (`readingOn()` in `src/overlay/serp-overlay.js`; `ownSites` defaults to empty), and nothing on the results page or in the popup says so. Production holds no reading, and no Save has reached the route. Owner, 2026-12-05: "Just save the entire page of results. Get all the data you can", with no Your sites step; that is being planned as its own release.*
 - [x] Its own consent flow, `rankReading`: off until the person says yes (the group's first-use disclosure, or Options), withdrawable in Options, listed on Your data
 - [x] `saveReading` in `src/lib/api.js` (POST `/api/v1/keywords/readings`, key scope `readings`, 403 shows Reconnect), routed through the worker next to the keyword handlers; a 409 offers "Add to my keywords", then Save again
-- [ ] Website: the route and scope (keepkalm/platform; owner's step to merge), `seobandwagon.com/privacy` and the dashboard's Location answer (the place name), before the store submission
+- [x] Website: the route and scope (keepkalm/platform; owner's step to merge), `seobandwagon.com/privacy` and the dashboard's Location answer (the place name), before the store submission. The route and scope are website `7f83c355` (keepkalm/platform#635; production answers 401 without a key, 2026-12-05), the privacy paragraph is `b5c5e8b1`, and the live listing's categories include Location (read 2026-12-05)
 
 ### 1.15.1: the extension itself never requests a Google search (patch; the review of 2026-11-30)
 Google's spam policies name automated queries, and its terms bar automated
@@ -3379,9 +3387,10 @@ acceptance criteria.
 - **Search Console row actions, account-backed (#67)** — "add this keyword to
   my rank tracker" on the Queries tab and "send this page to my captures" on
   the Pages tab, shown only with an API key connected and data collection on.
-  Needs a site endpoint and a data-use disclosure change. The site's
-  `keywords` scope exists but nothing checks it yet, and there is no
-  `/api/v1/keywords` route; extension keys are minted without `keywords`.
+  Needs a site endpoint and a data-use disclosure change. *2026-12-05: the
+  site has `POST /api/v1/keywords` since 1.13.0 ("Add to my keywords", scope
+  `keywords`, which extension keys carry); the Queries tab's action and the
+  Pages tab's captures action are still unbuilt.*
 - **Keyword difficulty / volume in SERP overlay (#68)** — via DataForSEO
   through the SEO Bandwagon API (the CitationForge backend it once named is
   retired). SEOquake gets this from Semrush.
