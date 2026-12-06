@@ -1,6 +1,11 @@
 # Chrome Web Store listing text — next submission: G (after 1.15.0)
 
 The listing text for the next store submission, kept current with `main`.
+**2026-12-06:** 1.17.0 is published, and §2, §4 and §5 are in the dashboard
+(pasted by the owner and in review). §3's Host permission justification
+field holds at most 1,000 characters, so the field now holds one shortened
+text for `search.google.com` and the bridge: "The Host permission
+justification field as saved (2026-12-06)", under the bridge's paragraph.
 **2026-12-05, later:** 1.17.0 (a rank tracker search in a private window)
 follows 1.16.0. It adds one content-script match on seobandwagon.com, the
 Connect bridge on the rank tracker, so §3 gains the bridge's paragraph
@@ -509,6 +514,20 @@ Store item's (the Edge and Firefox ones), where `externally_connectable`
 needs the ID. The same host as the host permission, so no install warning
 (measured with `getPermissionWarningsByManifest`: the same four with and
 without it).
+
+**The Host permission justification field as saved (2026-12-06).** The field
+holds at most 1,000 characters. Its live text was the `search.google.com`
+paragraph (1.13.8), so the bridge's 753-character paragraph above did not
+fit beside it: the owner's paste stopped at "It reads". Both were shortened
+into this one text (975 characters), which replaced the field and went to
+review with 1.17.0's listing. A later change to either paragraph changes
+this text too, kept within the 1,000:
+
+```text
+search.google.com (1.13.8): adds the extension's Search Console buttons to a Search Console tab already open when the extension was installed or updated, since a content script runs only in pages loaded afterwards and injecting one into an open tab needs the host. It injects only that script and fetches nothing from Search Console. The install warning is unchanged.
+
+seobandwagon.com: on three of its pages only (API keys, welcome, rank tracker), in the top frame, a script marks the page so the site can tell the extension is installed, and relays messages between the site and the extension on a private port: connect, ping, status, and from the rank tracker a request to open a keyword's Google or Bing search in a private window. It accepts messages only from that page and https://seobandwagon.com, reads nothing else and sends nothing anywhere. The extension builds the search address itself and opens it only in a window; nothing is fetched or sent to SEO Bandwagon.
+```
 
 ---
 

@@ -133,6 +133,18 @@ describe('store listing copy', () => {
     expect(privacy).toContain('Signed out, nothing is sent to us.');
   });
 
+  it("the Host permission justification field's text fits its 1,000 characters (2026-12-06)", () => {
+    const field = listing
+      .split('**The Host permission justification field as saved (2026-12-06).**')[1]
+      .split('```text\n')[1]
+      .split('\n```')[0];
+    expect(field.length).toBeGreaterThan(0);
+    expect(field.length).toBeLessThanOrEqual(1000);
+    for (const part of ['search.google.com', 'seobandwagon.com', 'private window', 'sends nothing anywhere']) {
+      expect(field).toContain(part);
+    }
+  });
+
   it('the list detector catches the text that was removed', () => {
     const removed = 'checks each item against the fields for its type (Article, Product, LocalBusiness, Organization, Person, BreadcrumbList, FAQPage, HowTo, Recipe, Event, VideoObject, Review, WebSite, WebPage, JobPosting), showing eligibility.';
     expect(longestList(removed)).toBeGreaterThanOrEqual(5);
