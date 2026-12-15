@@ -651,6 +651,9 @@ with the reasoning behind each:
   consent module maps it to), so the query is declared here, as the visited
   results page's own data, and its related searches and questions under
   Website content: more than one box rather than none. Both boxes were
+  already ticked. From 1.18.0, also the domain of the open tab, on a click
+  of Look up registration in the popup with an account connected, for
+  seobandwagon.com to look up its public registration record; the box was
   already ticked.
 - **User activity — No.**
 - **Website content — Yes.** Extracted metadata of the pages a user chooses

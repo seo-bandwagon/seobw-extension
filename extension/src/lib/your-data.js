@@ -124,6 +124,12 @@
       to: 'seobandwagon.com, into your account'
     },
     {
+      id: 'registration',
+      title: 'Looking up a registration',
+      text: 'When you click Look up registration in the popup: the domain of the tab you have open. seobandwagon.com asks the domain’s registry for its public record and sends it back.',
+      to: 'seobandwagon.com, which asks the domain’s registry'
+    },
+    {
       id: 'key',
       title: 'Your account key',
       text: 'When you connect an account, the key goes to seobandwagon.com to check it. From then on it goes with each request the extension makes to seobandwagon.com, and to no one else.',
@@ -171,6 +177,11 @@
       id: 'readings',
       title: 'Results pages you save',
       text: 'Each page is kept in your account with its search, its date and its place until you delete your account. Combined with pages others save, and without who saved it, it also improves SEO Bandwagon’s ranking data. It is never sold. To have one deleted, write to ' + CONTACT_EMAIL + '.'
+    },
+    {
+      id: 'registrations',
+      title: 'Registration lookups',
+      text: 'Each domain’s public registration record is kept for up to 7 days, to answer later lookups, without who asked.'
     },
     {
       id: 'account-items',

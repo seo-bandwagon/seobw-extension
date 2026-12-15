@@ -890,3 +890,31 @@ describe('1.10.3 — the account on this device', () => {
     expect(store.capture_100.sync).toMatchObject({ status: 'synced', remoteId: 'r1' });
   });
 });
+
+describe('1.18.0: SBW.whois, a domain’s registration', () => {
+  it('asks GET /api/whois/<host>, with the key as every call to the site carries it', async () => {
+    globalThis.fetch.mockResolvedValue(mockResponse(200, { domain: 'example.com', registrar: 'R' }));
+    const res = await SBW.whois('example.com');
+    const [url, init] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('https://seobandwagon.com/api/whois/example.com');
+    expect(init.method).toBe('GET');
+    expect(init.headers.Authorization).toBe('Bearer sbw_default_test');
+    expect(res).toMatchObject({ ok: true, code: 'ok', data: { registrar: 'R' } });
+  });
+
+  it('sends nothing without an account', async () => {
+    globalThis.chrome = mockChrome({ apiKey: '' });
+    const res = await SBW.whois('example.com');
+    expect(res.code).toBe('no_key');
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('its answer does not mark the key valid: the route does not read it', async () => {
+    const store = { capture_100: { url: 'https://example.com/a', sync: { status: 'skipped', error: 'unauthorized' } } };
+    globalThis.chrome = mockChrome({ apiKey: 'sbw_maybe_revoked', localStore: store });
+    globalThis.fetch.mockResolvedValue(mockResponse(200, { domain: 'example.com' }));
+    await SBW.whois('example.com');
+    expect(store.sbwKeyStatus).toBeUndefined();
+    expect(store.capture_100.sync.status).toBe('skipped');
+  });
+});

@@ -132,9 +132,14 @@
   // one, for Connect's check of a key the site hands over before anything is
   // stored. Such a call says nothing about the stored key, so it leaves
   // sbwKeyStatus alone.
+  //
+  // `options.checksKey: false` (1.18.0) is for a route that answers without
+  // reading the key (GET /api/whois/:domain): its 200 says nothing about the
+  // key either, so it does not mark the key valid.
   async function sbwFetch(path, options = {}) {
     const { method = 'GET', body, query, timeoutMs = 15000 } = options;
     const candidate = typeof options.apiKey === 'string';
+    const checksKey = options.checksKey !== false;
 
     let settings;
     try {
@@ -174,7 +179,7 @@
     }
 
     if (res.ok) {
-      if (settings.apiKey && !candidate) await noteKeyValid();
+      if (settings.apiKey && !candidate && checksKey) await noteKeyValid();
       return { ok: true, status: res.status, data, retryAfter: null, code: 'ok' };
     }
 
@@ -342,6 +347,17 @@
   async function serpMetrics(results) {
     if (!(await hasApiKey())) return noKeyResult();
     return sbwFetch('/v1/serp/metrics', { method: 'POST', body: { results } });
+  }
+
+  // 1.18.0: a domain's registration (GET /api/whois/:domain), for the
+  // popup's Registration section, on a click. The site looks it up itself
+  // (RDAP, then WHOIS on port 43), with no paid data call; the route is
+  // public and does not read the key (checksKey: false). `host` is the tab's
+  // host minus www. (SBWRegistration.hostFor); the site finds the registered
+  // domain. Asked only with an account connected, like the calls above.
+  async function whois(host) {
+    if (!(await hasApiKey())) return noKeyResult();
+    return sbwFetch('/whois/' + encodeURIComponent(host), { checksKey: false });
   }
 
   // 1.13.0: keyword data for a Google search (POST /api/v1/keywords/metrics,
@@ -777,6 +793,7 @@
     progress,
     quickBatch,
     serpMetrics,
+    whois,
     keywordMetrics,
     addKeyword,
     savePage,
