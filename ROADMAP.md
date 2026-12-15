@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.18.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.18.1** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -605,6 +605,19 @@ Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
 
 ---
+
+## Changelog — v1.18.1 (2026-12-15)
+
+Registration records are kept for good. seobandwagon.com keeps each domain's
+registration record and every change to it, for a domain intelligence product
+(owner, 2026-12-15: "So keep it as long as possible and we will use it to build
+our domain intelligence product"), where 1.18.0's Your data said up to 7 days.
+
+- **Your data**: the Registration lookups row now reads "Each domain’s public
+  registration record is kept, with every change to it, to answer later
+  lookups and to build a history of the domain. Who asked is not kept."
+  (`src/lib/your-data.js`). Nothing else changes: the click row, what is sent
+  and when are 1.18.0's.
 
 ## Changelog — v1.18.0 (2026-12-14)
 
