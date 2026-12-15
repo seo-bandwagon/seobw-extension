@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.17.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.18.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -605,6 +605,35 @@ Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
 
 ---
+
+## Changelog — v1.18.0 (2026-12-14)
+
+A domain's registration, in the popup. SEO Bandwagon now looks registrations
+up itself (RDAP, then WHOIS on port 43) instead of buying them from
+DataForSEO, and the extension shows them.
+
+- **The section** (`src/popup/registration.js`, `SBWRegistrationUI`):
+  REGISTRATION under All checks, after Structured Data (falling back to
+  Technical), before Link Check. A tab with no domain (localhost, an IP
+  address, a browser page) gets none.
+- **On a click only, with an account.** Look up registration sends the
+  tab's host minus `www.` (`SBWRegistration.hostFor`) to `GET
+  /api/whois/:domain` (`SBW.whois`); the site finds the registered domain.
+  No account: a line saying to connect one, no button, nothing sent.
+- **What it shows**: registrar, registered (with the age), expires, updated,
+  name servers, status codes and the source (RDAP or WHOIS). A field the
+  registry did not give reads "Not given"; updated, name servers and status
+  are left out when absent, which is how the site's answer before its
+  change reads (registrar, created, expires, age). Not registered, no
+  record, a rate limit and no answer each have their own line; the last
+  three offer Try again.
+- **The model** (`src/lib/registration.js`, pure): both answer shapes, and
+  every line of copy the section shows.
+- **`sbwFetch(..., { checksKey: false })`**: the whois route is public and
+  does not read the key, so its 200 no longer marks a revoked key valid.
+- **Your data**: a click row and a kept row (each record up to 7 days,
+  without who asked).
+- **Sent:** the open tab's domain, to seobandwagon.com, on the click.
 
 ## Changelog — v1.17.0 (2026-12-05)
 

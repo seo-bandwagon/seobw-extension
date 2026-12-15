@@ -570,12 +570,15 @@ function renderResults(data) {
   // and inserts itself right after Hreflang, falling back the same way
   // (src/popup/render-check.js). Structured Data mounts next and inserts
   // itself right after Rendering, falling back through the same chain
-  // (src/popup/structured-data.js). Link Check appends, so it ends up last.
+  // (src/popup/structured-data.js). Registration (1.18.0) inserts itself
+  // right after Structured Data, falling back to Technical
+  // (src/popup/registration.js). Link Check appends, so it ends up last.
   const checksBody = document.getElementById('allChecksBody');
   globalThis.SBWIndexabilityUI?.mount(checksBody, data);
   globalThis.SBWHreflangUI?.mount(checksBody, data);
   globalThis.SBWRenderCheckUI?.mount(checksBody, data);
   globalThis.SBWSchemaUI?.mount(checksBody, data);
+  globalThis.SBWRegistrationUI?.mount(checksBody, data);
   globalThis.SBWLinkCheckUI?.mount(checksBody, data);
   // TOOLS row (Task 7, item C): inserts itself as its container's first
   // child; since 1.14.0 that container is the row under the actions.

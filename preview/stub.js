@@ -886,6 +886,16 @@ function installSbwStubs() {
   // themed panel agrees with what the rest of the preview is pretending.
   SBW.hasApiKey = () => delay(PREVIEW_STATE !== 'signed-out' && PREVIEW_STATE !== 'key-missing', 0);
   SBW.isDataCollectionEnabled = () => delay(PREVIEW_STATE !== 'collection-off', 0);
+  // The popup's Registration section (1.18.0): Look up registration answers
+  // the site's own lookup, in the shape it has since its December 2026 change.
+  SBW.whois = (host) => delay({
+    ok: true, status: 200, code: 'ok',
+    data: {
+      domain: host, registrar: 'NameCheap, Inc.', createdDate: '2010-03-17', expiresDate: '2027-03-17',
+      updatedDate: '2026-02-15', age: '16y 8m', nameServers: ['dns1.registrar-servers.com', 'dns2.registrar-servers.com'],
+      status: ['client transfer prohibited'], source: 'rdap', fetchedAt: '2026-12-14T12:00:00.000Z'
+    }
+  }, 500);
   // Page history (popup.js's loadDomainHistory, `domain-history` state):
   // every other state gets an empty/never-seen response so the strip reads
   // "no earlier captures" without touching real network stubs.
