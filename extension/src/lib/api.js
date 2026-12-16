@@ -351,10 +351,14 @@
 
   // 1.18.0: a domain's registration (GET /api/whois/:domain), for the
   // popup's Registration section, on a click. The site looks it up itself
-  // (RDAP, then WHOIS on port 43), with no paid data call; the route is
-  // public and does not read the key (checksKey: false). `host` is the tab's
-  // host minus www. (SBWRegistration.hostFor); the site finds the registered
-  // domain. Asked only with an account connected, like the calls above.
+  // (RDAP, then WHOIS on port 43), with no paid data call. Since the site's
+  // change of 2026-12-16 the route answers only an account: the key is read,
+  // and a revoked one gets a 401, which marks it invalid as anywhere else.
+  // Before that change the route was public and its 200 said nothing about
+  // the key, so a 200 still does not mark it valid (checksKey: false).
+  // `host` is the tab's host minus www. (SBWRegistration.hostFor); the site
+  // finds the registered domain. Asked only with an account connected, like
+  // the calls above.
   async function whois(host) {
     if (!(await hasApiKey())) return noKeyResult();
     return sbwFetch('/whois/' + encodeURIComponent(host), { checksKey: false });

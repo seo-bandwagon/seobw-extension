@@ -154,6 +154,8 @@
         return `<div class="ix-empty">${muted(C.idle(host))}${button(C.button)}</div>`;
       case 'no_key':
         return `<div class="ix-empty">${muted(C.noKey)}</div>`;
+      case 'refused':
+        return `<div class="ix-empty">${muted(C.refused)}</div>`;
       case 'loading':
         return `<div class="ix-empty">${muted(C.loading(host))}</div>`;
       case 'found':

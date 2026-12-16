@@ -86,6 +86,8 @@
   function fromResponse(res, asked) {
     if (!res || typeof res !== 'object') return { kind: 'error' };
     if (res.code === 'no_key') return { kind: 'no_key' };
+    // 1.18.1: the site answers only an account (a 401 for a revoked key).
+    if (res.code === 'unauthorized') return { kind: 'refused' };
     if (res.code === 'rate_limited') return { kind: 'rate_limited', retryAfter: Number(res.retryAfter) || 60 };
     const d = res.data;
     if (!res.ok || !d || typeof d !== 'object') return { kind: 'error' };
@@ -141,6 +143,7 @@
       return 'Sends ' + host + ' to seobandwagon.com, which asks the domain’s registry for its public record.';
     },
     noKey: 'Connect a free SEO Bandwagon account in Settings to look up this domain’s registration.',
+    refused: 'Your key was refused. Reconnect in Settings to look up this domain’s registration.',
     loading: function (host) {
       return 'Looking up ' + host + '…';
     },

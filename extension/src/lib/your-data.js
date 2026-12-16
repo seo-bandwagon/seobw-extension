@@ -181,7 +181,7 @@
     {
       id: 'registrations',
       title: 'Registration lookups',
-      text: 'Each domain’s public registration record is kept for up to 7 days, to answer later lookups, without who asked.'
+      text: 'Each domain’s public registration record is kept, with every change to it, to answer later lookups and to build a history of the domain. Who asked is not kept.'
     },
     {
       id: 'account-items',
