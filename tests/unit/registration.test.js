@@ -114,6 +114,7 @@ describe('fromResponse: the site before its change (the endpoint not live yet)',
 describe('fromResponse: no answer', () => {
   it('no account, rate limit, network, a 404 page, junk', () => {
     expect(R.fromResponse({ ok: false, status: 0, data: null, retryAfter: null, code: 'no_key' })).toEqual({ kind: 'no_key' });
+    expect(R.fromResponse({ ok: false, status: 401, data: { error: 'Sign in' }, retryAfter: null, code: 'unauthorized' })).toEqual({ kind: 'refused' });
     expect(R.fromResponse({ ok: false, status: 429, data: null, retryAfter: 42, code: 'rate_limited' })).toEqual({ kind: 'rate_limited', retryAfter: 42 });
     expect(R.fromResponse({ ok: false, status: 0, data: null, retryAfter: null, code: 'network' })).toEqual({ kind: 'error' });
     expect(R.fromResponse({ ok: false, status: 404, data: null, retryAfter: null, code: 'error' })).toEqual({ kind: 'error' });
@@ -239,6 +240,14 @@ describe('the Registration section in the popup', () => {
     whois.mockResolvedValueOnce(ok(NEW_ANSWER));
     await click(sec);
     expect(sec.textContent).toContain('NameCheap, Inc.');
+  });
+
+  it('a refused key says to reconnect, with no button', async () => {
+    setup({ answer: { ok: false, status: 401, data: null, retryAfter: null, code: 'unauthorized' } });
+    const sec = await mount();
+    await click(sec);
+    expect(sec.textContent).toContain('Your key was refused. Reconnect in Settings');
+    expect(sec.querySelector('[data-rg-act="lookup"]')).toBeNull();
   });
 
   it('a rate limit says how long to wait', async () => {
