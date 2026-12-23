@@ -299,9 +299,10 @@ describe('no shipped file can slip past the guards', () => {
     .map((path) => relative(EXTENSION, path))
     .sort();
 
-  it('only four files call fetch at all', () => {
+  it('only five files call fetch at all', () => {
     expect(callers).toEqual([
       'src/background/service-worker.js', // ownFetch, for Link Check, Hreflang and Rendering
+      'src/content/bing-ai.js',           // a blob: file Bing's page already made
       'src/lib/api.js',                   // seobandwagon.com only (tests/unit/api.test.js)
       'src/lib/fullpage-capture.js',      // a data: URL of the screenshot it just took
       'src/lib/serp-page-check.js'        // Analyze on Google, behind fetchable()
@@ -324,6 +325,15 @@ describe('no shipped file can slip past the guards', () => {
     const src = code(join(EXTENSION, 'src/lib/fullpage-capture.js'));
     expect(rawFetches(src)).toBe(1);
     expect(src).toMatch(/fetch\(dataUrl\)/);
+  });
+
+  it('the Bing script\'s fetch reads a blob: file the page made, never an address', () => {
+    const src = code(join(EXTENSION, 'src/content/bing-ai.js'));
+    expect(rawFetches(src)).toBe(1);
+    expect(src).toMatch(/read: \(url\) => fetch\(url\)/);
+    expect(src).toMatch(/link\.href\.startsWith\('blob:'\)/);
+    expect((src.match(/deps\.read\(/g) || [])).toEqual(['deps.read(']);
+    expect(src.indexOf("startsWith('blob:')")).toBeLessThan(src.indexOf('deps.read('));
   });
 
   it('the worker installs the block rule when it starts, and waits for it before a request', () => {

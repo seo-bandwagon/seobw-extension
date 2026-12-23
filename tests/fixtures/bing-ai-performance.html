@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Made up: a page that hands over CSV files the way Bing's AI Performance
+     page did on 2026-12-23 (a text/csv blob, then a click on an attached link
+     with a file name), and changes pages without loading one. No figure or
+     site here is real. -->
+<html lang="en"><head><meta charset="utf-8"><title>AI Performance - Bing Webmaster Tools</title></head>
+<body>
+<nav><button id="toHome">Home</button> <button id="toAi">AI Performance</button></nav>
+<main><h1>AI Performance</h1>
+<button id="days">Download</button> <button id="searches">Download all searches</button> <button id="pages">Download all pages</button> <button id="renamed">Download renamed</button>
+</main>
+<script>
+  const FILES = {
+    days: ['AIPerformanceOverviewStats', '"Date","Citations","Cited Pages"\n"12/1/2026 12:00:00 AM","3","2"\n"12/2/2026 12:00:00 AM","5","1"\n'],
+    searches: ['AISearchQueriesReport', '"Grounding Query","Intent","Topic","Citations","Citation Share"\n"garden shed ideas","Informational","Gardens","4","12%"\n'],
+    pages: ['AIPageStatsReport', '"Page","Citations"\n"https://example.com/sheds","4"\n'],
+    renamed: ['SomethingNew', '"A","B"\n"1","2"\n']
+  };
+  for (const id of Object.keys(FILES)) {
+    document.getElementById(id).addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([FILES[id][1]], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `example.com_${FILES[id][0]}_12_23_2026.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+  document.getElementById('toHome').addEventListener('click', () => history.pushState({}, '', '/webmasters/home'));
+  document.getElementById('toAi').addEventListener('click', () => history.pushState({}, '', '/webmasters/aiperformance?siteUrl=https://example.com/'));
+</script>
+</body></html>
