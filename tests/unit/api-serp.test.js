@@ -172,3 +172,25 @@ describe('SBW.savePage (1.16.0)', () => {
     expect(await SBW.savePage(body)).toMatchObject({ ok: false, code: 'rate_limited', retryAfter: 12 });
   });
 });
+
+describe('SBW.saveBingAiFile', () => {
+  const body = { text: '"Page","Citations"', site: 'example.com', fileName: 'example.com_AIPageStatsReport_12_23_2026.csv', period: { preset: '7d' } };
+
+  it('posts the one file to /v1/bing/ai-reports with the key', async () => {
+    chromeWith({ local: { sbwKeyStatus: 'valid' } });
+    globalThis.fetch.mockResolvedValue({ ok: true, status: 201, json: async () => ({ status: 'saved' }), headers: { get: () => null } });
+    expect(await SBW.saveBingAiFile(body)).toMatchObject({ ok: true, status: 201 });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('https://seobandwagon.com/api/v1/bing/ai-reports');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer sbw_test');
+    expect(JSON.parse(init.body)).toEqual(body);
+  });
+
+  it('sends nothing without a key', async () => {
+    chromeWith({ apiKey: '' });
+    expect(await SBW.saveBingAiFile(body)).toMatchObject({ code: 'no_key' });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+});

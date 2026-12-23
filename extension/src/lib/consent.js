@@ -114,6 +114,17 @@
       firefox: ['searchTerms', 'browsingActivity', 'websiteContent'],
       acceptedBy: 'action',
       version: 1
+    },
+    // Files from Bing's AI Performance report: a CSV the person downloaded on
+    // Bing Webmaster Tools, sent only when they click Save in the panel there.
+    // Its own yes, in its own Options card, which also asks for bing.com.
+    bingAiFiles: {
+      title: 'Save Bing AI files to your account?',
+      sends: 'When you click Save on a file you downloaded from the AI Performance page of Bing Webmaster Tools, with an account connected: that file, its name, the site it is for and the dates it covers. The file lists how often Bing’s AI answers cited the site by day, by page or by search. Never a file you did not click Save on, never anything else on Bing’s pages, and never a request to Bing.',
+      why: 'So your AI Search page can show Bing’s AI citations for your sites.',
+      firefox: ['websiteContent'],
+      acceptedBy: 'action',
+      version: 1
     }
   };
 

@@ -42,6 +42,7 @@
     'citations_tab',  // the popup's Citations tab
     'side_panel',     // the Citations / Link Building side panel
     'serp_overlay',   // "Connect your account" under a Google result
+    'bing_panel',     // the panel on Bing's AI Performance page
     'new_tab',        // the new tab page's account cards
     'about',          // the popup's About & credits (1.13.8: support)
     'your_data',      // the extension's Your data page (1.14.0)

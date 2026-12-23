@@ -393,6 +393,16 @@
     return sbwFetch('/v1/serp/pages', { method: 'POST', body });
   }
 
+  // Save on a file from Bing's AI Performance page (POST
+  // /api/v1/bing/ai-reports, scope `bing-ai`; a key minted before it answers
+  // 403 'forbidden'). `body` is the one SBWBingFiles.body() built. The caller
+  // (src/lib/bing-files-service.js) has already asked the consent module (flow
+  // `bingAiFiles`), and only a click on Save gets here.
+  async function saveBingAiFile(body) {
+    if (!(await hasApiKey())) return noKeyResult();
+    return sbwFetch('/v1/bing/ai-reports', { method: 'POST', body, timeoutMs: 30000 });
+  }
+
   // 1.13.3: the AI Overview study (scope `study`; a key minted before it
   // answers 403 'insufficient_scope', which sbwFetch reports as 'forbidden').
   // The study answers an error as { error: '<code>' } in `data`, and its
@@ -801,6 +811,7 @@
     keywordMetrics,
     addKeyword,
     savePage,
+    saveBingAiFile,
     aioStudyToday,
     aioStudySend,
     aioStudyStop,

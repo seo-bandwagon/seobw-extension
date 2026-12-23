@@ -257,3 +257,25 @@ describe('saving results pages (1.15.0, the whole page 1.16.0): their own yes, w
     expect(request).toHaveBeenCalledWith({ data_collection: ['searchTerms', 'websiteContent'] });
   });
 });
+
+describe('Bing AI files: its own yes, and only a file the person clicks Save on', () => {
+  it('is website content, accepted by an action, with no switch beside it', () => {
+    expect(C.FLOWS.bingAiFiles).toMatchObject({ firefox: ['websiteContent'], acceptedBy: 'action', version: 1 });
+    expect(C.FLOWS.bingAiFiles.chromeSwitch).toBeUndefined();
+  });
+
+  it('says what goes, and what never does', () => {
+    const { sends } = C.FLOWS.bingAiFiles;
+    expect(sends).toMatch(/When you click Save on a file you downloaded from the AI Performance page/);
+    expect(sends).toMatch(/that file, its name, the site it is for and the dates it covers/);
+    expect(sends).toMatch(/Never a file you did not click Save on, never anything else on Bing’s pages, and never a request to Bing\.$/);
+  });
+
+  it('nothing until the yes, and nothing after it is taken back', async () => {
+    expect(await C.check('bingAiFiles')).toEqual({ ok: false, reason: 'not_accepted' });
+    await C.accept('bingAiFiles');
+    expect(await C.check('bingAiFiles')).toEqual({ ok: true });
+    await C.withdraw('bingAiFiles');
+    expect(await C.check('bingAiFiles')).toEqual({ ok: false, reason: 'not_accepted' });
+  });
+});

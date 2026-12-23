@@ -82,7 +82,8 @@
     serpFigures: { kind: 'consent', label: 'Send result addresses and show figures' },
     keywordData: { kind: 'consent', label: 'Send my searches for keyword data' },
     rankReading: { kind: 'consent', label: 'Save results pages to my account' },
-    aioStudy: { kind: 'consent', label: 'Study sends (invited testers only)' }
+    aioStudy: { kind: 'consent', label: 'Study sends (invited testers only)' },
+    bingAiFiles: { kind: 'consent', label: 'Save Bing AI files to my account' }
   };
 
   const TO = {
@@ -90,7 +91,8 @@
     serpFigures: 'seobandwagon.com, which looks the figures up with DataForSEO',
     keywordData: 'seobandwagon.com, which looks the figures up with DataForSEO',
     rankReading: 'seobandwagon.com, into your account',
-    aioStudy: 'seobandwagon.com, to the study, apart from your account'
+    aioStudy: 'seobandwagon.com, to the study, apart from your account',
+    bingAiFiles: 'seobandwagon.com, into your account'
   };
 
   /** One row per consent flow: `{ name, title, sends, why, to, switch }`. */
@@ -177,6 +179,11 @@
       id: 'readings',
       title: 'Results pages you save',
       text: 'Each page is kept in your account with its search, its date and its place until you delete your account. Combined with pages others save, and without who saved it, it also improves SEO Bandwagon’s ranking data. It is never sold. To have one deleted, write to ' + CONTACT_EMAIL + '.'
+    },
+    {
+      id: 'bing-files',
+      title: 'Bing AI files you save',
+      text: 'Each file is kept in your account, seen only by your account, until you remove it on the AI Search page or your account is deleted.'
     },
     {
       id: 'registrations',
