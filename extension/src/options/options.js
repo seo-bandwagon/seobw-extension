@@ -189,6 +189,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initNewTab();
   initGoogleResults();
   initAioStudyConsent();
+  initBingAi();
   initReport();
 });
 
@@ -379,6 +380,23 @@ function initAioStudyConsent() {
   });
   paint();
   if (location.hash === '#aio-study') section.scrollIntoView();
+}
+
+/* Bing AI files: the one card whose yes also asks the browser for a site,
+   bing.com (src/lib/bing-access.js). The panel on Bing lands on #bing-ai. */
+async function initBingAi() {
+  const paint = await SBWBingAccess.bindCard(document, {
+    access: SBWBingAccess.create({ chrome, consent: SBWConsent }),
+    hasKey: () => SBW.hasApiKey(),
+    available: SBWBrowser.bingFiles
+  });
+  // Turned on or off elsewhere: the Your data page, the extension's details page.
+  chrome.storage.onChanged.addListener((changes) => {
+    if (SBWConsent.STORAGE_KEY in changes || 'apiKey' in changes) paint();
+  });
+  chrome.permissions.onAdded.addListener(paint);
+  chrome.permissions.onRemoved.addListener(paint);
+  if (location.hash === '#bing-ai') document.getElementById('bing-ai').scrollIntoView();
 }
 
 /* New tab (1.9.5): which page a new tab opens, saved on change. A build

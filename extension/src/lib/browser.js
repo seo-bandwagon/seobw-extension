@@ -6,8 +6,8 @@
 // switch that lets an extension into one, the store pages no extension may
 // read, the default shortcut, the utm_source on links to seobandwagon.com,
 // the name of seobandwagon.com's Connect button the options page points to,
-// and which Chrome-only parts ship (the new tab with its Neon themes, the
-// welcome and uninstall pages on the site). Every user-facing string that
+// and which Chrome-only parts ship (the new tab with its Neon themes, saving
+// Bing AI files, the welcome and uninstall pages on the site). Every user-facing string that
 // would name a browser or a store reads it from here, so the Edge package
 // names no other browser (Microsoft Edge Add-ons policy 1.1.2).
 //
@@ -54,6 +54,7 @@
     "utmSource": "chrome_extension",
     "connectButton": "Connect Chrome extension",
     "newTab": true,
+    "bingFiles": true,
     "sitePages": true
   };
   // END TARGET VALUES
@@ -93,6 +94,7 @@
       utmSource: v.utmSource,
       connectButton: v.connectButton,
       newTab: v.newTab,
+      bingFiles: v.bingFiles,
       sitePages: v.sitePages,
       isStorePage,
       withValues: make

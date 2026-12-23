@@ -27,6 +27,7 @@ export default {
     utmSource: 'chrome_extension',
     connectButton: 'Connect Chrome extension',
     newTab: true,
+    bingFiles: true,
     sitePages: true
   }
 };

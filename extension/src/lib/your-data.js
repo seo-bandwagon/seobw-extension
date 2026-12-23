@@ -98,7 +98,11 @@
   /** One row per consent flow: `{ name, title, sends, why, to, switch }`. */
   function flowRows() {
     if (!consent || !consent.FLOWS) return [];
-    return Object.keys(consent.FLOWS).map(function (name) {
+    const browser = globalThis.SBWBrowser;
+    return Object.keys(consent.FLOWS).filter(function (name) {
+      // Saving Bing AI files is not in every package (src/lib/browser.js).
+      return name !== 'bingAiFiles' || !browser || browser.bingFiles;
+    }).map(function (name) {
       const f = consent.FLOWS[name];
       return {
         name: name,

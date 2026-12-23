@@ -151,6 +151,8 @@ export default {
     // Edge, Settings names it without the browser.
     connectButton: 'Connect extension',
     newTab: false,
+    // Saving files from Bing Webmaster Tools: not tried in this browser yet.
+    bingFiles: false,
     // seobandwagon.com's welcome page and uninstall survey both say "Chrome
     // extension", so the Firefox build opens neither (as on Edge).
     sitePages: false
