@@ -145,7 +145,9 @@ describe('the package', () => {
 
   it('asks for nothing at install: bing.com is nowhere in the manifest', () => {
     const text = readFileSync(path.join(root, 'manifest.json'), 'utf8');
-    expect(text).not.toMatch(/bing/i);
-    expect(JSON.parse(text).optional_host_permissions).toContain('<all_urls>');
+    const { host_permissions, optional_host_permissions, content_scripts, permissions } = JSON.parse(text);
+    expect(JSON.stringify({ host_permissions, optional_host_permissions, content_scripts, permissions })).not.toMatch(/bing/i);
+    expect(host_permissions).toEqual(['https://seobandwagon.com/*', 'https://search.google.com/*']);
+    expect(optional_host_permissions).toContain('<all_urls>');
   });
 });

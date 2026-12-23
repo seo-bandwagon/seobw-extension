@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.18.1** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.19.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -603,6 +603,32 @@ Overview's sources on a results page a person opened, shown with GEO and saved
 by the AI Overview reading. AI visibility across ChatGPT, Perplexity and
 Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
+
+---
+
+## Changelog — v1.19.0 (2026-12-23)
+
+Save Bing AI files to your account. Bing Webmaster Tools' AI Performance page
+says how often Copilot and Bing's AI answers cite a site, and only lets a
+person download it. This release saves that file to the AI Search page with
+one click. It merges after the feature opens to every account on
+seobandwagon.com; if the number is taken by then, it takes the next free minor
+and the planned releases move up.
+
+- **Settings › Bing AI Performance**: off until its button is clicked, which
+  asks the browser for bing.com and records the yes (`src/lib/bing-access.js`,
+  flow `bingAiFiles` in `src/lib/consent.js`). Turning it off gives bing.com
+  back, unless all sites are allowed. The Your data switch does the same.
+- **The panel** (`src/content/bing-ai.js`): after the person's own click on
+  Download or Download all, one row per file with its site, a choice of dates
+  for the two files that carry none, Save, and the site's answer. It reads the
+  file the page already made and leaves the download alone.
+- **The send**: one `POST /api/v1/bing/ai-reports` per click, from the worker,
+  with the key and the yes checked then (`src/lib/bing-files-service.js`).
+- **Tests**: `bing-files`, `bing-files-service`, `bing-access`,
+  `options-bing-ai`, `bing-ai-panel`, and `tests/e2e/bing-ai.spec.mjs` in a
+  real browser with a made-up page at Bing's address.
+- Chrome package only. No manifest permission, host or content script changes.
 
 ---
 

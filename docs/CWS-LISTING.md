@@ -324,7 +324,10 @@ injection into another tab: when the extension is installed or updated, the
 Search Console script below is added to Search Console tabs that were already
 open, since the browser gives a script only to pages that load after an
 install; it is the same script the Search Console match runs, and adds the
-same buttons.
+same buttons. From 1.19.0, only after you turn on Bing AI files in Settings
+and allow bing.com, a script runs on Bing Webmaster Tools: when you download a
+CSV file from its AI Performance page, it offers to save that file to your
+account. It is removed when you turn that off.
 
 **`sidePanel`** — powers the Link Building and Citations side panel.
 
@@ -400,7 +403,10 @@ panel's Page checks or the popup opened by "Analyze linked page", or (from
 Analyze click on a Google results page opens: from 1.12.0 Analyze fetches
 the result's page, and its site's robots.txt and llms.txt, from the user's
 browser without cookies (1.10.2 to 1.11.0 opened it in a background tab),
-which Chrome allows only with this access. The
+which Chrome allows only with this access. From 1.19.0 one site under it,
+`https://www.bing.com/*`, is asked for on its own when you click "Save Bing AI
+files to my account" in Settings, beside the words that say what is sent
+(`bingAiFiles` in `src/lib/consent.js`), not the text below. The
 consent text shown at request time, verbatim
 (`ALL_URLS_REASON` in `src/lib/perms.js`):
 
@@ -688,7 +694,12 @@ with the reasoning behind each:
   country and language, the capture time and the extension version, with no
   figures, no keyword data and no "Your site" marks. It goes to the study,
   kept apart from the account: not into its captures, history or keyword
-  data.
+  data. From 1.19.0, after the user turns on Bing AI files in Settings, on a
+  click of Save in the panel on Bing Webmaster Tools' AI Performance page:
+  the CSV file the user just downloaded there (how often Bing's AI answers
+  cited their site, by day, by page or by search), with its name, the site
+  and the dates it covers, into their account. Never a file without that
+  click, never anything else on Bing's pages, and never a request to Bing.
 
 Proof screenshots are saved to the user's own device as a download (JPEG for
 a full page from 1.7.8, PNG for the visible area); the extension never uploads
