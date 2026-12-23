@@ -98,7 +98,7 @@ describe('the pages use it', () => {
   });
 
   it('Your data: the switch asks for bing.com, and a yes without it reads Off', async () => {
-    document.body.innerHTML = read('extension/src/your-data/your-data.html').replace(/<script[^]*?<\/script>/g, '');
+    document.body.innerHTML = read('extension/src/your-data/your-data.html'); // scripts set this way never run
     let origins = [];
     const local = { sbwConsent: { bingAiFiles: { acceptedAt: '2026-12-23T00:00:00.000Z', version: 1 } } };
     const request = vi.fn(async (p) => { origins = p.origins; return true; });
