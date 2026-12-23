@@ -327,7 +327,8 @@ install; it is the same script the Search Console match runs, and adds the
 same buttons. From 1.19.0, only after you turn on Bing AI files in Settings
 and allow bing.com, a script runs on Bing Webmaster Tools: when you download a
 CSV file from its AI Performance page, it offers to save that file to your
-account. It is removed when you turn that off.
+account. When you turn that off, it stops in pages already open and is not
+added to any other.
 
 **`sidePanel`** — powers the Link Building and Citations side panel.
 

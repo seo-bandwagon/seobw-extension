@@ -35,14 +35,16 @@
   });
   const NAME = /^(.+)_([a-z]+)_\d{1,2}_\d{1,2}_\d{4}(?: ?\(\d+\))?\.csv$/i;
 
-  function isReportPage(url) {
+  function pathOnBing(url) {
     try {
       const u = new URL(url);
-      return u.protocol === 'https:' && u.host === HOST && u.pathname.replace(/\/$/, '') === PAGE;
+      return u.protocol === 'https:' && u.host === HOST ? u.pathname : '';
     } catch (e) {
-      return false;
+      return '';
     }
   }
+  const isReportPage = (url) => pathOnBing(url).replace(/\/$/, '') === PAGE;
+  const isWebmasterTools = (url) => pathOnBing(url).startsWith('/webmasters/');
 
   /** A bare host, lowercase, without "www."; null for anything else. */
   function siteOf(raw) {
@@ -113,5 +115,5 @@
     return error('error');
   }
 
-  return { FLOW, MAX_BYTES, PAGE, PRESETS, isReportPage, siteOf, readName, periodOf, body, saveResult };
+  return { FLOW, MAX_BYTES, PAGE, PRESETS, isReportPage, isWebmasterTools, siteOf, readName, periodOf, body, saveResult };
 });

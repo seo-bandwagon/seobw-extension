@@ -70,7 +70,8 @@
    * deps: doc, files (SBWBingFiles), href() the address now, alive() false
    * once the extension was updated or removed, isTrusted(event), today() as
    * YYYY-MM-DD, read(url) → Promise<Blob>, send(message) → Promise<answer>.
-   * Answers stop().
+   * Answers stop(), with stop.listening(false) to notice no more downloads
+   * and leave an open panel to say why.
    */
   function start(deps) {
     const { doc, files: F } = deps;
@@ -149,17 +150,20 @@
       show(row, 'ask', '', [save]);
       row.body.replaceChildren();
       if (row.kind !== 'days') {
+        const had = row.period; // chosen before going to connect or to Settings
         const days = el('div', { class: 'days' });
         const from = el('input', { type: 'date', max: latestDay() });
         const to = el('input', { type: 'date', max: latestDay() });
         const custom = () => { row.period = { from: from.value, to: to.value }; enough(); };
+        const typed = !!had && !had.preset;
+        if (typed) { from.value = had.from; to.value = had.to; }
         from.addEventListener('input', custom);
         to.addEventListener('input', custom);
         days.append(el('label', null, 'From', from), el('label', null, 'to', to));
         const picks = [];
-        const pick = (text, chosen) => {
+        const pick = (text, pressed, chosen) => {
           const b = el('button', {
-            type: 'button', 'aria-pressed': 'false', onclick: () => {
+            type: 'button', 'aria-pressed': String(pressed), onclick: () => {
               picks.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
               chosen();
               enough();
@@ -169,9 +173,9 @@
           return b;
         };
         const periods = el('div', { class: 'periods', role: 'group', 'aria-label': 'Which dates does this file cover?' },
-          ...PERIODS.map(([preset, text]) => pick(text, () => { days.style.display = 'none'; row.period = { preset }; })),
-          pick('Custom', () => { days.style.display = ''; custom(); }));
-        days.style.display = 'none';
+          ...PERIODS.map(([preset, text]) => pick(text, !!had && had.preset === preset, () => { days.style.display = 'none'; row.period = { preset }; })),
+          pick('Custom', typed, () => { days.style.display = ''; custom(); }));
+        days.style.display = typed ? '' : 'none';
         row.body.append(el('p', { class: 'ask' }, 'Which dates does this file cover?'), periods, days);
       }
       enough();
@@ -194,10 +198,14 @@
         return show(row, 'done', `Saved. ${n.toLocaleString()} ${n === 1 ? 'citation' : 'citations'}.`, [seeIt]);
       }
       if (state === 'already') return show(row, 'done', 'Already saved.', [seeIt]);
-      if (state === 'no_key') return needsAccount(row, 'Connect free to save this file.', 'Connect free');
+      if (state === 'no_key') return show(row, 'waiting', 'Connect free to save this file.', [button('Connect free', open('connect'), true)]);
       if (state === 'needs_consent') return show(row, 'waiting', 'Saving Bing files is turned off.', [button('Settings', open('settings'), true)]);
       const code = state === 'error' ? res.code : 'unavailable';
-      if (code === 'reconnect') return needsAccount(row, 'Reconnect your account to save this file.', 'Connect');
+      // Not 'waiting': coming back tells whether there is a key, not whether
+      // it is the new one, so the person says when to try.
+      if (code === 'reconnect') {
+        return show(row, 'done', 'Reconnect your account to save this file.', [button('Connect', open('connect'), true), again]);
+      }
       if (code === 'too_large') return show(row, 'done', 'This file is over 5 MB. Export a shorter period.');
       if (res && res.message) return show(row, 'done', res.message);
       if (code === 'rate_limited') {
@@ -207,16 +215,12 @@
       return show(row, 'done', 'This file was not saved. It is in your downloads.', [again]);
     }
 
-    function needsAccount(row, words, label) {
-      show(row, 'waiting', words, [button(label, open('connect'), true)]);
-    }
-
     // Connecting and Settings happen in another tab: ask again on the way back.
     async function back() {
       if (doc.visibilityState === 'hidden' || !rows.some((r) => r.state === 'waiting')) return;
       const now = await deps.send({ action: 'bingFileReady' });
       if (!now || !now.hasKey || !now.accepted) return;
-      rows.filter((r) => r.state === 'waiting').forEach((r) => { r.period = null; ask(r); });
+      rows.filter((r) => r.state === 'waiting').forEach(ask);
     }
 
     function onClick(event) {
@@ -233,6 +237,7 @@
       const file = await reading.catch(() => null);
       const text = file && file.size <= F.MAX_BYTES ? await file.text().catch(() => null) : null;
       const now = await deps.send({ action: 'bingFileReady' });
+      if (now && !now.accepted) listening(false);
       if (!now || !now.accepted) return;
       const name = F.readName(fileName);
       const row = {
@@ -248,15 +253,22 @@
       else ask(row);
     }
 
-    doc.addEventListener('click', onClick, true);
+    function listening(on) {
+      if (on) doc.addEventListener('click', onClick, true);
+      else doc.removeEventListener('click', onClick, true);
+    }
+
+    listening(true);
     doc.addEventListener('visibilitychange', back);
-    return function stop() {
-      doc.removeEventListener('click', onClick, true);
+    function stop() {
+      listening(false);
       doc.removeEventListener('visibilitychange', back);
       if (host) host.remove();
       host = null;
       rows = [];
-    };
+    }
+    stop.listening = listening;
+    return stop;
   }
 
   /** As a content script. A tab that already has a live copy keeps that one. */
@@ -264,7 +276,7 @@
     const runtime = chrome.runtime;
     const alive = () => { try { return !!runtime.id; } catch (e) { return false; } };
     const prior = globalThis.__sbwBingAi;
-    if (prior && prior.alive()) return;
+    if (prior && prior.alive()) return prior.stop.listening(true); // turned off, then on again
     if (prior) prior.stop();
     const leftover = document.getElementById(HOST_ID); // a panel an update left without its script
     if (leftover) leftover.remove();
@@ -284,6 +296,7 @@
         }
       })
     });
+    runtime.onMessage.addListener((message) => { if (message && message.action === 'bingAiOff') stop.listening(false); });
     globalThis.__sbwBingAi = { alive, stop };
   }
 

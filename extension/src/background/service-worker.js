@@ -630,7 +630,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   // The panel on Bing's AI Performance page: whether a file could be saved, a
   // click on Save, and its links. bing-files-service.js takes a message only
-  // from that page.
+  // from Webmaster Tools.
   const bing = bingFiles.answer(request, sender);
   if (bing) {
     bing.then(sendResponse);
@@ -747,11 +747,13 @@ const serpPage = SBWSerpPageService.createSerpPageService({
 });
 
 // Saving a file from Bing's AI Performance page, with a key and the person's
-// yes to `bingAiFiles`.
+// yes to `bingAiFiles` and access to bing.com.
+const bingAccess = SBWBingAccess.create({ chrome, consent: SBWConsent });
 const bingFiles = SBWBingFilesService.createBingFilesService({
   files: SBWBingFiles,
   hasKey: () => SBW.hasApiKey(),
   consent: (flow, opts) => SBWConsent.check(flow, opts),
+  access: () => bingAccess.allowed(),
   post: (body) => SBW.saveBingAiFile(body),
   account: async () => (await SBW.getApiSettings()).apiKey || '',
   open: (page, site, tab) => openSerpPage(page === 'settings' ? 'bing-settings' : page, tab, 'bing_panel',
@@ -761,7 +763,6 @@ const bingFiles = SBWBingFilesService.createBingFilesService({
 // Its script runs on Webmaster Tools only while the yes and the access to
 // bing.com are both held (src/lib/bing-access.js).
 if (SBWBrowser.bingFiles) {
-  const bingAccess = SBWBingAccess.create({ chrome, consent: SBWConsent });
   const syncBing = () => { bingAccess.sync(); };
   chrome.runtime.onInstalled.addListener(syncBing);
   chrome.runtime.onStartup.addListener(syncBing);

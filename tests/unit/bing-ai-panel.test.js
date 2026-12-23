@@ -88,6 +88,23 @@ describe('which clicks it notices', () => {
     expect(host()).toBeNull();
   });
 
+  it('turned off, it stops looking at downloads at all; an open panel stays to say so', async () => {
+    download(DAYS); await settled();
+    t.stop.listening(false);
+    t.readUrl = undefined;
+    download(PAGES); await settled();
+    expect(t.readUrl).toBeUndefined();
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('stops by itself when the worker says it is off', async () => {
+    t.ready = { hasKey: true, accepted: false };
+    download(DAYS); await settled();
+    t.readUrl = undefined;
+    download(DAYS); await settled();
+    expect(t.readUrl).toBeUndefined();
+  });
+
   it('a script left behind by an update does nothing', async () => {
     t.alive = false;
     download(DAYS);
@@ -202,6 +219,41 @@ describe('what each answer says', () => {
     t.ready = { hasKey: true, accepted: true };
     document.dispatchEvent(new Event('visibilitychange')); await settled();
     expect(btn(rows()[0], 'Save')).toBeDefined();
+  });
+
+  it('an old key: Reconnect stays until the person tries again, and the dates are kept', async () => {
+    t.answers = [{ state: 'error', code: 'reconnect' }, { state: 'saved', citations: 4 }];
+    download(PAGES); await settled();
+    btn(rows()[0], '3 M').click();
+    btn(rows()[0], 'Save').click(); await settled();
+    document.dispatchEvent(new Event('visibilitychange')); await settled();
+    expect(said(rows()[0])).toBe('Reconnect your account to save this file.');
+    btn(rows()[0], 'Try again').click(); await settled();
+    expect(t.saves[1].period).toEqual({ preset: '3m' });
+    expect(said(rows()[0])).toBe('Saved. 4 citations.');
+  });
+
+  it('coming back from Connect or Settings keeps the dates already chosen', async () => {
+    t.answers = [{ state: 'no_key' }];
+    download(PAGES); await settled();
+    btn(rows()[0], '30 D').click();
+    btn(rows()[0], 'Save').click(); await settled();
+    document.dispatchEvent(new Event('visibilitychange')); await settled();
+    expect(btn(rows()[0], '30 D').getAttribute('aria-pressed')).toBe('true');
+    expect(btn(rows()[0], 'Save').disabled).toBe(false);
+  });
+
+  it('…and two days typed under Custom', async () => {
+    t.answers = [{ state: 'needs_consent' }];
+    download(PAGES); await settled();
+    btn(rows()[0], 'Custom').click();
+    const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    const [from, to] = rows()[0].querySelectorAll('input[type="date"]');
+    set(from, '2026-12-01'); set(to, '2026-12-07');
+    btn(rows()[0], 'Save').click(); await settled();
+    document.dispatchEvent(new Event('visibilitychange')); await settled();
+    expect([...rows()[0].querySelectorAll('input[type="date"]')].map((i) => i.value)).toEqual(['2026-12-01', '2026-12-07']);
+    expect(btn(rows()[0], 'Save').disabled).toBe(false);
   });
 
   it('a file over 5 MB, or one that could not be read, is never offered for saving', async () => {

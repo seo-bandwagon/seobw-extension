@@ -14,6 +14,7 @@ function make(over) {
     files: F,
     hasKey: vi.fn(async () => true),
     consent: vi.fn(async () => ({ ok: true })),
+    access: vi.fn(async () => true),
     post: vi.fn(async () => ({ ok: true, status: 201, data: { status: 'saved', site: 'example.com', citations: 9, from: 'a', to: 'b' } })),
     account: vi.fn(async () => 'key-a'),
     open: vi.fn(async () => ({ ok: true }))
@@ -41,6 +42,13 @@ describe('save', () => {
     expect(deps.post).not.toHaveBeenCalled();
   });
 
+  it('access to bing.com taken away stops the send too', async () => {
+    const { deps, svc } = make({ access: vi.fn(async () => false) });
+    expect(await svc.ready()).toEqual({ hasKey: true, accepted: false });
+    expect(await svc.save(REQ)).toEqual({ state: 'needs_consent' });
+    expect(deps.post).not.toHaveBeenCalled();
+  });
+
   it('posts once, with only what the route takes', async () => {
     const { deps, svc } = make();
     expect(await svc.save({ ...REQ, action: 'bingFileSave', other: 1 })).toMatchObject({ state: 'saved', citations: 9 });
@@ -61,22 +69,25 @@ describe('save', () => {
 });
 
 describe('answer: which messages it takes', () => {
-  it('only from the AI Performance page, in a tab', async () => {
+  it('a panel still open after moving elsewhere in Webmaster Tools works', async () => {
+    const { deps, svc } = make();
+    const away = { tab: { id: 7, url: 'https://www.bing.com/webmasters/sitemaps' }, url: 'https://www.bing.com/webmasters/home' };
+    expect(await svc.answer({ action: 'bingFileSave', ...REQ }, away)).toMatchObject({ state: 'saved' });
+    await svc.answer({ action: 'bingOpen', page: 'settings' }, away);
+    expect(deps.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('only from Webmaster Tools, in a tab', async () => {
     const { deps, svc } = make();
     const save = { action: 'bingFileSave', ...REQ };
     expect(svc.answer(save, { url: PAGE })).toBeNull();
-    expect(svc.answer(save, { tab: { id: 1 }, url: 'https://www.bing.com/webmasters/home' })).toBeNull();
+    expect(svc.answer(save, { tab: { id: 1 }, url: 'https://www.bing.com/search?q=/webmasters/' })).toBeNull();
+    expect(svc.answer(save, { tab: { id: 1 }, url: 'https://www.bing.com.example.net/webmasters/home' })).toBeNull();
     expect(svc.answer(save, { tab: { id: 1 }, url: 'https://example.com/' })).toBeNull();
     expect(svc.answer({ action: 'serpPageSave' }, { tab, url: PAGE })).toBeNull();
     expect(deps.post).not.toHaveBeenCalled();
     expect(await svc.answer(save, { tab, url: PAGE })).toMatchObject({ state: 'saved' });
     expect(await svc.answer({ action: 'bingFileReady' }, { tab, url: PAGE })).toEqual({ hasKey: true, accepted: true });
-  });
-
-  it('Bing moves between pages without loading one, so the address the tab is on now counts too', async () => {
-    const { svc } = make();
-    const sender = { tab, url: 'https://www.bing.com/webmasters/home' };
-    expect(await svc.answer({ action: 'bingFileReady' }, sender)).toEqual({ hasKey: true, accepted: true });
   });
 
   it('opens our three pages and no other', async () => {

@@ -11,7 +11,7 @@ const BING = 'https://www.bing.com/*';
 
 // A browser that remembers: grants, registered scripts, open tabs.
 function browser(over) {
-  const st = Object.assign({ origins: [], yes: false, scripts: [], tabs: [], injected: [], removed: [], asked: [], grant: true, log: [] }, over);
+  const st = Object.assign({ origins: [], yes: false, scripts: [], tabs: [], injected: [], removed: [], asked: [], told: [], grant: true, log: [] }, over);
   const holds = (o) => st.origins.includes(o) || st.origins.includes('<all_urls>');
   st.chrome = {
     permissions: {
@@ -28,7 +28,7 @@ function browser(over) {
       unregisterContentScripts: vi.fn(async ({ ids }) => { st.scripts = st.scripts.filter((s) => !ids.includes(s.id)); }),
       executeScript: vi.fn(async (o) => { if (o.target.tabId === 13) throw new Error('No tab'); st.injected.push(o); })
     },
-    tabs: { query: vi.fn(async () => st.tabs) }
+    tabs: { query: vi.fn(async () => st.tabs), sendMessage: vi.fn(async (id, m) => { if (id === 13) throw new Error('No receiver'); st.told.push([id, m]); }) }
   };
   st.consent = {
     accept: vi.fn(async () => { st.log.push('yes'); st.yes = true; return true; }),
@@ -39,6 +39,7 @@ function browser(over) {
   return st;
 }
 
+const settled = () => new Promise((r) => setTimeout(r, 0));
 let b;
 beforeEach(() => { b = browser(); });
 
@@ -125,8 +126,49 @@ describe('sync: the script runs only while both are held', () => {
     b = browser({ yes: true, origins: [BING], tabs: [{ id: 13 }, { id: 4 }, { id: 5, discarded: true }] });
     await b.access.sync();
     await b.access.sync();
+    await settled();
     expect(b.chrome.tabs.query).toHaveBeenCalledWith({ url: ['https://www.bing.com/webmasters/*'] });
     expect(b.injected).toEqual([{ target: { tabId: 4 }, files: A.FILES }]);
+  });
+
+  it('a Bing tab that never finishes loading holds nothing up', async () => {
+    b = browser({ yes: true, origins: [BING], tabs: [{ id: 9 }, { id: 4 }] });
+    const real = b.chrome.scripting.executeScript;
+    b.chrome.scripting.executeScript = vi.fn((o) => (o.target.tabId === 9 ? new Promise(() => {}) : real(o)));
+    expect(await b.access.sync()).toBe('on');
+    await settled();
+    expect(b.injected.map((o) => o.target.tabId)).toEqual([4]);
+    b.yes = false;
+    expect(await b.access.sync()).toBe('off');
+    expect(b.scripts).toEqual([]);
+  });
+
+  it('turned off, it tells the open Bing tabs to stop listening', async () => {
+    b = browser({ yes: true, origins: [BING], tabs: [{ id: 13 }, { id: 4 }] });
+    await b.access.sync();
+    b.yes = false;
+    await b.access.sync();
+    await settled();
+    expect(b.told).toEqual([[4, { action: 'bingAiOff' }]]);
+  });
+
+  it('access taken away takes the yes back: allowing all sites later does not turn it on again', async () => {
+    b = browser({ yes: true, origins: [BING] });
+    await b.access.sync();
+    b.origins = [];
+    expect(await b.access.sync()).toBe('off');
+    expect(b.yes).toBe(false);
+    b.origins = ['<all_urls>'];
+    expect(await b.access.sync()).toBe('off');
+    expect(b.scripts).toEqual([]);
+  });
+
+  it('a check of the access that fails takes nothing back', async () => {
+    b = browser({ yes: true, origins: [BING] });
+    b.chrome.permissions.contains.mockRejectedValueOnce(new Error('x'));
+    await b.access.sync();
+    expect(b.yes).toBe(true);
+    expect(await b.access.sync()).toBe('on');
   });
 
   it('a failure does not stop the next one', async () => {

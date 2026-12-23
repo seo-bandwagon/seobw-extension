@@ -3,7 +3,7 @@
 // The panel on Bing's AI Performance page (src/content/bing-ai.js) can't call
 // seobandwagon.com itself, so a click on Save asks the worker, which asks
 // this. Each save needs a key, then the person's yes to `bingAiFiles`
-// (src/lib/consent.js), and is one POST /api/v1/bing/ai-reports with only what
+// (src/lib/consent.js) and access to bing.com, and is one POST /api/v1/bing/ai-reports with only what
 // that route takes. Nothing is kept or retried here, and nothing goes to Bing.
 //
 // Dual-export pattern (see src/lib/sync-state.js).
@@ -22,6 +22,7 @@
    *   files       SBWBingFiles (src/lib/bing-files.js)
    *   hasKey()    → Promise<boolean>
    *   consent(flow, { hasKey }) → Promise<{ ok, reason }>
+   *   access()    → Promise<boolean>, the browser's access to bing.com
    *   post(body)  → Promise<sbwFetch result> (SBW.saveBingAiFile)
    *   account()   → Promise<string>, compared before and after the call
    *   open(page, site, tab) → Promise<{ ok }>
@@ -31,7 +32,8 @@
 
     async function ready() {
       const hasKey = await deps.hasKey();
-      return { hasKey, accepted: !!(await deps.consent(F.FLOW, { hasKey })).ok };
+      const accepted = !!(await deps.consent(F.FLOW, { hasKey })).ok && (await deps.access());
+      return { hasKey, accepted };
     }
 
     async function save(req) {
@@ -48,13 +50,13 @@
 
     /**
      * The answer to a message, as a promise, or null when it isn't this
-     * feature's or doesn't come from the AI Performance page. Webmaster Tools
-     * changes pages without loading one, so the tab's address counts beside
-     * the one the script started at.
+     * feature's or doesn't come from Webmaster Tools. That is one app, and a
+     * panel stays when the person moves on from AI Performance, so any of its
+     * pages counts; the panel offers files on AI Performance only.
      */
     function answer(request, sender) {
       const tab = sender && sender.tab;
-      if (!tab || !(F.isReportPage(sender.url) || F.isReportPage(tab.url))) return null;
+      if (!tab || !F.isWebmasterTools(sender.url)) return null;
       switch (request.action) {
         case 'bingFileReady':
           return ready().catch(() => ({ hasKey: false, accepted: false }));

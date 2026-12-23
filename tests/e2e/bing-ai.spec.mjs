@@ -145,15 +145,24 @@ test('Bing AI files: off until the yes, one row per file, one request per click 
       expect(Object.keys(saves[1].body).sort()).toEqual(['fileName', 'period', 'site', 'text']);
     });
 
+    await test.step('a panel still open after moving to another Bing page saves', async () => {
+      answer = null;
+      await download('#days');
+      await page.click('#toHome');
+      await rows.first().getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(rows.first()).toContainText('Saved. 8 citations.');
+      await page.click('#toAi');
+    });
+
     await test.step('Open AI Search opens the site’s own page', async () => {
-      const [tab] = await Promise.all([context.waitForEvent('page'), rows.nth(1).getByRole('button', { name: 'Open AI Search' }).click()]);
+      const [tab] = await Promise.all([context.waitForEvent('page'), rows.first().getByRole('button', { name: 'Open AI Search' }).click()]);
       await expect.poll(() => site.some((s) => s.startsWith('/dashboard/ai-search/?bing=example.com&utm_source=chrome_extension&utm_medium=extension&utm_campaign=bing_panel'))).toBe(true);
       await tab.close();
     });
 
     await test.step('turned off with a panel open: Save sends nothing and says so', async () => {
       await download('#days');
-      await expect(rows).toHaveCount(3);
+      await expect(rows).toHaveCount(4);
       await options.click('#bingWithdraw');
       await expect(options.locator('#bingStatus')).toHaveText('Not turned on: no file is sent.');
       await expect.poll(registered).not.toContain('sbw-bing-ai');
@@ -164,7 +173,17 @@ test('Bing AI files: off until the yes, one row per file, one request per click 
       expect(saves).toHaveLength(before);
       await download('#searches');
       await page.waitForTimeout(300);
-      await expect(rows).toHaveCount(3);
+      await expect(rows).toHaveCount(4);
+    });
+
+    await test.step('turned on again, the same tab works with no reload', async () => {
+      await options.bringToFront();
+      await options.click('#bingAccept');
+      await expect.poll(registered).toContain('sbw-bing-ai');
+      await page.bringToFront();
+      await download('#days');
+      await expect(rows).toHaveCount(5);
+      await expect(page.locator('#sbw-bing-ai')).toHaveCount(1);
     });
 
     // The one page load, and nothing else, ever.

@@ -5,7 +5,9 @@
 // access to bing.com. Neither is asked for at install: the button in Settings,
 // or the switch on the Your data page, asks for both in one click. The script
 // for Bing's page (src/content/bing-ai.js) is registered only while both are
-// held, so without them nothing of ours runs on Bing.
+// held, and a tab already open is told to stop when either goes. Taking the
+// access away takes the yes back too: allowing all sites later, for another
+// feature, must not start this one again.
 //
 // It is registered for all of Webmaster Tools, because that is one app: a
 // person who moves from its Home to AI Performance loads no new page. The
@@ -32,7 +34,9 @@
   function create(deps) {
     const c = deps.chrome;
     const consent = deps.consent;
-    const held = (origin) => c.permissions.contains({ origins: [origin] }).catch(() => false);
+    const contains = (origin) => c.permissions.contains({ origins: [origin] });
+    const held = (origin) => contains(origin).catch(() => false);
+    const allowed = () => held(ORIGIN);
 
     /**
      * Call it straight from a click: the browser's question is asked before
@@ -60,29 +64,34 @@
     async function state() {
       const record = await consent.acceptance(FLOW);
       if (!record) return { state: 'off' };
-      if (!(await held(ORIGIN))) return { state: 'no_access' };
+      if (!(await allowed())) return { state: 'no_access' };
       return { state: 'on', acceptedAt: record.acceptedAt };
     }
 
-    async function injectOpenTabs() {
+    // Nothing waits for a tab: one that is still loading, or frozen, answers
+    // late or never, and must not hold up the others or turning this off.
+    async function openTabs(each) {
       const tabs = await c.tabs.query({ url: MATCHES }).catch(() => []);
       for (const tab of tabs) {
-        if (typeof tab.id !== 'number' || tab.discarded) continue;
-        // A tab that refuses loads the script when it is next loaded.
-        await c.scripting.executeScript({ target: { tabId: tab.id }, files: FILES }).catch(() => {});
+        if (typeof tab.id === 'number' && !tab.discarded) each(tab.id).catch(() => {});
       }
     }
 
     async function syncNow() {
-      const on = (await state()).state === 'on';
+      const accepted = !!(await consent.acceptance(FLOW));
+      // Throws when the browser can't say: then nothing changes.
+      const on = accepted && (await contains(ORIGIN));
+      if (accepted && !on) await consent.withdraw(FLOW);
       const registered = (await c.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] })).length > 0;
       if (on && !registered) {
         await c.scripting.registerContentScripts([{
           id: SCRIPT_ID, matches: MATCHES, js: FILES, runAt: 'document_start', persistAcrossSessions: true
         }]);
-        await injectOpenTabs();
+        // A tab that refuses loads the script when it is next loaded.
+        await openTabs((tabId) => c.scripting.executeScript({ target: { tabId }, files: FILES }));
       } else if (!on && registered) {
         await c.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });
+        await openTabs((tabId) => c.tabs.sendMessage(tabId, { action: 'bingAiOff' }));
       }
       return on ? 'on' : 'off';
     }
@@ -95,7 +104,7 @@
       return last;
     }
 
-    return { turnOn, turnOff, state, sync };
+    return { turnOn, turnOff, state, allowed, sync };
   }
 
   /** The card in Settings. Answers its repaint, for when either changes. */
