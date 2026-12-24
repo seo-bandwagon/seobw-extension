@@ -163,6 +163,8 @@
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        // The key is the only thing that says whose request this is.
+        credentials: 'omit',
         signal: controller.signal
       });
     } catch (e) {

@@ -207,6 +207,9 @@
         return show(row, 'done', 'Reconnect your account to save this file.', [button('Connect', open('connect'), true), again]);
       }
       if (code === 'too_large') return show(row, 'done', 'This file is over 5 MB. Export a shorter period.');
+      if (code === 'account_changed') {
+        return show(row, 'done', 'This file went to the account that was connected when you pressed Save. This browser is now connected to another account.', [again]);
+      }
       if (res && res.message) return show(row, 'done', res.message);
       if (code === 'rate_limited') {
         return show(row, 'done', `Too many files at once. Try again in ${Number(res.retryAfter) || 60} seconds.`, [again]);

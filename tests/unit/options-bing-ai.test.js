@@ -86,12 +86,21 @@ describe('the pages use it', () => {
     expect(read('extension/src/your-data/your-data.js')).toMatch(/turnOn\(\)/);
   });
 
+  it('Your data draws the kept rows this package has, not the whole list', () => {
+    expect(Y.keptRows().some((r) => r.id === 'bing-files')).toBe(true);
+    expect(read('extension/src/your-data/your-data.js')).toMatch(/D\.keptRows\(\)/);
+    expect(read('extension/src/your-data/your-data.js')).not.toMatch(/D\.KEPT\b/);
+  });
+
   it('Your data leaves the row out of a package without it', () => {
     const was = globalThis.SBWBrowser;
     try {
       globalThis.SBWBrowser = was.withValues({ ...was.VALUES, bingFiles: false });
       expect(Y.flowRows().some((r) => r.name === 'bingAiFiles')).toBe(false);
       expect(Y.flowRows().some((r) => r.name === 'rankReading')).toBe(true);
+      // Nor does it say the site keeps a file this package can't save.
+      expect(Y.keptRows().some((r) => r.id === 'bing-files')).toBe(false);
+      expect(Y.keptRows().some((r) => r.id === 'readings')).toBe(true);
     } finally {
       globalThis.SBWBrowser = was;
     }

@@ -629,6 +629,17 @@ and the planned releases move up.
   `options-bing-ai`, `bing-ai-panel`, and `tests/e2e/bing-ai.spec.mjs` in a
   real browser with a made-up page at Bing's address.
 - Chrome package only. No manifest permission, host or content script changes.
+- **An account that changes during a save** (2026-12-24): a file the site took
+  before the key changed reads "This file went to the account that was
+  connected when you pressed Save. This browser is now connected to another
+  account.", where it said the file was not saved.
+- **No cookies on any call to seobandwagon.com** (2026-12-24): `sbwFetch`
+  sends `credentials: 'omit'`. The site reads a signed-in browser's cookie
+  when a key is refused, so the key stays the only thing that says whose
+  request it is. Nothing relied on a cookie.
+- **Your data in the Edge and Firefox packages** (2026-12-24): "Bing AI files
+  you save" is left out of what the site keeps (`keptRows()`), as its switch
+  already was, since those packages can't save one.
 
 ---
 

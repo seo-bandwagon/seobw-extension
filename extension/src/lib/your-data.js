@@ -212,6 +212,14 @@
     text: 'If you are signed in to your browser with sync on, it copies these two to your other computers, so a second one is connected too. Every setting and switch, and every analysis, stays on this device.'
   };
 
+  /** KEPT without what this package can't send (src/lib/browser.js). */
+  function keptRows() {
+    const browser = globalThis.SBWBrowser;
+    return KEPT.filter(function (row) {
+      return row.id !== 'bing-files' || !browser || browser.bingFiles;
+    });
+  }
+
   return {
     CONTACT_EMAIL,
     ON_DEVICE,
@@ -220,6 +228,7 @@
     ON_CLICK,
     VISITS,
     KEPT,
+    keptRows,
     SYNCED
   };
 });

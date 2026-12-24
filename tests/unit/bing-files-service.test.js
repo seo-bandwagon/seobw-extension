@@ -62,9 +62,15 @@ describe('save', () => {
     expect(deps.post).not.toHaveBeenCalled();
   });
 
-  it('an answer that comes back after the account changed is not shown as this account’s', async () => {
+  it('a save that landed before the account changed says whose it is, not that it failed', async () => {
     const account = vi.fn().mockResolvedValueOnce('key-a').mockResolvedValue('key-b');
-    expect(await make({ account }).svc.save(REQ)).toEqual({ state: 'error', code: 'error' });
+    expect(await make({ account }).svc.save(REQ)).toEqual({ state: 'error', code: 'account_changed' });
+  });
+
+  it('a save that failed while the account changed is not shown as either account’s', async () => {
+    const account = vi.fn().mockResolvedValueOnce('key-a').mockResolvedValue('key-b');
+    const post = vi.fn(async () => ({ ok: false, status: 422, data: { error: 'wrong_site', message: 'Refused for the first account.' } }));
+    expect(await make({ account, post }).svc.save(REQ)).toEqual({ state: 'error', code: 'error' });
   });
 });
 

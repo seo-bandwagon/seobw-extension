@@ -189,6 +189,7 @@ describe('what each answer says', () => {
     [{ state: 'error', code: 'rate_limited', retryAfter: 12 }, 'Too many files at once. Try again in 12 seconds.', 'Try again'],
     [{ state: 'error', code: 'unavailable' }, 'SEO Bandwagon did not answer. Your file is in your downloads.', 'Try again'],
     [undefined, 'SEO Bandwagon did not answer. Your file is in your downloads.', 'Try again'],
+    [{ state: 'error', code: 'account_changed' }, 'This file went to the account that was connected when you pressed Save. This browser is now connected to another account.', 'Try again'],
     [{ state: 'error', code: 'error' }, 'This file was not saved. It is in your downloads.', 'Try again']
   ];
   it.each(cases)('%j', async (answer, words, button, message) => {

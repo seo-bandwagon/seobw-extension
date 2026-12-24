@@ -120,7 +120,7 @@
     fill('ydFlows', D.flowRows().map(flowEl));
     fill('ydClicks', D.ON_CLICK.map((r) => rowEl(r)));
     fill('ydVisits', D.VISITS.map((r) => rowEl(r)));
-    fill('ydKept', D.KEPT.map((r) => rowEl(r)));
+    fill('ydKept', D.keptRows().map((r) => rowEl(r)));
     fill('ydSyncedItems', D.SYNCED.items.map((i) => h('li', null, i)));
     document.getElementById('ydSyncedText').textContent = D.SYNCED.text;
 

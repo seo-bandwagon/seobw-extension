@@ -194,3 +194,23 @@ describe('SBW.saveBingAiFile', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });
+
+describe('no request to seobandwagon.com carries the browser’s cookies', () => {
+  // The site reads a signed-in browser's cookie when a key is refused
+  // (src/lib/extension/caller.ts there), so a save must never bring one:
+  // it would land in whichever account that browser is signed in to.
+  it('a Bing AI file goes with the key and without cookies', async () => {
+    chromeWith({ local: { sbwKeyStatus: 'valid' } });
+    await SBW.saveBingAiFile({ site: 'example.com', kind: 'days', text: 'x' });
+    const [url, init] = globalThis.fetch.mock.calls[0];
+    expect(url).toBe('https://seobandwagon.com/api/v1/bing/ai-reports');
+    expect(init.credentials).toBe('omit');
+    expect(init.headers.Authorization).toBe('Bearer sbw_test');
+  });
+
+  it('and so does every other call the client makes', async () => {
+    chromeWith({ local: { sbwKeyStatus: 'valid' } });
+    await SBW.serpMetrics([{ url: null, domain: 'a.example' }]);
+    expect(globalThis.fetch.mock.calls[0][1].credentials).toBe('omit');
+  });
+});

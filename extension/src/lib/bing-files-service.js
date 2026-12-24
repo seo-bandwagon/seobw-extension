@@ -44,7 +44,10 @@
       if (!built.ok) return { state: 'error', code: built.reason };
       const who = await deps.account();
       const res = await deps.post(built.body);
-      if (who !== (await deps.account())) return { state: 'error', code: 'error' };
+      // The key changed while the site was answering. A save that landed is
+      // the first account's, and saying it failed would be false; one that
+      // failed tells this account nothing it can act on.
+      if (who !== (await deps.account())) return { state: 'error', code: res && res.ok ? 'account_changed' : 'error' };
       return F.saveResult(res);
     }
 
