@@ -50,18 +50,15 @@ jobs:
       # production answers an anonymous capture with 401.
       # Just the canary: the offline specs run on every PR in test.yml, and a
       # failure here files an issue about production.
+      # No trace and no artifact: a Playwright trace records every evaluate()
+      # argument, and the canary hands SBW_CANARY_KEY to the service worker
+      # through one, so a failed run's trace held the key for anyone who can
+      # download the run's artifacts. The list reporter's output in this log
+      # says what failed (keys audit 2026-12, item 18).
       - name: Run canary under xvfb
         env:
           SBW_CANARY_KEY: ${{ secrets.SBW_CANARY_KEY }}
-        run: xvfb-run --auto-servernum -- npm run test:e2e -- tests/e2e/canary.spec.mjs
-
-      - name: Upload trace on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-trace
-          path: test-results/
-          retention-days: 7
+        run: xvfb-run --auto-servernum -- npm run test:e2e -- tests/e2e/canary.spec.mjs --trace off
 
   notify-on-failure:
     name: Auto-create issue on scheduled failure
