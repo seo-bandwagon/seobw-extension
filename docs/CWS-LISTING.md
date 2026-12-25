@@ -781,10 +781,24 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.17.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.19.0 (release notes, ≤ 10 lines)
 
-The next upload, 1.16.0 and 1.17.0 (1.16.0 built 2026-12-05 as v1.16.0 from
-`49aee11c`, not submitted; 1.17.0 has no release yet):
+The next upload, 1.18.0 to 1.19.0 (neither 1.18.0 nor 1.18.1 was released):
+
+```
+- Save Bing AI files: on Bing Webmaster Tools' AI Performance page, after
+  you download a file, a small panel offers to save it to your free
+  account. Your AI Search page then shows how often Bing's AI answers
+  cited your site, by day, page or search.
+- Off until you turn it on in Settings, which asks for bing.com only.
+  A file is sent only when you click Save.
+- Registration: the popup looks up a domain's registrar, age, expiry and
+  name servers on a click.
+- Your data lists both, with a switch for Bing files.
+```
+
+The upload before it, 1.16.0 and 1.17.0 (1.16.0 built 2026-12-05 as v1.16.0
+from `49aee11c`, not submitted; 1.17.0 released 2026-12-05):
 
 ```
 - Save results: on a Google results page, one click saves the whole page
