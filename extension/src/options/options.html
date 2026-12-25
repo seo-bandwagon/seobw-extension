@@ -102,6 +102,21 @@
       </div>
     </div>
 
+    <div class="section" id="bing-ai">
+      <div class="section-title">Bing AI Performance</div>
+      <div class="consent-card" aria-labelledby="bingTitle">
+        <div class="consent-title" id="bingTitle">Save Bing AI files to your account?</div>
+        <p class="consent-text">When you click Save on a file you downloaded from the AI Performance page of Bing Webmaster Tools, with an account connected: that file, its name, the site it is for and the dates it covers. The file lists how often Bing&rsquo;s AI answers cited the site by day, by page or by search. Never a file you did not click Save on, never anything else on Bing&rsquo;s pages, and never a request to Bing.</p>
+        <p class="consent-text">So your AI Search page can show Bing&rsquo;s AI citations for your sites. See the <a href="https://seobandwagon.com/privacy?utm_source=chrome_extension&amp;utm_medium=extension&amp;utm_campaign=options" target="_blank" rel="noopener">privacy policy</a>.</p>
+        <p class="consent-text">Your browser asks for access to bing.com when you turn this on. If you already allowed all sites, it does not ask again, so this button is the only question.</p>
+        <p class="consent-status" id="bingStatus" role="status">Not turned on: no file is sent.</p>
+        <div class="btn-row">
+          <button type="button" id="bingAccept">Save Bing AI files to my account</button>
+          <button type="button" id="bingWithdraw" class="secondary" hidden>Stop saving Bing AI files</button>
+        </div>
+      </div>
+    </div>
+
     <div class="section">
       <div class="section-title">Appearance</div>
       <p class="hint">Night or Day for the extension's popup, side panel and this page. Auto follows your system setting. The choice applies everywhere at once.</p>
@@ -182,6 +197,7 @@
   <script src="../lib/newtab-gate.js"></script>
   <script src="../lib/sync-state.js"></script>
   <script src="../lib/consent.js"></script>
+  <script src="../lib/bing-access.js"></script>
   <script src="../lib/api.js"></script>
   <script src="../lib/citations-ui.js"></script>
   <script src="../lib/options-logic.js"></script>

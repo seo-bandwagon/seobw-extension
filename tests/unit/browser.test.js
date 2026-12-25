@@ -43,6 +43,11 @@ describe('the values', () => {
     }
   });
 
+  it('offer Bing AI files in the Chrome package only', () => {
+    expect([chrome, edge, firefox].map((t) => t.browser.bingFiles)).toEqual([true, false, false]);
+    expect(B.bingFiles).toBe(true);
+  });
+
   it('keep Edge off the Chrome Web Store and its themes, and the review prompt off until a listing exists', () => {
     expect(edge.browser.reviewUrl).toBeNull();
     expect(edge.browser.storeUrl).toBeNull();

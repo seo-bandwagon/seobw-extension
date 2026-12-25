@@ -62,6 +62,12 @@ describe('what is sent: one row per consent flow, with its switch', () => {
     expect(Y.KEPT.find((r) => r.id === 'readings').text).toMatch(/until you delete your account[^]*without who saved it[^]*never sold/);
   });
 
+  it('lists the Bing AI files flow, going into the account, and how long the files stay', () => {
+    const row = Y.flowRows().find((r) => r.name === 'bingAiFiles');
+    expect(row).toMatchObject({ to: 'seobandwagon.com, into your account', switch: { kind: 'consent', label: 'Save Bing AI files to my account' } });
+    expect(Y.KEPT.find((r) => r.id === 'bing-files').text).toMatch(/seen only by your account, until you remove it on the AI Search page or your account is deleted/);
+  });
+
   it('names the click-only sends and the two pages the extension opens', () => {
     expect(Y.ON_CLICK.map((r) => r.id)).toEqual(['citation', 'outlet', 'registration', 'key']);
     expect(Y.ON_CLICK.find((r) => r.id === 'registration').text).toMatch(/click Look up registration/);

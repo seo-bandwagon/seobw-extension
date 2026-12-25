@@ -82,7 +82,8 @@
     serpFigures: { kind: 'consent', label: 'Send result addresses and show figures' },
     keywordData: { kind: 'consent', label: 'Send my searches for keyword data' },
     rankReading: { kind: 'consent', label: 'Save results pages to my account' },
-    aioStudy: { kind: 'consent', label: 'Study sends (invited testers only)' }
+    aioStudy: { kind: 'consent', label: 'Study sends (invited testers only)' },
+    bingAiFiles: { kind: 'consent', label: 'Save Bing AI files to my account' }
   };
 
   const TO = {
@@ -90,13 +91,18 @@
     serpFigures: 'seobandwagon.com, which looks the figures up with DataForSEO',
     keywordData: 'seobandwagon.com, which looks the figures up with DataForSEO',
     rankReading: 'seobandwagon.com, into your account',
-    aioStudy: 'seobandwagon.com, to the study, apart from your account'
+    aioStudy: 'seobandwagon.com, to the study, apart from your account',
+    bingAiFiles: 'seobandwagon.com, into your account'
   };
 
   /** One row per consent flow: `{ name, title, sends, why, to, switch }`. */
   function flowRows() {
     if (!consent || !consent.FLOWS) return [];
-    return Object.keys(consent.FLOWS).map(function (name) {
+    const browser = globalThis.SBWBrowser;
+    return Object.keys(consent.FLOWS).filter(function (name) {
+      // Saving Bing AI files is not in every package (src/lib/browser.js).
+      return name !== 'bingAiFiles' || !browser || browser.bingFiles;
+    }).map(function (name) {
       const f = consent.FLOWS[name];
       return {
         name: name,
@@ -179,6 +185,11 @@
       text: 'Each page is kept in your account with its search, its date and its place until you delete your account. Combined with pages others save, and without who saved it, it also improves SEO Bandwagon’s ranking data. It is never sold. To have one deleted, write to ' + CONTACT_EMAIL + '.'
     },
     {
+      id: 'bing-files',
+      title: 'Bing AI files you save',
+      text: 'Each file is kept in your account, seen only by your account, until you remove it on the AI Search page or your account is deleted.'
+    },
+    {
       id: 'registrations',
       title: 'Registration lookups',
       text: 'Each domain’s public registration record is kept, with every change to it, to answer later lookups and to build a history of the domain. Who asked is not kept.'
@@ -201,6 +212,14 @@
     text: 'If you are signed in to your browser with sync on, it copies these two to your other computers, so a second one is connected too. Every setting and switch, and every analysis, stays on this device.'
   };
 
+  /** KEPT without what this package can't send (src/lib/browser.js). */
+  function keptRows() {
+    const browser = globalThis.SBWBrowser;
+    return KEPT.filter(function (row) {
+      return row.id !== 'bing-files' || !browser || browser.bingFiles;
+    });
+  }
+
   return {
     CONTACT_EMAIL,
     ON_DEVICE,
@@ -209,6 +228,7 @@
     ON_CLICK,
     VISITS,
     KEPT,
+    keptRows,
     SYNCED
   };
 });

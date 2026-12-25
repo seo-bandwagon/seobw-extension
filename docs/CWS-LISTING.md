@@ -324,7 +324,11 @@ injection into another tab: when the extension is installed or updated, the
 Search Console script below is added to Search Console tabs that were already
 open, since the browser gives a script only to pages that load after an
 install; it is the same script the Search Console match runs, and adds the
-same buttons.
+same buttons. From 1.19.0, only after you turn on Bing AI files in Settings
+and allow bing.com, a script runs on Bing Webmaster Tools: when you download a
+CSV file from its AI Performance page, it offers to save that file to your
+account. When you turn that off, it stops in pages already open and is not
+added to any other.
 
 **`sidePanel`** — powers the Link Building and Citations side panel.
 
@@ -400,7 +404,10 @@ panel's Page checks or the popup opened by "Analyze linked page", or (from
 Analyze click on a Google results page opens: from 1.12.0 Analyze fetches
 the result's page, and its site's robots.txt and llms.txt, from the user's
 browser without cookies (1.10.2 to 1.11.0 opened it in a background tab),
-which Chrome allows only with this access. The
+which Chrome allows only with this access. From 1.19.0 one site under it,
+`https://www.bing.com/*`, is asked for on its own when you click "Save Bing AI
+files to my account" in Settings, beside the words that say what is sent
+(`bingAiFiles` in `src/lib/consent.js`), not the text below. The
 consent text shown at request time, verbatim
 (`ALL_URLS_REASON` in `src/lib/perms.js`):
 
@@ -688,7 +695,12 @@ with the reasoning behind each:
   country and language, the capture time and the extension version, with no
   figures, no keyword data and no "Your site" marks. It goes to the study,
   kept apart from the account: not into its captures, history or keyword
-  data.
+  data. From 1.19.0, after the user turns on Bing AI files in Settings, on a
+  click of Save in the panel on Bing Webmaster Tools' AI Performance page:
+  the CSV file the user just downloaded there (how often Bing's AI answers
+  cited their site, by day, by page or by search), with its name, the site
+  and the dates it covers, into their account. Never a file without that
+  click, never anything else on Bing's pages, and never a request to Bing.
 
 Proof screenshots are saved to the user's own device as a download (JPEG for
 a full page from 1.7.8, PNG for the visible area); the extension never uploads
@@ -769,10 +781,24 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.17.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.19.0 (release notes, ≤ 10 lines)
 
-The next upload, 1.16.0 and 1.17.0 (1.16.0 built 2026-12-05 as v1.16.0 from
-`49aee11c`, not submitted; 1.17.0 has no release yet):
+The next upload, 1.18.0 to 1.19.0 (neither 1.18.0 nor 1.18.1 was released):
+
+```
+- Save Bing AI files: on Bing Webmaster Tools' AI Performance page, after
+  you download a file, a small panel offers to save it to your free
+  account. Your AI Search page then shows how often Bing's AI answers
+  cited your site, by day, page or search.
+- Off until you turn it on in Settings, which asks for bing.com only.
+  A file is sent only when you click Save.
+- Registration: the popup looks up a domain's registrar, age, expiry and
+  name servers on a click.
+- Your data lists both, with a switch for Bing files.
+```
+
+The upload before it, 1.16.0 and 1.17.0 (1.16.0 built 2026-12-05 as v1.16.0
+from `49aee11c`, not submitted; 1.17.0 released 2026-12-05):
 
 ```
 - Save results: on a Google results page, one click saves the whole page

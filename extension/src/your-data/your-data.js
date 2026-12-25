@@ -66,17 +66,23 @@
     }
   }
 
+  // Bing AI files need the browser's access to bing.com beside the yes.
+  function bing() {
+    return SBWBingAccess.create({ chrome, consent: SBWConsent });
+  }
+
   async function isOn(input) {
     if (input.dataset.kind === 'dataCollection') {
       const got = await chrome.storage.local.get('dataCollection');
       return got.dataCollection !== false;
     }
+    if (input.dataset.flow === SBWBingAccess.FLOW) return (await bing().state()).state === 'on';
     return !!(await SBWConsent.acceptance(input.dataset.flow));
   }
 
   function statusText(flow, on, decision, keyed) {
     if (!keyed) return on ? 'On, but no account is connected: nothing is sent.' : 'Off: nothing is sent.';
-    if (decision.ok) return 'On: sent when you use it, as described above.';
+    if (on && decision.ok) return 'On: sent when you use it, as described above.';
     if (on && decision.reason === 'category_off') return 'Accepted, but switched off in Settings under Google results: nothing is sent.';
     return 'Off: nothing is sent.';
   }
@@ -97,6 +103,8 @@
       let done;
       if (input.dataset.kind === 'dataCollection') {
         done = chrome.storage.local.set({ dataCollection: want });
+      } else if (input.dataset.flow === SBWBingAccess.FLOW) {
+        done = want ? bing().turnOn() : bing().turnOff();
       } else {
         // No await before accept(): a browser that asks for the flow's data
         // categories must ask inside this click.
@@ -112,7 +120,7 @@
     fill('ydFlows', D.flowRows().map(flowEl));
     fill('ydClicks', D.ON_CLICK.map((r) => rowEl(r)));
     fill('ydVisits', D.VISITS.map((r) => rowEl(r)));
-    fill('ydKept', D.KEPT.map((r) => rowEl(r)));
+    fill('ydKept', D.keptRows().map((r) => rowEl(r)));
     fill('ydSyncedItems', D.SYNCED.items.map((i) => h('li', null, i)));
     document.getElementById('ydSyncedText').textContent = D.SYNCED.text;
 

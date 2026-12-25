@@ -697,7 +697,10 @@ window.chrome = {
     request(query, cb) {
       if (cb) { cb(true); return; }
       return Promise.resolve(true);
-    }
+    },
+    remove() { return Promise.resolve(true); },
+    onAdded: { addListener() {}, removeListener() {} },
+    onRemoved: { addListener() {}, removeListener() {} }
   }
 };
 
