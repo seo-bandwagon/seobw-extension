@@ -10,8 +10,9 @@
 // them. tests/unit/site-links.test.js fails on one that does not, and on a
 // script that opens a dashboard path without going through siteUrl().
 //
-// Also builds the two onboarding URLs the service worker uses: the welcome
-// page opened on a first install, and the one-question survey Chrome opens
+// Also builds the onboarding URLs the service worker uses: the welcome
+// page opened on a first install and, from 1.20.0, on an update that brings
+// a feature, and the one-question survey Chrome opens
 // after an uninstall. Both always point at production, since a fresh install
 // has no settings yet. A build whose browser those two pages don't name
 // (SBWBrowser.sitePages false: the Edge build, 1.13.6) opens neither.
@@ -47,6 +48,7 @@
     'about',          // the popup's About & credits (1.13.8: support)
     'your_data',      // the extension's Your data page (1.14.0)
     'install',        // the welcome tab on a first install
+    'update',         // the welcome tab after an update that brings a feature (1.20.0)
     'uninstall'       // the survey the browser opens after an uninstall
   ]);
 
@@ -69,6 +71,34 @@
     return siteUrl(SITE_ORIGIN, '/seo-chrome-extension/welcome?ref=install', 'install');
   }
 
+  // 1.20.0: the same page after an update that brings a feature, saying what
+  // is new since `previous`. Carries the two version numbers only.
+  const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+
+  // The minor or major number rose. A patch, the same version, a step back
+  // and anything that is not three numbers are not a feature update.
+  function isFeatureUpdate(previous, version) {
+    const from = VERSION.exec(typeof previous === 'string' ? previous : '');
+    const to = VERSION.exec(typeof version === 'string' ? version : '');
+    if (!from || !to) return false;
+    const [fromMajor, fromMinor] = [Number(from[1]), Number(from[2])];
+    const [toMajor, toMinor] = [Number(to[1]), Number(to[2])];
+    return toMajor > fromMajor || (toMajor === fromMajor && toMinor > fromMinor);
+  }
+
+  function updateWelcomeUrl(version, previous) {
+    const query = '?ref=update&v=' + encodeURIComponent(version) + '&from=' + encodeURIComponent(previous);
+    return siteUrl(SITE_ORIGIN, '/seo-chrome-extension/welcome' + query, 'update');
+  }
+
+  // The browser can report one update more than once (a reload, a restart
+  // mid-update). UPDATE_SEEN_KEY in chrome.storage.local holds the version
+  // whose page was opened, so each feature release opens one tab.
+  const UPDATE_SEEN_KEY = 'sbwUpdateWelcome';
+  function updateSeen(stored, version) {
+    return stored === version;
+  }
+
   // Carries the version only: no install id, no settings, no usage.
   function uninstallUrl(version) {
     const query = version ? '?ref=uninstall&v=' + encodeURIComponent(version) : '?ref=uninstall';
@@ -76,15 +106,18 @@
   }
 
   // What runtime.onInstalled should do for a given details.reason: a welcome
-  // tab on a first install only, never on an update, and the survey URL every
+  // tab on a first install, and from 1.20.0 on an update whose minor or major
+  // number rose (never on a patch), and the survey URL every
   // time, so people who update from a version without it get it too. Neither
   // where the site's pages would name another browser (SBWBrowser.sitePages).
-  function installActions(reason, version) {
+  function installActions(reason, version, previousVersion) {
     if (!globalThis.SBWBrowser.sitePages) return { welcomeUrl: null, uninstallUrl: null };
-    return {
-      welcomeUrl: reason === 'install' ? welcomeUrl() : null,
-      uninstallUrl: uninstallUrl(version)
-    };
+    let welcome = null;
+    if (reason === 'install') welcome = welcomeUrl();
+    else if (reason === 'update' && isFeatureUpdate(previousVersion, version)) {
+      welcome = updateWelcomeUrl(version, previousVersion);
+    }
+    return { welcomeUrl: welcome, uninstallUrl: uninstallUrl(version) };
   }
 
   // A runtime.onMessage sender the Connect bridge's messages are taken from:
@@ -103,7 +136,11 @@
     SITE_ORIGIN,
     SURFACES,
     siteUrl,
+    UPDATE_SEEN_KEY,
     welcomeUrl,
+    updateWelcomeUrl,
+    isFeatureUpdate,
+    updateSeen,
     uninstallUrl,
     installActions,
     isBridgeSender

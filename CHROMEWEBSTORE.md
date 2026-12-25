@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — SEO Bandwagon
 
-> Last Updated: 2026-12-06
+> Last Updated: 2026-12-25
 
 Single source of truth for the Chrome Web Store dashboard fields. Lives at the
 repo root, outside `extension/`, so `npm run zip` never ships it. Update it on
@@ -470,6 +470,13 @@ extension opens a one-question survey page. Both are ordinary visits to
 seobandwagon.com, handled under its privacy policy; the extension adds only
 `ref`, the UTM tags and (survey only) its version number to the address. No
 install id, setting or usage leaves with either, so no data-use answer changes.
+
+From 1.20.0 an update whose minor or major number rose opens the same welcome
+page once, with `ref=update` and the new and previous version numbers in the
+address; a patch opens nothing. From 1.20.0 too, when one of our own pages
+asks `status`, the extension answers with its version, whether an account is
+connected and that account's email, to seobandwagon.com only and never the
+key. The site issued that email, so no data-use answer changes.
 
 | Data Type | Collected? | Transmitted Off-Device? | Purpose | Shared with Third Parties? |
 |-----------|-----------|------------------------|---------|---------------------------|
@@ -1132,6 +1139,7 @@ not a fault in the package. Both theme descriptions now say so.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 1.20.0 | 2026-12-25 | **What's new after a feature update, and a welcome page that knows it is linked.** (1) From this version on, an update whose minor or major number rose opens one tab at `https://seobandwagon.com/seo-chrome-extension/welcome?ref=update&v=<new>&from=<previous>` (UTM campaign `update`), once per version (`sbwUpdateWelcome` in local storage); a patch, a browser update and a reload open nothing. A first install still opens `ref=install`. The address carries the two version numbers and nothing else: no install id, setting or usage (`src/lib/site-links.js`). (2) The `status` message, asked by seobandwagon.com's own pages over `externally_connectable` or the Connect bridge, now answers `{ ok, version, linked, email? }` from what is stored, with no request: `linked` is a stored key the site last accepted, and `email` is that account's, given only when linked (`SBWSiteConnect.statusAnswer`). The key is never given. It answered `{ ok: false }` before. **Your data**: the On install row names the update page and its version numbers, and a new row, When you open our site, says what those pages are told. No permission, host or content-script change, so no new install warning. The Edge package opens no tab, as before. Data use: no answer changes; the account's email goes only to seobandwagon.com, which issued it (§5 of `docs/CWS-LISTING.md`). | Not built |
 | 1.19.0 | 2026-12-23 | **Save Bing AI files to your account.** Off until turned on in **Settings › Bing AI Performance**, whose button asks for bing.com (not at install; no question when all sites are already allowed) and records the yes (flow `bingAiFiles`). Then, on Bing Webmaster Tools' AI Performance page, after the user's own click on Bing's Download or Download all, a small panel names the file and its site, asks for the dates when the file has none, and offers Save: one `POST /api/v1/bing/ai-reports` (scope `bing-ai`; a key made before it shows Reconnect). The download itself goes on as always. The extension never clicks Download, reads figures off the page or sends a request to Bing. A script registered at run time (`src/content/bing-ai.js`, `src/lib/bing-access.js`) runs only while it is on. **Your data**: a switch and a kept row. In the Chrome package only. No permission, host or content-script change in the manifest, so no new install warning. Data use: Website content was already Yes; it now also covers these files (§5 of `docs/CWS-LISTING.md`). | Not built |
 | 1.18.1 | 2026-12-15 | **Registration records are kept for good.** 1.18.0 plus one changed line in **Your data**: the Registration lookups row says each domain's public registration record is kept, with every change to it, to answer later lookups and to build a history of the domain, and that who asked is not kept (1.18.0 said up to 7 days). seobandwagon.com keeps them for a domain intelligence product (owner, 2026-12-15). The site's lookup now answers only an account, so a refused key shows "Your key was refused. Reconnect in Settings to look up this domain’s registration." No permission, host, content-script or data-use change. | Not built |
 | 1.18.0 | 2026-12-14 | **A domain's registration, in the popup.** A **Registration** section under All checks, after Structured Data: on a click of **Look up registration**, with an account connected, the popup asks seobandwagon.com (`SBW.whois`, `GET /api/whois/:domain`) for the tab's domain (its host minus `www.`; no section for localhost, an IP address or a browser page) and shows the registrar, the registration date with the domain's age, the expiry and last update dates, the name servers and the status codes, and whether the record came from RDAP or WHOIS. The site looks it up itself (RDAP, then WHOIS on port 43) with no paid data call; the section also reads the answer the site gave before that change (registrar, created, expires, age), so it works whichever is live. No account: a line saying to connect one, and nothing is sent. `sbwFetch` gains `checksKey: false`, so the public route's answer never marks the key valid. **Your data**: a click row (the domain, to seobandwagon.com, which asks the domain's registry) and a kept row (each record up to 7 days, without who asked). No permission, host or content-script change. Data use: Web history was already Yes; it now also covers the open tab's domain on that click (§5 of `docs/CWS-LISTING.md`). | Not built |

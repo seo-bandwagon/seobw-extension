@@ -191,8 +191,8 @@ test('the Edge package: its build, and the Connect bridge (ping, status, connect
       expect(await tab.evaluate(() => window.bridge({ type: 'ping' }))).toEqual({ response: { ok: true, version: VERSION } });
     });
 
-    await test.step('status: not answered yet, so the site falls back to ping', async () => {
-      expect(await tab.evaluate(() => window.bridge({ type: 'status' }))).toEqual({ response: { ok: false } });
+    await test.step('status: the version, and not linked before any key is stored', async () => {
+      expect(await tab.evaluate(() => window.bridge({ type: 'status' }))).toEqual({ response: { ok: true, version: VERSION, linked: false } });
     });
 
     await test.step('ignored: another flag, or no port', async () => {

@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.19.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.20.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -513,8 +513,8 @@ split on 2026-11-17 (owner) so it waits only on website part 1, the onboarding
 page, live since 2026-10-23. The opt-in to record how Google shows the user's
 own titles and "Check titles" need website part 2's endpoint, so they move to
 1.18.0.
-- [ ] The welcome page on minor and major updates (`ref=update&v=&from=`), never on a patch
-- [ ] The `status` message in `onMessageExternal` (`{ok, version, linked, email?}`), so the page can show whether the extension is linked
+- [x] The welcome page on minor and major updates (`ref=update&v=&from=`), never on a patch (shipped as 1.20.0, 2026-12-25)
+- [x] The `status` message in `onMessageExternal` (`{ok, version, linked, email?}`), so the page can show whether the extension is linked (shipped as 1.20.0, 2026-12-25)
 - [ ] Website: nothing new. Its onboarding page also sets up Search Console and Analytics for a user who has neither, once Google approves the site-setup permissions (owner, 2026-10-23)
 
 ### 1.16.0: GEO, the page as AI search reads it
@@ -605,6 +605,33 @@ Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
 
 ---
+
+## Changelog — v1.20.0 (2026-12-25)
+
+Onboarding after feature releases (the plan's "1.15.0", which takes the next
+free number). The website's welcome page has read `ref=update` and asked
+`status` since 2026-10-23; this release is the extension's half.
+
+- **The welcome page on a feature update** (`src/lib/site-links.js`,
+  `installActions`): on `onInstalled` with reason `update`, when the minor or
+  major number rose from `details.previousVersion`, one tab opens at
+  `/seo-chrome-extension/welcome?ref=update&v=<new>&from=<previous>` with
+  `utm_campaign=update`. A patch, the same version, a step back, a browser
+  update and a version that is not three numbers open nothing. The worker
+  keeps the version whose page it opened (`sbwUpdateWelcome`), so a browser
+  that reports one update twice opens one tab.
+- **`status`** (`SBWSiteConnect.statusAnswer`, answered in
+  `answerSiteMessage`, so by ID and through the Connect bridge alike):
+  `{ ok, version, linked, email? }` from storage, with no request. `linked`
+  is a stored key whose `sbwKeyStatus` is `valid`; `email` is the cached
+  account's and is left out when not linked. Never the key.
+- **Your data**: the On install row names the update page; a new row, When
+  you open our site, says what our pages are told.
+- **Tests**: `site-links` (which updates open the page, the address, once per
+  version, Edge opens none), `site-connect` (`statusAnswer`), `your-data`,
+  and `tests/e2e/edge-bridge.spec.mjs` (status through the bridge).
+- No manifest permission, host or content script changes. The Edge package
+  opens no tab; its `status` answers the same.
 
 ## Changelog — v1.19.0 (2026-12-23)
 

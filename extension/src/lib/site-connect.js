@@ -60,6 +60,19 @@
     return email || null;
   }
 
+  // 1.20.0: the answer to the site's `status` question, so its welcome page
+  // can say whether this browser's extension is linked. Linked is a stored
+  // key the site last accepted (`sbwKeyStatus` 'valid'); the email is the one
+  // cached from /v1/me, given only when linked. Never the key or anything
+  // else of the account.
+  function statusAnswer({ version, hasKey, keyStatus, user }) {
+    const linked = hasKey === true && keyStatus === 'valid';
+    const answer = { ok: true, version, linked };
+    const email = linked ? emailOf(user) : null;
+    if (email) answer.email = email;
+    return answer;
+  }
+
   // Both answers name the same account. /v1/me carries no account ID, so the
   // email decides, compared exactly as the site returns it: no case folding
   // or trimming, which could match two accounts the site keeps apart.
@@ -128,6 +141,7 @@
     ARM_MS,
     isKeyFormat,
     emailOf,
+    statusAnswer,
     sameAccount,
     connectPlan,
     pendingRecord,

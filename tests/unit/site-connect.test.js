@@ -105,3 +105,35 @@ describe('timing', () => {
     expect(C.isExpired(null, 1)).toBe(true);
   });
 });
+
+// 1.20.0: what the welcome page is told when it asks `status`.
+describe('statusAnswer', () => {
+  const linked = { version: '1.20.0', hasKey: true, keyStatus: 'valid', user: ME_OWNER };
+
+  it('says linked, with the account, when a key is stored and the site last accepted it', () => {
+    expect(C.statusAnswer(linked)).toEqual({ ok: true, version: '1.20.0', linked: true, email: 'owner@example.com' });
+  });
+
+  it('says linked without an email when none is cached', () => {
+    for (const user of [undefined, null, {}, { email: '  ' }, { email: 7 }]) {
+      expect(C.statusAnswer({ ...linked, user })).toEqual({ ok: true, version: '1.20.0', linked: true });
+    }
+  });
+
+  it('says not linked, and names no account, without a key or with one the site has not accepted', () => {
+    for (const state of [
+      { hasKey: false, keyStatus: 'valid' },
+      { hasKey: true, keyStatus: 'invalid' },
+      { hasKey: true, keyStatus: undefined },
+      { hasKey: false, keyStatus: undefined },
+    ]) {
+      expect(C.statusAnswer({ ...linked, ...state })).toEqual({ ok: true, version: '1.20.0', linked: false });
+    }
+  });
+
+  it('carries nothing but those four fields, never the key', () => {
+    const answer = C.statusAnswer({ ...linked, apiKey: KEY_A, user: { ...ME_OWNER, plan: 'pro', sites: ['example.com'] } });
+    expect(Object.keys(answer).sort()).toEqual(['email', 'linked', 'ok', 'version']);
+    expect(JSON.stringify(answer)).not.toContain(KEY_A);
+  });
+});

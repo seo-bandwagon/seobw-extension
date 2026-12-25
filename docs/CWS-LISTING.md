@@ -781,9 +781,21 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.19.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.20.0 (release notes, ≤ 10 lines)
 
-The next upload, 1.18.0 to 1.19.0 (neither 1.18.0 nor 1.18.1 was released):
+The next upload, 1.20.0:
+
+```
+- After an update that adds a feature, one tab opens our welcome page
+  with what is new. A small fix opens nothing.
+- The welcome page now says whether this browser's extension is linked
+  to your account.
+- Your data says what that page is told: the version, whether an account
+  is connected, and its email. Never the key.
+```
+
+The upload before it, 1.18.0 to 1.19.0 (released 2026-12-25 as v1.19.0;
+neither 1.18.0 nor 1.18.1 was released):
 
 ```
 - Save Bing AI files: on Bing Webmaster Tools' AI Performance page, after
@@ -1033,10 +1045,11 @@ itself: write each submission's short text from it, under 500 characters, and
 record it with that submission's texts in `CHROMEWEBSTORE.md`.
 
 On a first install one tab opens at our welcome page
-(`https://seobandwagon.com/seo-chrome-extension/welcome`); an update opens
-nothing. Removing the extension opens a one-question survey page on
+(`https://seobandwagon.com/seo-chrome-extension/welcome`). From 1.20.0 an
+update whose minor or major number rose opens that page once, with `ref=update`
+and the two version numbers; a patch opens nothing. Removing the extension opens a one-question survey page on
 seobandwagon.com. Neither needs a permission or sends anything but the
-extension's version (survey only).
+extension's version (the survey, and the update page with the version before).
 
 **New tab page (1.9.0, gated in 1.9.5)**: the extension's page replaces Chrome's
 (`chrome_url_overrides.newtab`; Chrome shows "Replace the page you see when
