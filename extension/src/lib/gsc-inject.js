@@ -224,6 +224,8 @@
     private: ['M3 12h18', 'M7 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'M17 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'M10 15h4', 'M6 12l1.5-6h9L18 12'],
     // two sheets
     copy: ['M9 9h11v11H9z', 'M5 15H4V4h11v1'],
+    // a rising line and a plus
+    track: ['M3 18l5-6 4 3 5-7', 'M19 13v6', 'M16 16h6'],
   };
 
   function makeButton(kind, label, onActivate) {
@@ -239,7 +241,7 @@
       e.preventDefault();
       e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      onActivate();
+      onActivate(e);
     };
     btn.addEventListener('click', trigger, true);
     btn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
@@ -249,13 +251,16 @@
 
   // The icons for one query. `read()` gives it at click time. `handlers.copy`
   // resolves to whether it was copied; the word beside the icons says which.
+  // `handlers.track(query, event, say)` (1.22.0) is Add to rank tracker's, with
+  // say(word) for the same place. An answer takes a moment, and a row may hold
+  // another query by then: its word is dropped.
   function actionGroup(read, handlers, owner, engine) {
     const group = document.createElement('span');
     group.className = ICON_GROUP;
     if (owner) group.setAttribute('data-sbw-owner', owner);
-    const on = (act) => () => {
+    const on = (act) => (e) => {
       const q = read();
-      if (q) act(q);
+      if (q) act(q, e);
     };
     group.appendChild(makeButton('search', 'Open in ' + engine, on((q) => handlers.open(q))));
     group.appendChild(makeButton('private', 'Open in ' + engine + ' (private window)', on((q) => handlers.openPrivate(q))));
@@ -270,6 +275,15 @@
         timer = setTimeout(() => { said.textContent = ''; }, 1500);
       });
     })));
+    if (handlers.track) {
+      group.appendChild(makeButton('track', 'Add to rank tracker', on((q, e) => {
+        handlers.track(q, e, (word) => {
+          clearTimeout(timer);
+          said.textContent = read() === q ? word : '';
+          if (word) timer = setTimeout(() => { said.textContent = ''; }, 15000);
+        });
+      })));
+    }
     group.appendChild(said);
     return group;
   }

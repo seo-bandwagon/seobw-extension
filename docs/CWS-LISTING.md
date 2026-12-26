@@ -261,7 +261,7 @@ KEYWORD DATA
 Above the listings, a strip shows figures for the query you typed: how many times a month it is looked up, how hard it is to reach the top ten, what advertisers pay a click, how many of them bid, and a line for the last twelve months. The related queries at the foot of the results and each People Also Ask question get their monthly volume beside them, in the same request, and in a list you can export. It loads when you click, or each time if you choose that in Settings, and the figures come from DataForSEO and say so. Add to my keywords puts the query, or any related query or question, in your rank tracker on seobandwagon.com, and asks which tracker when you have more than one. When your tracker already follows the query, your listing shows its position over time. This needs a free account and its own yes: the first time, a note says what is sent before anything is, and your plan's allowance applies, with what is left shown under the strip.
 
 SEARCH CONSOLE HELPERS
-Inside Search Console's performance report, in any of its languages, each query gets three small buttons: open it on Google, open it in a private window to see results without your history, or copy it. A filter menu hides the queries bots send, or shows only the long ones. When you compare two date ranges, the percent change is placed beside each number so you do not have to work it out.
+Inside Search Console's performance report, in any of its languages, each query gets four small buttons: open it on Google, open it in a private window to see results without your history, copy it, or add it to your rank tracker. The last needs a free account and asks you the first time. A filter menu hides the queries bots send, or shows only the long ones. When you compare two date ranges, the percent change is placed beside each number so you do not have to work it out.
 
 LOCAL CITATIONS
 With a free account, the Citations tab helps you keep business listings consistent. It recognizes 40 common directories, reads the name, address and phone number on the listing you have open, and scores how closely they match your own business record. It can save a screenshot of the whole listing as proof, stitched from top to bottom and kept on your computer, and file the citation to your account in one click.
@@ -330,8 +330,9 @@ CSV file from its AI Performance page, it offers to save that file to your
 account. When you turn that off, it stops in pages already open and is not
 added to any other. From 1.21.0, only after you turn on Bing keyword icons in
 Settings and allow bing.com, a second script adds open and copy icons to your
-keywords on Bing Webmaster Tools' Search Performance page; it sends nothing,
-and turning it off stops it the same way.
+keywords on Bing Webmaster Tools' Search Performance page, and from 1.22.0 one
+that adds a keyword to your rank tracker, the only one that sends anything, on
+your click and after its own yes; turning it off stops it the same way.
 
 **`sidePanel`** — powers the Link Building and Citations side panel.
 
@@ -411,8 +412,9 @@ which Chrome allows only with this access. From 1.19.0 one site under it,
 `https://www.bing.com/*`, is asked for on its own when you click "Save Bing AI
 files to my account" in Settings, beside the words that say what is sent
 (`bingAiFiles` in `src/lib/consent.js`), not the text below; and from 1.21.0
-when you click "Turn on Bing keyword icons" there, which adds open and copy
-icons to your keywords on Bing Webmaster Tools and sends nothing. The
+when you click "Turn on Bing keyword icons" there, which adds open, copy
+and (1.22.0) Add to rank tracker icons to your keywords on Bing Webmaster
+Tools; only the last sends anything, on your click, after its own yes. The
 consent text shown at request time, verbatim
 (`ALL_URLS_REASON` in `src/lib/perms.js`):
 
@@ -431,11 +433,13 @@ consent text shown at request time, verbatim
 and `https://search.google.com/u/*/search-console*` from 1.13.8; `…/search-console/*`
 since 1.5.1, which missed the overview Search Console opens on and a second
 Google account's addresses) — adds two small "open in Google Search" icons and
-(1.21.0) a copy icon to each row of a Performance report's Queries tab, a menu
+(1.21.0) a copy icon and (1.22.0) an Add to rank tracker icon to each row of a Performance report's Queries tab, a menu
 of query filters under its tabs (1.21.0), and, when a report compares
 two date ranges, small percent-change badges on the metric cards and inside
 each row's Difference cell. Everything here reads the report table already
-rendered on the page; nothing is fetched or sent anywhere. From 1.10.2 a
+rendered on the page; nothing is fetched or sent anywhere, except (1.22.0) one
+query to the user's own SEO Bandwagon rank tracker when they click its Add to
+rank tracker icon, after saying yes to a note that says so. From 1.10.2 a
 row's search opens with personalisation off (`pws=0`) and, for a property on
 a country-code domain, that country (`gl`), and the icons follow a report tab
 switch through the already-declared `webNavigation`.
@@ -656,7 +660,10 @@ with the reasoning behind each:
   after the user says yes to keyword data, also the query of a Google search
   the user makes (the words in that results page's address) and that
   Google's country and language, to look up its keyword figures; and a query
-  the user adds to their rank tracker. From 1.13.3, for an invited tester of
+  the user adds to their rank tracker. From 1.22.0, also a query from the
+  user's own Search Console or Bing Webmaster Tools report, on a click of its
+  Add to rank tracker icon and after its own yes, into their rank tracker:
+  the words alone, never the row's figures. From 1.13.3, for an invited tester of
   the AI Overview study who turned on study sends, also the study's search
   term, on Send to study, and a record that Google stopped them that day, on
   Google stopped me, to the study and apart from the account. Chrome's list
@@ -787,7 +794,23 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.21.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.22.0 (release notes, ≤ 10 lines)
+
+```
+- Add to rank tracker: one click on a query in Search Console, or a keyword
+  on Bing Webmaster Tools, tracks it for that site. Needs a free account,
+  and asks you the first time.
+- Query filters: on Search Console's Performance report, show or hide bot
+  queries, long queries, comparisons, buying words, questions or your own
+  regex.
+- Copy a query from Search Console or Bing with one click. Bing's icons are
+  off until you turn them on in Settings.
+```
+
+### What's new in 1.21.0
+
+Released on GitHub, not submitted to the store (owner, 2026-12-26); 1.22.0's
+notes carry it.
 
 ```
 - Query filters: on Search Console's Performance report, one click shows or

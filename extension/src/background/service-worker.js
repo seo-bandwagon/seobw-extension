@@ -6,7 +6,7 @@
 // lists the same files before this one, read from these calls by
 // scripts/targets/firefox.mjs, so they are loaded already.
 
-if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js', '../lib/private-search.js', '../lib/bing-access.js', '../lib/bing-files.js', '../lib/bing-files-service.js');
+if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js', '../lib/private-search.js', '../lib/bing-access.js', '../lib/bing-files.js', '../lib/bing-files-service.js', '../lib/row-track-service.js');
 
 // 1.13.7: the account key and the API address (chrome.storage.sync) are for
 // the extension's own pages and this worker only. By default every content
@@ -629,6 +629,20 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  // 1.22.0: Add to rank tracker on a query row in Search Console or Bing
+  // Webmaster Tools, its first click's yes, and its note's links. The site is
+  // read from the tab's own address, never from the message.
+  if (/^rowTrack(Accept|Open)?$/.test(request.action) && sender.tab) {
+    const href = sender.tab.url || sender.url;
+    const site = SBWRowTrackService.siteOf(href);
+    const failed = () => sendResponse({ state: 'error', code: 'error' });
+    if (site === null) failed();
+    else if (request.action === 'rowTrack') rowTrack.add({ query: request.query, trackerId: request.trackerId }, href).then(sendResponse, failed);
+    else if (request.action === 'rowTrackAccept') SBWConsent.accept(SBWRowTrackService.FLOW).then((ok) => sendResponse({ ok }), () => sendResponse({ ok: false }));
+    else openSerpPage(request.page, sender.tab, new URL(href).hostname === 'www.bing.com' ? 'bing_webmaster' : 'search_console').then(sendResponse, failed);
+    return true;
+  }
+
   // The panel on Bing's AI Performance page: whether a file could be saved, a
   // click on Save, and its links. bing-files-service.js takes a message only
   // from Webmaster Tools.
@@ -696,6 +710,8 @@ async function openSerpPage(page, tab, surface = 'serp_overlay', query = '') {
     url = chrome.runtime.getURL('src/options/options.html#keyword-data');
   } else if (page === 'reading-settings') {
     url = chrome.runtime.getURL('src/options/options.html#rank-reading');
+  } else if (page === 'your-data') {
+    url = chrome.runtime.getURL('src/your-data/your-data.html');
   } else if (page === 'bing-settings') {
     url = chrome.runtime.getURL('src/options/options.html#bing-ai');
   } else if (Object.prototype.hasOwnProperty.call(SERP_SITE_PAGES, page)) {
@@ -725,6 +741,15 @@ const serpKeywords = SBWSerpKeywordsService.createSerpKeywordsService({
   post: (body) => SBW.keywordMetrics(body),
   add: (body) => SBW.addKeyword(body),
   account: async () => (await SBW.getApiSettings()).apiKey || '',
+  storage: chrome.storage.session
+});
+
+const rowTrack = SBWRowTrackService.createRowTrackService({
+  keywords: SBWSerpKeywords,
+  hasKey: () => SBW.hasApiKey(),
+  consent: (flow, opts) => SBWConsent.check(flow, opts),
+  progress: () => SBW.progress(),
+  add: (body) => SBW.addKeyword(body),
   storage: chrome.storage.session
 });
 

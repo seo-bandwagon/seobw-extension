@@ -1,6 +1,6 @@
 // 1.21.0 in a real browser with the extension loaded: the Query filters menu
 // and Copy query on Search Console, and the icons on Bing Webmaster Tools'
-// keywords. Nothing reaches Google, Bing or seobandwagon.com: the resolver
+// keywords. 1.22.0: Add to rank tracker on both. Nothing reaches Google, Bing or seobandwagon.com: the resolver
 // points every host nowhere and the route answers with stand-in pages, whose
 // markup and Content-Security-Policy are like the real ones.
 //
@@ -39,6 +39,8 @@ test('query filters and copy on Search Console, and the icons on Bing', async ()
   });
   context.setDefaultTimeout(10_000);
   const searches = [];
+  const site = []; // what seobandwagon.com was asked
+  const market = 'United States · English · desktop';
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     const page = (body) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', headers: CSP, body });
@@ -46,6 +48,15 @@ test('query filters and copy on Search Console, and the icons on Bing', async ()
     if (url.hostname === 'search.google.com') return page(GSC);
     if (url.hostname === 'www.bing.com' && url.pathname.startsWith('/webmasters/')) return page(BING);
     if (url.pathname === '/search') { searches.push(url.href); return page('<!doctype html><title>Results</title>'); }
+    if (url.pathname === '/api/extension/progress') {
+      site.push('trackers');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rankTracking: { trackers: [{ id: 't-other', domain: 'other.test', market }, { id: 't-example', domain: 'example.com', market }], movers: [], drops: [] }, clientAudits: [], tasks: [] }) });
+    }
+    if (url.pathname === '/api/v1/keywords') {
+      const body = JSON.parse(route.request().postData());
+      site.push(body);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(body) });
+    }
     return route.abort();
   });
 
@@ -97,6 +108,25 @@ test('query filters and copy on Search Console, and the icons on Bing', async ()
       expect(await pasted()).toBe('plumber tacoma');
     });
 
+    const note = page.locator('.seo-bw-track-note');
+    await test.step('Add to rank tracker: no account, then one yes, then this site’s tracker', async () => {
+      const add = page.locator('tr', { hasText: 'plumber tacoma' }).getByRole('button', { name: 'Add to rank tracker' });
+      await add.evaluate((el) => el.click()); // a script's click, not a person's
+      await page.waitForTimeout(300);
+      await expect(note).toHaveCount(0);
+      await add.click();
+      await expect(note).toContainText('Connect free');
+      await worker.evaluate((key) => chrome.storage.sync.set({ apiKey: key }), 'sbw_' + '0123456789abcdef'.repeat(3));
+      await add.click();
+      await expect(note).toContainText('This sends the query to your SEO Bandwagon account');
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'track-ask.png') });
+      expect(site).toEqual([]);
+      await note.getByRole('button', { name: 'Add to rank tracker' }).click();
+      await expect(note).toContainText(`“plumber tacoma” added to example.com (${market}).`);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'track-added.png') });
+      expect(site).toEqual(['trackers', { keyword: 'plumber tacoma', trackerId: 't-example' }]);
+    });
+
     const bing = await context.newPage();
     const icons = bing.locator('.seo-bw-gsc-actions');
     await test.step('Bing: nothing until it is turned on in Settings, then in the open tab', async () => {
@@ -118,6 +148,11 @@ test('query filters and copy on Search Console, and the icons on Bing', async ()
       const [opened] = await Promise.all([context.waitForEvent('page'), bing.getByRole('button', { name: 'Open in Bing', exact: true }).click()]);
       await expect.poll(() => searches).toEqual(['https://www.bing.com/search?q=seo+periodic+table']);
       await opened.close();
+
+      await bing.getByRole('button', { name: 'Add to rank tracker' }).click();
+      await expect(bing.locator('.seo-bw-track-note')).toContainText('“seo periodic table” added to example.com');
+      if (SHOTS) await bing.screenshot({ path: path.join(SHOTS, 'track-bing.png') });
+      expect(site.at(-1)).toEqual({ keyword: 'seo periodic table', trackerId: 't-example' });
 
       await bing.getByRole('tab', { name: 'Pages' }).click();
       await expect(icons).toHaveCount(0);

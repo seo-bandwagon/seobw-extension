@@ -268,7 +268,9 @@
   // tracker's (src/lib/serp-keywords-service.js).
   // 1.13.3: and the AI Overview study's list for today and the tabs it
   // opened (src/lib/aio-study.js), which are the account's own.
-  const ACCOUNT_SESSION_KEYS = ['sbwProgress', 'serpFiguresStatus', 'serpFiguresHold', 'serpKeywordsStatus', 'serpKeywordsHold', 'aioStudyToday', 'aioStudyTabs'];
+  // 1.22.0: and the trackers a query row can go to
+  // (src/lib/row-track-service.js).
+  const ACCOUNT_SESSION_KEYS = ['sbwProgress', 'serpFiguresStatus', 'serpFiguresHold', 'serpKeywordsStatus', 'serpKeywordsHold', 'aioStudyToday', 'aioStudyTabs', 'sbwRowTrackers'];
   const ACCOUNT_SESSION_PREFIXES = ['dh:', 'serpFig:', 'kw:', 'kwTracked:'];
 
   async function clearAccountCaches() {

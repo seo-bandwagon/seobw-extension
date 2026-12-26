@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.21.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.22.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -546,7 +546,8 @@ hold: a page a person opened, a click, its own yes, and the fewest fields.
 - [ ] Your own sites on Google from every Search Console property the account granted, and the chosen site as the results table's pinned page (both waited for "1.14.0 to link the account" in 1.11.0 and 1.12.0)
 - [ ] On your own pages: Search Console figures and top searches, Analytics visits, Google's URL Inspection verdict, the page's fixes ordered by impressions and visits
 - [ ] New tab: Search Console trend, top opportunities, fixes list, client audits
-- [ ] Search Console row actions, account-backed (#67)
+- [x] Search Console: add a query to the rank tracker from its row, and from Bing Webmaster Tools' keywords (the Queries half of #67, 1.22.0)
+- [ ] Search Console: send a page to captures from the Pages tab (the other half of #67)
 - [ ] On Google: your result's Search Console figures for that search, "add to tracker" (after 1.13.0's consent)
 - [ ] Website: key-scoped Search Console and Analytics reads; the MCP-only analyses as routes; a new scope (403 shows Reconnect)
 
@@ -603,6 +604,28 @@ Overview's sources on a results page a person opened, shown with GEO and saved
 by the AI Overview reading. AI visibility across ChatGPT, Perplexity and
 Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
+
+---
+
+## Changelog — v1.22.0 (2026-12-26)
+
+Add to rank tracker from Search Console and Bing (owner, 2026-12-26). The
+Queries half of "Search Console row actions, account-backed" (#67), and the
+same on Bing Webmaster Tools' keywords.
+
+- **A fourth icon** on each query row (`src/lib/gsc-inject.js`,
+  `src/content/row-track.js`). A note at the foot of the page says where the
+  query went, asks which tracker, or says what is missing.
+- **The right site's tracker** (`src/lib/row-track-service.js`). The site is
+  read from the report's own address and the keyword always goes with a
+  tracker's id: `POST /api/v1/keywords` without one takes the account's only
+  tracker in a country, which can be another site's. A tracker for a related
+  site (a subdomain, or the domain above) is offered, never assumed.
+- **Its own yes** (`rowKeywords`, `src/lib/consent.js`) at the first click,
+  with a switch on Your data.
+- **Tests**: `row-track`, and steps in `tests/e2e/query-filters.spec.mjs`.
+- No website change: the route, the tracker list and both key scopes exist.
+  No manifest permission, host or match change.
 
 ---
 
@@ -3630,7 +3653,8 @@ acceptance criteria.
   Needs a site endpoint and a data-use disclosure change. *2026-12-05: the
   site has `POST /api/v1/keywords` since 1.13.0 ("Add to my keywords", scope
   `keywords`, which extension keys carry); the Queries tab's action and the
-  Pages tab's captures action are still unbuilt.*
+  Pages tab's captures action are still unbuilt.* *2026-12-26: the Queries
+  tab's shipped in 1.22.0; the Pages tab's is still unbuilt.*
 - **Keyword difficulty / volume in SERP overlay (#68)** — via DataForSEO
   through the SEO Bandwagon API (the CitationForge backend it once named is
   retired). SEOquake gets this from Semrush.

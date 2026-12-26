@@ -87,6 +87,7 @@
     serpFigures: { kind: 'consent', label: 'Send result addresses and show figures' },
     keywordData: { kind: 'consent', label: 'Send my searches for keyword data' },
     rankReading: { kind: 'consent', label: 'Save results pages to my account' },
+    rowKeywords: { kind: 'consent', label: 'Add queries to my rank tracker' },
     aioStudy: { kind: 'consent', label: 'Study sends (invited testers only)' },
     bingAiFiles: { kind: 'consent', label: 'Save Bing AI files to my account' }
   };
@@ -96,6 +97,7 @@
     serpFigures: 'seobandwagon.com, which looks the figures up with DataForSEO',
     keywordData: 'seobandwagon.com, which looks the figures up with DataForSEO',
     rankReading: 'seobandwagon.com, into your account',
+    rowKeywords: 'seobandwagon.com, into your account',
     aioStudy: 'seobandwagon.com, to the study, apart from your account',
     bingAiFiles: 'seobandwagon.com, into your account'
   };
@@ -182,7 +184,7 @@
     {
       id: 'keywords',
       title: 'Your searches, for keyword data',
-      text: 'Each search’s words, in lower case without punctuation, are kept with their figures for 30 days, then deleted, without who asked. Your account keeps only a count. A search you add with Add to my keywords is kept in your rank tracker like any keyword you track.'
+      text: 'Each search’s words, in lower case without punctuation, are kept with their figures for 30 days, then deleted, without who asked. Your account keeps only a count. A search you add with Add to my keywords, or a query you add from Search Console or Bing Webmaster Tools, is kept in your rank tracker like any keyword you track.'
     },
     {
       id: 'readings',
