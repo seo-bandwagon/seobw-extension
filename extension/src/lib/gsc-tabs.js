@@ -35,7 +35,7 @@
     'https://search.google.com/search-console*',
     'https://search.google.com/u/*/search-console*'
   ];
-  const FILES = ['src/lib/gsc-inject.js', 'src/lib/gsc-compare.js', 'src/content/gsc-serp.js'];
+  const FILES = ['src/lib/gsc-inject.js', 'src/lib/gsc-compare.js', 'src/lib/copy-text.js', 'src/lib/gsc-filters.js', 'src/content/row-track.js', 'src/content/gsc-serp.js'];
 
   /**
    * Inject the runner into every open Search Console tab. Returns the number

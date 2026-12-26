@@ -70,7 +70,7 @@ describe('what is sent: one row per consent flow, with its switch', () => {
 
   it('names the click-only sends and the two pages the extension opens', () => {
     expect(Y.ON_CLICK.map((r) => r.id)).toEqual(['citation', 'outlet', 'registration', 'key', 'site-check']);
-    // 1.20.0: what our own pages are told when they ask, and the update page.
+    // 1.23.0: what our own pages are told when they ask, and the update page.
     const check = Y.ON_CLICK.find((r) => r.id === 'site-check');
     expect(check.text).toContain('its version');
     expect(check.text).toContain('email');

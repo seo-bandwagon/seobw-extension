@@ -226,8 +226,9 @@ describe('the worker', () => {
   });
 
   it('opens Search Console\'s private search through the same window and fallback', () => {
-    expect(sw).toMatch(/request\.action === 'openIncognitoSearch'[\s\S]{0,300}SBWPrivateSearch\.openPrivateWindow\(chrome, gscSearchUrl\(query, request\.gl\), SBWBrowser\.privateSwitches, sendResponse\)/);
+    expect(sw).toMatch(/request\.action === 'openIncognitoSearch'[\s\S]{0,300}SBWPrivateSearch\.openPrivateWindow\(chrome, rowSearchUrl\(request, query\), SBWBrowser\.privateSwitches, sendResponse\)/);
     expect(fn('gscSearchUrl')).toMatch(/return SBWPrivateSearch\.googleSearchUrl\(query, \{ gl \}\);/);
+    expect(fn('rowSearchUrl')).toMatch(/request\.engine === 'bing' \? SBWPrivateSearch\.bingSearchUrl\(query\) : gscSearchUrl\(query, request\.gl\);/);
   });
 
   it('takes site messages only from seobandwagon.com, by ID or through the bridge', () => {

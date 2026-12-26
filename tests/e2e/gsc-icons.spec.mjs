@@ -54,6 +54,7 @@ const APP = `
       return;
     }
     const tabs = document.createElement('div');
+    tabs.setAttribute('role', 'tablist');
     tabs.innerHTML = '<div role="tab" id="tab-queries" aria-selected="' + !pages + '">Queries</div>' +
       '<div role="tab" id="tab-pages" aria-selected="' + pages + '">Pages</div>';
     app.appendChild(tabs);

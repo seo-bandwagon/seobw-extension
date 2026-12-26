@@ -11,7 +11,7 @@
 // script that opens a dashboard path without going through siteUrl().
 //
 // Also builds the onboarding URLs the service worker uses: the welcome
-// page opened on a first install and, from 1.20.0, on an update that brings
+// page opened on a first install and, from 1.23.0, on an update that brings
 // a feature, and the one-question survey Chrome opens
 // after an uninstall. Both always point at production, since a fresh install
 // has no settings yet. A build whose browser those two pages don't name
@@ -44,11 +44,13 @@
     'side_panel',     // the Citations / Link Building side panel
     'serp_overlay',   // "Connect your account" under a Google result
     'bing_panel',     // the panel on Bing's AI Performance page
+    'search_console', // Add to rank tracker on Search Console's rows (1.22.0)
+    'bing_webmaster', // and on Bing Webmaster Tools' keywords
     'new_tab',        // the new tab page's account cards
     'about',          // the popup's About & credits (1.13.8: support)
     'your_data',      // the extension's Your data page (1.14.0)
     'install',        // the welcome tab on a first install
-    'update',         // the welcome tab after an update that brings a feature (1.20.0)
+    'update',         // the welcome tab after an update that brings a feature (1.23.0)
     'uninstall'       // the survey the browser opens after an uninstall
   ]);
 
@@ -71,7 +73,7 @@
     return siteUrl(SITE_ORIGIN, '/seo-chrome-extension/welcome?ref=install', 'install');
   }
 
-  // 1.20.0: the same page after an update that brings a feature, saying what
+  // 1.23.0: the same page after an update that brings a feature, saying what
   // is new since `previous`. Carries the two version numbers only.
   const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -106,7 +108,7 @@
   }
 
   // What runtime.onInstalled should do for a given details.reason: a welcome
-  // tab on a first install, and from 1.20.0 on an update whose minor or major
+  // tab on a first install, and from 1.23.0 on an update whose minor or major
   // number rose (never on a patch), and the survey URL every
   // time, so people who update from a version without it get it too. Neither
   // where the site's pages would name another browser (SBWBrowser.sitePages).

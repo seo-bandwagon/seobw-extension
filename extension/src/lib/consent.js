@@ -115,6 +115,17 @@
       acceptedBy: 'action',
       version: 1
     },
+    // Add to rank tracker on a query row in Search Console or Bing Webmaster
+    // Tools (1.22.0): the query alone, on a click on its icon. Its first click
+    // shows what is sent and asks (src/content/row-track.js).
+    rowKeywords: {
+      title: 'Add queries to your rank tracker',
+      sends: 'When you click Add to rank tracker on a query in Search Console or Bing Webmaster Tools, with an account connected: the words of that query, and which of your rank trackers it goes to. Never its clicks, impressions or position, never another query, never anything else in the report, and never a request to Google or Bing.',
+      why: 'So SEO Bandwagon can track where your site ranks for it.',
+      firefox: ['searchTerms'],
+      acceptedBy: 'action',
+      version: 1
+    },
     // Files from Bing's AI Performance report: a CSV the person downloaded on
     // Bing Webmaster Tools, sent only when they click Save in the panel there.
     // Its own yes, in its own Options card, which also asks for bing.com.

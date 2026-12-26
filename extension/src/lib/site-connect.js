@@ -60,7 +60,7 @@
     return email || null;
   }
 
-  // 1.20.0: the answer to the site's `status` question, so its welcome page
+  // 1.23.0: the answer to the site's `status` question, so its welcome page
   // can say whether this browser's extension is linked. Linked is a stored
   // key the site last accepted (`sbwKeyStatus` 'valid'); the email is the one
   // cached from /v1/me, given only when linked. Never the key or anything

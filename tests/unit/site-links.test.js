@@ -74,7 +74,7 @@ describe('installActions', () => {
     });
   });
 
-  // 1.20.0: an update that brings a feature (the minor or major number rose)
+  // 1.23.0: an update that brings a feature (the minor or major number rose)
   // opens the same page with what is new; a patch opens nothing.
   const UPDATE = 'https://seobandwagon.com/seo-chrome-extension/welcome?ref=update&v=1.20.0&from=1.19.0'
     + '&utm_source=chrome_extension&utm_medium=extension&utm_campaign=update';

@@ -106,7 +106,7 @@ describe('timing', () => {
   });
 });
 
-// 1.20.0: what the welcome page is told when it asks `status`.
+// 1.23.0: what the welcome page is told when it asks `status`.
 describe('statusAnswer', () => {
   const linked = { version: '1.20.0', hasKey: true, keyStatus: 'valid', user: ME_OWNER };
 

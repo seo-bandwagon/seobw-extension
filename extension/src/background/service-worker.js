@@ -6,7 +6,7 @@
 // lists the same files before this one, read from these calls by
 // scripts/targets/firefox.mjs, so they are loaded already.
 
-if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js', '../lib/private-search.js', '../lib/bing-access.js', '../lib/bing-files.js', '../lib/bing-files-service.js');
+if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js', '../lib/private-search.js', '../lib/bing-access.js', '../lib/bing-files.js', '../lib/bing-files-service.js', '../lib/row-track-service.js');
 
 // 1.13.7: the account key and the API address (chrome.storage.sync) are for
 // the extension's own pages and this worker only. By default every content
@@ -317,7 +317,7 @@ chrome.runtime.onInstalled.addListener(() => {
   }
 });
 
-// Onboarding: the welcome page opens on a first install and, from 1.20.0,
+// Onboarding: the welcome page opens on a first install and, from 1.23.0,
 // on an update that brings a feature (the minor or major number rose), never
 // on a patch; the uninstall survey URL is set on every install and update, so
 // people updating from a version without it get it too (Chrome keeps it).
@@ -338,7 +338,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       console.warn('setUninstallURL failed:', e);
     }
   }
-  // 1.20.0: an update's page opens once for its version, even when the
+  // 1.23.0: an update's page opens once for its version, even when the
   // browser reports the update again (createMenuItem, above, says when).
   if (actions.welcomeUrl && details.reason === 'update') {
     const key = SBWSiteLinks.UPDATE_SEEN_KEY;
@@ -363,11 +363,12 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 // Listen for messages
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
-  // GSC row actions: open the row's query/URL as a Google Search.
+  // Row actions: open the row's query as a search, on Google from Search
+  // Console and on Bing from Webmaster Tools (1.21.0, engine 'bing').
   if (request.action === 'openSearch') {
     const query = (request.query || '').trim();
     if (query) {
-      chrome.tabs.create({ url: gscSearchUrl(query, request.gl) });
+      chrome.tabs.create({ url: rowSearchUrl(request, query) });
     }
     sendResponse({ ok: !!query });
     return true;
@@ -385,7 +386,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ ok: false });
       return true;
     }
-    SBWPrivateSearch.openPrivateWindow(chrome, gscSearchUrl(query, request.gl), SBWBrowser.privateSwitches, sendResponse);
+    SBWPrivateSearch.openPrivateWindow(chrome, rowSearchUrl(request, query), SBWBrowser.privateSwitches, sendResponse);
     return true;
   }
 
@@ -643,6 +644,20 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  // 1.22.0: Add to rank tracker on a query row in Search Console or Bing
+  // Webmaster Tools, its first click's yes, and its note's links. The site is
+  // read from the tab's own address, never from the message.
+  if (/^rowTrack(Accept|Open)?$/.test(request.action) && sender.tab) {
+    const href = sender.tab.url || sender.url;
+    const site = SBWRowTrackService.siteOf(href);
+    const failed = () => sendResponse({ state: 'error', code: 'error' });
+    if (site === null) failed();
+    else if (request.action === 'rowTrack') rowTrack.add({ query: request.query, trackerId: request.trackerId }, href).then(sendResponse, failed);
+    else if (request.action === 'rowTrackAccept') SBWConsent.accept(SBWRowTrackService.FLOW).then((ok) => sendResponse({ ok }), () => sendResponse({ ok: false }));
+    else openSerpPage(request.page, sender.tab, new URL(href).hostname === 'www.bing.com' ? 'bing_webmaster' : 'search_console').then(sendResponse, failed);
+    return true;
+  }
+
   // The panel on Bing's AI Performance page: whether a file could be saved, a
   // click on Save, and its links. bing-files-service.js takes a message only
   // from Webmaster Tools.
@@ -710,6 +725,8 @@ async function openSerpPage(page, tab, surface = 'serp_overlay', query = '') {
     url = chrome.runtime.getURL('src/options/options.html#keyword-data');
   } else if (page === 'reading-settings') {
     url = chrome.runtime.getURL('src/options/options.html#rank-reading');
+  } else if (page === 'your-data') {
+    url = chrome.runtime.getURL('src/your-data/your-data.html');
   } else if (page === 'bing-settings') {
     url = chrome.runtime.getURL('src/options/options.html#bing-ai');
   } else if (Object.prototype.hasOwnProperty.call(SERP_SITE_PAGES, page)) {
@@ -739,6 +756,15 @@ const serpKeywords = SBWSerpKeywordsService.createSerpKeywordsService({
   post: (body) => SBW.keywordMetrics(body),
   add: (body) => SBW.addKeyword(body),
   account: async () => (await SBW.getApiSettings()).apiKey || '',
+  storage: chrome.storage.session
+});
+
+const rowTrack = SBWRowTrackService.createRowTrackService({
+  keywords: SBWSerpKeywords,
+  hasKey: () => SBW.hasApiKey(),
+  consent: (flow, opts) => SBWConsent.check(flow, opts),
+  progress: () => SBW.progress(),
+  add: (body) => SBW.addKeyword(body),
   storage: chrome.storage.session
 });
 
@@ -778,13 +804,14 @@ const bingFiles = SBWBingFilesService.createBingFilesService({
 // Its script runs on Webmaster Tools only while the yes and the access to
 // bing.com are both held (src/lib/bing-access.js).
 if (SBWBrowser.bingFiles) {
-  const syncBing = () => { bingAccess.sync(); };
+  const bingQueries = SBWBingAccess.createQueries({ chrome, consent: SBWConsent });
+  const syncBing = () => { bingAccess.sync(); bingQueries.sync(); };
   chrome.runtime.onInstalled.addListener(syncBing);
   chrome.runtime.onStartup.addListener(syncBing);
   chrome.permissions.onAdded.addListener(syncBing);
   chrome.permissions.onRemoved.addListener(syncBing);
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && SBWConsent.STORAGE_KEY in changes) syncBing();
+    if (area === 'local' && (SBWConsent.STORAGE_KEY in changes || SBWBingAccess.QUERIES.flow in changes)) syncBing();
   });
 }
 
@@ -1192,6 +1219,11 @@ function isOverlaySearchUrl(url) {
 // Built by src/lib/private-search.js (1.17.0), with no language: q, gl, pws=0.
 function gscSearchUrl(query, gl) {
   return SBWPrivateSearch.googleSearchUrl(query, { gl });
+}
+
+// 1.21.0: Bing Webmaster Tools' keyword rows ask for Bing (src/content/bing-queries.js).
+function rowSearchUrl(request, query) {
+  return request.engine === 'bing' ? SBWPrivateSearch.bingSearchUrl(query) : gscSearchUrl(query, request.gl);
 }
 
 // Search Console switches report tabs with history.pushState. The content
@@ -1945,7 +1977,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 //     needs no ID, so it also works in the Edge build, whose ID Microsoft
 //     assigns.
 // `message` is { type: 'ping' | 'connect' | 'status', apiKey? }. 'status'
-// (1.20.0) answers { ok, version, linked, email? } from what is stored, with
+// (1.23.0) answers { ok, version, linked, email? } from what is stored, with
 // no request (SBWSiteConnect.statusAnswer).
 // 1.17.0: or { type: 'openPrivateSearch', engine: 'google' | 'bing', query,
 // gl?, hl? }, the rank tracker's private-window icon.

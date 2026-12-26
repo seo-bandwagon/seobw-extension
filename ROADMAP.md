@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.20.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.23.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -513,8 +513,8 @@ split on 2026-11-17 (owner) so it waits only on website part 1, the onboarding
 page, live since 2026-10-23. The opt-in to record how Google shows the user's
 own titles and "Check titles" need website part 2's endpoint, so they move to
 1.18.0.
-- [x] The welcome page on minor and major updates (`ref=update&v=&from=`), never on a patch (shipped as 1.20.0, 2026-12-25)
-- [x] The `status` message in `onMessageExternal` (`{ok, version, linked, email?}`), so the page can show whether the extension is linked (shipped as 1.20.0, 2026-12-25)
+- [x] The welcome page on minor and major updates (`ref=update&v=&from=`), never on a patch (shipped as 1.23.0, 2026-12-26)
+- [x] The `status` message in `onMessageExternal` (`{ok, version, linked, email?}`), so the page can show whether the extension is linked (shipped as 1.23.0, 2026-12-26)
 - [ ] Website: nothing new. Its onboarding page also sets up Search Console and Analytics for a user who has neither, once Google approves the site-setup permissions (owner, 2026-10-23)
 
 ### 1.16.0: GEO, the page as AI search reads it
@@ -546,7 +546,8 @@ hold: a page a person opened, a click, its own yes, and the fewest fields.
 - [ ] Your own sites on Google from every Search Console property the account granted, and the chosen site as the results table's pinned page (both waited for "1.14.0 to link the account" in 1.11.0 and 1.12.0)
 - [ ] On your own pages: Search Console figures and top searches, Analytics visits, Google's URL Inspection verdict, the page's fixes ordered by impressions and visits
 - [ ] New tab: Search Console trend, top opportunities, fixes list, client audits
-- [ ] Search Console row actions, account-backed (#67)
+- [x] Search Console: add a query to the rank tracker from its row, and from Bing Webmaster Tools' keywords (the Queries half of #67, 1.22.0)
+- [ ] Search Console: send a page to captures from the Pages tab (the other half of #67)
 - [ ] On Google: your result's Search Console figures for that search, "add to tracker" (after 1.13.0's consent)
 - [ ] Website: key-scoped Search Console and Analytics reads; the MCP-only analyses as routes; a new scope (403 shows Reconnect)
 
@@ -606,10 +607,10 @@ Gemini, any score, and any claim about what gets a page cited stay after
 
 ---
 
-## Changelog — v1.20.0 (2026-12-25)
+## Changelog — v1.23.0 (2026-12-26)
 
 Onboarding after feature releases (the plan's "1.15.0", which takes the next
-free number). The website's welcome page has read `ref=update` and asked
+free number; built 2026-12-25 as 1.20.0, renumbered after 1.21.0 and 1.22.0). The website's welcome page has read `ref=update` and asked
 `status` since 2026-10-23; this release is the extension's half.
 
 - **The welcome page on a feature update** (`src/lib/site-links.js`,
@@ -632,6 +633,57 @@ free number). The website's welcome page has read `ref=update` and asked
   and `tests/e2e/edge-bridge.spec.mjs` (status through the bridge).
 - No manifest permission, host or content script changes. The Edge package
   opens no tab; its `status` answers the same.
+
+---
+
+## Changelog — v1.22.0 (2026-12-26)
+
+Add to rank tracker from Search Console and Bing (owner, 2026-12-26). The
+Queries half of "Search Console row actions, account-backed" (#67), and the
+same on Bing Webmaster Tools' keywords.
+
+- **A fourth icon** on each query row (`src/lib/gsc-inject.js`,
+  `src/content/row-track.js`). A note at the foot of the page says where the
+  query went, asks which tracker, or says what is missing.
+- **The right site's tracker** (`src/lib/row-track-service.js`). The site is
+  read from the report's own address and the keyword always goes with a
+  tracker's id: `POST /api/v1/keywords` without one takes the account's only
+  tracker in a country, which can be another site's. A tracker for a related
+  site (a subdomain, or the domain above) is offered, never assumed.
+- **Its own yes** (`rowKeywords`, `src/lib/consent.js`) at the first click,
+  with a switch on Your data.
+- **Tests**: `row-track`, and steps in `tests/e2e/query-filters.spec.mjs`.
+- No website change: the route, the tracker list and both key scopes exist.
+  No manifest permission, host or match change.
+
+---
+
+## Changelog — v1.21.0 (2026-12-26)
+
+Query filters and Copy query (owner, 2026-12-26). Rank trackers put a number
+and a colon before the searches they send ("17536: rank tracking for local web
+search"), and those queries fill a Search Console report. 1.20.0 was
+seobw-extension#209's number, which shipped as 1.23.0; the release planned as 1.21.0 (citations,
+complete) takes the next free minor.
+
+- **Query filters** (`src/lib/gsc-filters.js`) on the Performance report: bot
+  queries, long queries (7, 8 or 10 words and up), comparisons, buying,
+  questions, and saved regexes, each to show or hide. The filter goes in the
+  report's own address: `query=~regex` matches, `query=_regex` doesn't.
+- **Leave out bot queries** is written into each pattern, since Search
+  Console's RE2 has no lookahead.
+- **Copy query** on each row (`src/lib/copy-text.js`), with no clipboard
+  permission.
+- **Bing keyword icons** (`src/content/bing-queries.js`): open on Bing, open in
+  a private window, copy, on Webmaster Tools' Search Performance page. Off
+  until turned on in Settings. Chrome package only.
+- **bing.com is shared** (`src/lib/bing-access.js`): turning off Bing AI files
+  or the icons gives the access back only when the other is off too.
+- **Tests**: `gsc-filters`, `bing-queries`, and
+  `tests/e2e/query-filters.spec.mjs` in a real browser.
+- No manifest permission, host or match change. Nothing new is sent.
+
+---
 
 ## Changelog — v1.19.0 (2026-12-23)
 
@@ -3630,7 +3682,8 @@ acceptance criteria.
   Needs a site endpoint and a data-use disclosure change. *2026-12-05: the
   site has `POST /api/v1/keywords` since 1.13.0 ("Add to my keywords", scope
   `keywords`, which extension keys carry); the Queries tab's action and the
-  Pages tab's captures action are still unbuilt.*
+  Pages tab's captures action are still unbuilt.* *2026-12-26: the Queries
+  tab's shipped in 1.22.0; the Pages tab's is still unbuilt.*
 - **Keyword difficulty / volume in SERP overlay (#68)** — via DataForSEO
   through the SEO Bandwagon API (the CitationForge backend it once named is
   retired). SEOquake gets this from Semrush.
