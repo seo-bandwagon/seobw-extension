@@ -18,8 +18,9 @@
 //
 // 1.21.0: a second feature lives on Webmaster Tools, the icons on Search
 // Performance's keywords (src/content/bing-queries.js), with its own switch
-// and its own script. It sends nothing, so its yes is not a consent flow: it
-// is a record of its own in storage.local (QUERIES.flow). Both need bing.com,
+// and its own script. It sends nothing by being on (Add to
+// rank tracker has its own yes, `rowKeywords`), so its yes is not a consent
+// flow: it is a record of its own in storage.local (QUERIES.flow). Both need bing.com,
 // so turning one off gives bing.com back only when the other is off too.
 //
 // Dual-export pattern (see src/lib/sync-state.js).
@@ -40,7 +41,7 @@
   const QUERIES = {
     flow: 'sbwBingQueryIcons',
     scriptId: 'sbw-bing-queries',
-    files: ['src/lib/gsc-inject.js', 'src/lib/copy-text.js', 'src/content/bing-queries.js'],
+    files: ['src/lib/gsc-inject.js', 'src/lib/copy-text.js', 'src/content/row-track.js', 'src/content/bing-queries.js'],
     runAt: 'document_idle',
     off: 'bingQueriesOff'
   };

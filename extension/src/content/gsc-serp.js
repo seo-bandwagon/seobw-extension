@@ -1,9 +1,9 @@
 // SEO Bandwagon — Google Search Console row actions (runner)
 //
 // Loads after src/lib/gsc-inject.js (manifest content_scripts order). Watches
-// the Performance report (GSC is an SPA) and adds three icons to each data row:
-// "Open in Google Search" (new tab), "Open in Google Search (private window)"
-// and "Copy query", and the Query filters menu under the report's tabs
+// the Performance report (GSC is an SPA) and adds four icons to each data row:
+// "Open in Google Search" (new tab), "Open in Google Search (private window)",
+// "Copy query" and "Add to rank tracker" (src/content/row-track.js), and the Query filters menu under the report's tabs
 // (src/lib/gsc-filters.js). The worker owns window/tab creation; when the browser refuses an
 // incognito window (the extension is not allowed in Private/Incognito), the
 // worker falls back to a normal window and tells us, and we show a one-time
@@ -42,6 +42,7 @@
   if (!inject) return;
   const compare = window.SBWGscCompare;
   const copyText = window.SBWCopyText;
+  const rowTrack = window.SBWRowTrack && window.SBWRowTrack.forPage();
   const filters = window.SBWGscFilters && window.SBWGscFilters.create({
     doc: document,
     href: () => location.href,
@@ -85,6 +86,7 @@
       });
     },
     copy: (query) => (copyText ? copyText.copy(query) : false),
+    track: rowTrack && rowTrack.track,
   };
 
   function ensureStyles() {
@@ -129,7 +131,7 @@
   //      an in-place update to something we already injected (e.g. a badge
   //      re-rendering with the same or changed text) without suppressing a
   //      batch where GSC's own content changed too.
-  const OWN_MARKER_SELECTOR = '[data-seo-bw-compare], .seo-bw-cmp-tools, .seo-bw-cmp-summary, .seo-bw-gsc-actions, .seo-bw-query-filters, .sbw-copy';
+  const OWN_MARKER_SELECTOR = '[data-seo-bw-compare], .seo-bw-cmp-tools, .seo-bw-cmp-summary, .seo-bw-gsc-actions, .seo-bw-query-filters, .seo-bw-track-note, .sbw-copy';
 
   function nodeMatchesOwnMarker(node) {
     if (!node) return false;

@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.21.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.22.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -15,7 +15,7 @@ Instant on-page SEO analysis, local-SEO citation checks, and link-building revie
 - **Citations** — detects 40 curated local-SEO directories on the current page, extracts the page's NAP (JSON-LD → microdata → heuristic) and scores it against your business record, captures a proof screenshot (the full page by default, or just the visible area), and files the citation to your account in one click.
 - **Link Building** — side panel view of your outlets (qualified prospects), pitches (draft/approved), and results (placements, funnel, spend), plus "Add current tab as outlet."
 - **SERP overlay** — on Google's own results pages, keyword data for the search (monthly searches, difficulty, CPC, competition and trend, with volumes for its related searches and People also ask, and "Add to my keywords" for the rank tracker), a stats bar under each organic result, one-click results/PAA export, **Save results** (from 1.16.0, in place of 1.15.0's one-site rank reading: the whole results page you opened, or the pages you added, saved to your free account on a click), and a location simulator for seeing what searchers in another metro are shown.
-- **Search Console helpers** — row-level "open in Google Search" and "copy query" actions, ready-made regex query filters (1.21.0) and compare-mode percent-change badges on Search Console's own Performance report.
+- **Search Console helpers** — row-level "open in Google Search", "copy query" and "add to rank tracker" (1.22.0) actions, ready-made regex query filters (1.21.0) and compare-mode percent-change badges on Search Console's own Performance report.
 - **Rank tracker helper** (1.17.0) — opens a keyword from seobandwagon.com's rank tracker in a private window, which the website can't do itself.
 - **Tools** — a right-click "SEO Bandwagon tools" submenu (and matching popup row) for Google Search Console, PageSpeed Insights, Rich Results Test, Wayback Machine, `site:` search, and sitemap.xml/robots.txt shortcuts.
 
@@ -161,10 +161,11 @@ Search Console's private icon below. Nothing is sent to SEO Bandwagon.
 ### Row actions
 
 On a Search Console **Performance** report's **Queries** tab only, every data
-row gets three small icons after the query: **Open in Google Search** (new
-tab), **Open in Google Search (private window)** and **Copy query** (1.21.0).
+row gets four small icons after the query: **Open in Google Search** (new
+tab), **Open in Google Search (private window)**, **Copy query** (1.21.0) and
+**Add to rank tracker** (1.22.0, below).
 The icons are dim until you
-hover the row. Nothing is sent anywhere — the extension only opens
+hover the row. The first three send nothing — the extension only opens
 `https://www.google.com/search?q=<row text>`, from 1.10.2 with `pws=0`
 (personalisation off) and, when the property is on a country-code domain
 (`example.co.uk`, `example.de`), that country's `gl`. When you switch the
@@ -178,6 +179,16 @@ Private windows need the browser's permission: turn on **Allow in Private**
 (Brave) or **Allow in Incognito** (Chrome) for SEO Bandwagon on the
 extensions page. Until then the private icon opens a normal window and shows a
 one-time hint saying so.
+
+### Add to rank tracker (1.22.0)
+
+A click puts the row's query in your rank tracker on seobandwagon.com, for the
+site the report is about (`src/lib/row-track-service.js`). The first click says
+what is sent and asks; the yes is on **Your data**, with a switch. With several
+trackers for the site, or only one for a subdomain or the domain above it, a
+note asks which; with none, nothing is sent and the note links to creating one.
+It needs a connected account. Only the query and the tracker's id are sent,
+never the row's figures.
 
 ### Query filters (1.21.0)
 
@@ -208,10 +219,10 @@ filters stop applying and `filterUrl` is the one place to fix.
 ### Bing Webmaster Tools (1.21.0, Chrome package)
 
 With **Settings › Bing keyword icons** on, each keyword on Webmaster Tools'
-Search Performance page gets the same three icons, opening the search on Bing
+Search Performance page gets the same four icons, opening the search on Bing
 (`src/content/bing-queries.js`). The switch asks for bing.com, which it shares
 with Bing AI files: turning one off keeps the access while the other is on.
-Nothing is sent to SEO Bandwagon.
+Only Add to rank tracker sends anything to SEO Bandwagon.
 
 ### Compare mode
 

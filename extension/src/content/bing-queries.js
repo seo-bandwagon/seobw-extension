@@ -1,9 +1,10 @@
 // SEO Bandwagon — icons on Bing Webmaster Tools' keywords (1.21.0)
 //
 // Search Performance lists the searches a site shows for on Bing. This adds
-// Search Console's three icons (src/lib/gsc-inject.js) to each: open the
-// search on Bing, open it in a private window, copy it. Nothing is read but
-// the row's own words, at the click, and nothing is sent to SEO Bandwagon.
+// Search Console's icons (src/lib/gsc-inject.js) to each: open the search on
+// Bing, open it in a private window, copy it, add it to the person's rank
+// tracker (src/content/row-track.js). Nothing is read but the row's own words,
+// at the click, and only the last sends them to SEO Bandwagon, after its yes.
 //
 // It is registered at run time, only while the person has it turned on
 // (src/lib/bing-access.js), for all of Webmaster Tools, which is one app that
@@ -81,6 +82,7 @@
       setTimeout(() => note.remove(), 9000);
     }
 
+    const rowTrack = globalThis.SBWRowTrack.forPage();
     let hinted = false;
     const handlers = {
       open(query) { runtime.sendMessage({ action: 'openSearch', engine: 'bing', query }); },
@@ -92,7 +94,8 @@
             `Enable ${res.privateSwitches || 'private windows'} for the extension on the extensions page.`);
         });
       },
-      copy: (query) => globalThis.SBWCopyText.copy(query)
+      copy: (query) => globalThis.SBWCopyText.copy(query),
+      track: rowTrack.track
     };
 
     // apply() changes nothing on a page it has already done, so the changes
@@ -125,6 +128,7 @@
     function stop() {
       on = false;
       observer.disconnect();
+      rowTrack.close();
       inject.removeAll(document);
     }
 
