@@ -2,7 +2,7 @@
 // every page the extension opens on our site carries the same three UTM tags,
 // with the surface it was opened from as utm_campaign, so GA4 can attribute
 // the visit; and the install handler opens the welcome page on a first
-// install only, never on an update.
+// install and on an update that brings a feature, never on a patch.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -74,7 +74,44 @@ describe('installActions', () => {
     });
   });
 
-  it('never opens a tab on an update, a Chrome update or a shared-module update', () => {
+  // 1.23.0: an update that brings a feature (the minor or major number rose)
+  // opens the same page with what is new; a patch opens nothing.
+  const UPDATE = 'https://seobandwagon.com/seo-chrome-extension/welcome?ref=update&v=1.20.0&from=1.19.0'
+    + '&utm_source=chrome_extension&utm_medium=extension&utm_campaign=update';
+
+  it('opens the welcome page on a feature update, naming both versions and nothing else', () => {
+    expect(SBWSiteLinks.installActions('update', '1.20.0', '1.19.0').welcomeUrl).toBe(UPDATE);
+    expect(SBWSiteLinks.installActions('update', '2.0.0', '1.20.3').welcomeUrl)
+      .toContain('?ref=update&v=2.0.0&from=1.20.3&');
+  });
+
+  it('opens nothing on a patch, the same version, a step back or a version it cannot read', () => {
+    for (const [previous, version] of [
+      ['1.20.0', '1.20.1'], ['1.20.0', '1.20.0'], ['1.20.0', '1.19.5'], ['2.0.0', '1.21.0'],
+      [undefined, '1.20.0'], ['', '1.20.0'], ['1.19', '1.20.0'], ['1.19.0', 'next'],
+      ['1.19.0&x=1', '1.20.0'], ['1.19.0.1', '1.20.0'],
+    ]) {
+      expect(SBWSiteLinks.installActions('update', version, previous).welcomeUrl, `${previous} to ${version}`).toBeNull();
+    }
+  });
+
+  it('says which updates bring a feature', () => {
+    expect(SBWSiteLinks.isFeatureUpdate('1.19.0', '1.20.0')).toBe(true);
+    expect(SBWSiteLinks.isFeatureUpdate('1.9.3', '1.10.0')).toBe(true);
+    expect(SBWSiteLinks.isFeatureUpdate('1.20.4', '2.0.0')).toBe(true);
+    expect(SBWSiteLinks.isFeatureUpdate('1.20.0', '1.20.1')).toBe(false);
+  });
+
+  it('opens the update page once for a version, however often the browser reports the update', () => {
+    expect(SBWSiteLinks.updateSeen(undefined, '1.20.0')).toBe(false);
+    expect(SBWSiteLinks.updateSeen('1.19.0', '1.20.0')).toBe(false);
+    expect(SBWSiteLinks.updateSeen('1.20.0', '1.20.0')).toBe(true);
+  });
+
+  it('never opens a tab on a Chrome update or a shared-module update, or an update with no earlier version', () => {
+    for (const reason of ['chrome_update', 'shared_module_update', undefined]) {
+      expect(SBWSiteLinks.installActions(reason, '1.20.0', '1.19.0').welcomeUrl).toBeNull();
+    }
     for (const reason of ['update', 'chrome_update', 'shared_module_update', undefined]) {
       const actions = SBWSiteLinks.installActions(reason, '1.7.4');
       expect(actions.welcomeUrl).toBeNull();
@@ -106,6 +143,7 @@ describe('in the Edge build', () => {
     for (const reason of ['install', 'update']) {
       expect(SBWSiteLinks.installActions(reason, '1.13.6')).toEqual({ welcomeUrl: null, uninstallUrl: null });
     }
+    expect(SBWSiteLinks.installActions('update', '1.20.0', '1.19.0')).toEqual({ welcomeUrl: null, uninstallUrl: null });
   });
 });
 

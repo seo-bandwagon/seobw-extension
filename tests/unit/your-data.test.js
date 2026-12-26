@@ -69,7 +69,13 @@ describe('what is sent: one row per consent flow, with its switch', () => {
   });
 
   it('names the click-only sends and the two pages the extension opens', () => {
-    expect(Y.ON_CLICK.map((r) => r.id)).toEqual(['citation', 'outlet', 'registration', 'key']);
+    expect(Y.ON_CLICK.map((r) => r.id)).toEqual(['citation', 'outlet', 'registration', 'key', 'site-check']);
+    // 1.23.0: what our own pages are told when they ask, and the update page.
+    const check = Y.ON_CLICK.find((r) => r.id === 'site-check');
+    expect(check.text).toContain('its version');
+    expect(check.text).toContain('email');
+    expect(check.to).toBe('seobandwagon.com only');
+    expect(Y.VISITS.find((r) => r.id === 'welcome').text).toContain('the version before');
     expect(Y.ON_CLICK.find((r) => r.id === 'registration').text).toMatch(/click Look up registration/);
     expect(Y.ON_CLICK.find((r) => r.id === 'citation').text).toMatch(/Never the screenshot/);
     expect(Y.VISITS.map((r) => r.id)).toEqual(['welcome', 'survey', 'report']);

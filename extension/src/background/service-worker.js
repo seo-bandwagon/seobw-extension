@@ -317,8 +317,9 @@ chrome.runtime.onInstalled.addListener(() => {
   }
 });
 
-// Onboarding: the welcome page opens on a first install only, never on an
-// update; the uninstall survey URL is set on every install and update, so
+// Onboarding: the welcome page opens on a first install and, from 1.23.0,
+// on an update that brings a feature (the minor or major number rose), never
+// on a patch; the uninstall survey URL is set on every install and update, so
 // people updating from a version without it get it too (Chrome keeps it).
 // Both URLs come from SBWSiteLinks.installActions (src/lib/site-links.js),
 // which gives neither in a build whose browser those pages don't name
@@ -328,12 +329,26 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // popup opens (src/lib/first-run.js), in every build, the Edge one too.
   const guide = SBWFirstRun.installRecord(details.reason);
   if (guide) chrome.storage.local.set({ [SBWFirstRun.KEY]: guide }).catch(() => {});
-  const actions = SBWSiteLinks.installActions(details.reason, chrome.runtime.getManifest().version);
+  const version = chrome.runtime.getManifest().version;
+  const actions = SBWSiteLinks.installActions(details.reason, version, details.previousVersion);
   if (actions.uninstallUrl) {
     try {
       await chrome.runtime.setUninstallURL(actions.uninstallUrl);
     } catch (e) {
       console.warn('setUninstallURL failed:', e);
+    }
+  }
+  // 1.23.0: an update's page opens once for its version, even when the
+  // browser reports the update again (createMenuItem, above, says when).
+  if (actions.welcomeUrl && details.reason === 'update') {
+    const key = SBWSiteLinks.UPDATE_SEEN_KEY;
+    try {
+      const stored = await chrome.storage.local.get(key);
+      if (SBWSiteLinks.updateSeen(stored[key], version)) return;
+      await chrome.storage.local.set({ [key]: version });
+    } catch (e) {
+      console.warn('Update page not opened:', e);
+      return;
     }
   }
   if (actions.welcomeUrl) {
@@ -1961,8 +1976,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 //   - through the Connect bridge (src/content/site-bridge.js, 1.13.6), which
 //     needs no ID, so it also works in the Edge build, whose ID Microsoft
 //     assigns.
-// `message` is { type: 'ping' | 'connect' | 'status', apiKey? }. 'status' is
-// not answered yet ({ ok: false }), and the site falls back to 'ping'.
+// `message` is { type: 'ping' | 'connect' | 'status', apiKey? }. 'status'
+// (1.23.0) answers { ok, version, linked, email? } from what is stored, with
+// no request (SBWSiteConnect.statusAnswer).
 // 1.17.0: or { type: 'openPrivateSearch', engine: 'google' | 'bing', query,
 // gl?, hl? }, the rank tracker's private-window icon.
 function answerSiteMessage(message, sendResponse) {
@@ -1973,6 +1989,20 @@ function answerSiteMessage(message, sendResponse) {
 
   if (message.type === 'ping') {
     sendResponse({ ok: true, version: chrome.runtime.getManifest().version });
+    return true;
+  }
+
+  if (message.type === 'status') {
+    const version = chrome.runtime.getManifest().version;
+    (async () => {
+      const [hasKey, stored] = await Promise.all([
+        SBW.hasApiKey(),
+        chrome.storage.local.get(['sbwKeyStatus', 'sbwUser'])
+      ]);
+      return SBWSiteConnect.statusAnswer({
+        version, hasKey, keyStatus: stored.sbwKeyStatus, user: stored.sbwUser && stored.sbwUser.data
+      });
+    })().then(sendResponse, () => sendResponse({ ok: true, version, linked: false }));
     return true;
   }
 

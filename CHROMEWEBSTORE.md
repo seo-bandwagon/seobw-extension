@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — SEO Bandwagon
 
-> Last Updated: 2026-12-06
+> Last Updated: 2026-12-25
 
 Single source of truth for the Chrome Web Store dashboard fields. Lives at the
 repo root, outside `extension/`, so `npm run zip` never ships it. Update it on
@@ -470,6 +470,13 @@ extension opens a one-question survey page. Both are ordinary visits to
 seobandwagon.com, handled under its privacy policy; the extension adds only
 `ref`, the UTM tags and (survey only) its version number to the address. No
 install id, setting or usage leaves with either, so no data-use answer changes.
+
+From 1.23.0 an update whose minor or major number rose opens the same welcome
+page once, with `ref=update` and the new and previous version numbers in the
+address; a patch opens nothing. From 1.23.0 too, when one of our own pages
+asks `status`, the extension answers with its version, whether an account is
+connected and that account's email, to seobandwagon.com only and never the
+key. The site issued that email, so no data-use answer changes.
 
 | Data Type | Collected? | Transmitted Off-Device? | Purpose | Shared with Third Parties? |
 |-----------|-----------|------------------------|---------|---------------------------|
@@ -1133,6 +1140,7 @@ not a fault in the package. Both theme descriptions now say so.
 
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
+| 1.23.0 | 2026-12-26 | **What's new after a feature update, and a welcome page that knows it is linked.** (1) From this version on, an update whose minor or major number rose opens one tab at `https://seobandwagon.com/seo-chrome-extension/welcome?ref=update&v=<new>&from=<previous>` (UTM campaign `update`), once per version (`sbwUpdateWelcome` in local storage); a patch, a browser update and a reload open nothing. A first install still opens `ref=install`. The address carries the two version numbers and nothing else: no install id, setting or usage (`src/lib/site-links.js`). (2) The `status` message, asked by seobandwagon.com's own pages over `externally_connectable` or the Connect bridge, now answers `{ ok, version, linked, email? }` from what is stored, with no request: `linked` is a stored key the site last accepted, and `email` is that account's, given only when linked (`SBWSiteConnect.statusAnswer`). The key is never given. It answered `{ ok: false }` before. **Your data**: the On install row names the update page and its version numbers, and a new row, When you open our site, says what those pages are told. No permission, host or content-script change, so no new install warning. The Edge package opens no tab, as before. Data use: no answer changes; the account's email goes only to seobandwagon.com, which issued it (§5 of `docs/CWS-LISTING.md`). | Not built |
 | 1.22.0 | 2026-12-26 | **Add to rank tracker from Search Console and Bing.** A fourth icon on each query row of Search Console's Performance report, and on each keyword of Bing Webmaster Tools' Search Performance page while **Settings › Bing keyword icons** is on. A click puts the query in the user's rank tracker for the site the report is about (`POST /api/v1/keywords`, always with the tracker's id; the trackers come from `GET /api/extension/progress`, kept 10 minutes in session storage). Several trackers for the site, or only one for a related site: a note asks which. None: nothing is sent. The first click shows what is sent and asks (flow `rowKeywords`), withdrawable on **Your data**. One content-script file joins the Search Console match; no permission, host or match change, so no new install warning. Data use: no answer changes; Web history (already Yes) also covers these queries (§5 of `docs/CWS-LISTING.md`). seobandwagon.com/privacy must name it before the upload. | Not built |
 | 1.21.0 | 2026-12-26 | **Query filters and Copy query.** On Search Console's Performance report, a **Query filters** menu under the tabs: ready-made regex filters (bot queries, long queries, comparisons, buying, questions) to show or hide, and the user's own saved ones. A click opens the same report with the filter in its address. The row icons gain **Copy query**. On Bing Webmaster Tools' Search Performance page, the same three icons on each keyword (open on Bing, open in a private window, copy), off until turned on in **Settings › Bing keyword icons**, which asks for bing.com (not at install; no question when it is already allowed); its script is registered at run time (`src/content/bing-queries.js`) and runs only while it is on. Bing is in the Chrome package only. **Your data**: a row for saved filters, kept in this browser. Two library files join the Search Console content script; no permission, host or match change in the manifest, so no new install warning. Data use: no change, nothing here is sent. | Not built |
 | 1.19.0 | 2026-12-23 | **Save Bing AI files to your account.** Off until turned on in **Settings › Bing AI Performance**, whose button asks for bing.com (not at install; no question when all sites are already allowed) and records the yes (flow `bingAiFiles`). Then, on Bing Webmaster Tools' AI Performance page, after the user's own click on Bing's Download or Download all, a small panel names the file and its site, asks for the dates when the file has none, and offers Save: one `POST /api/v1/bing/ai-reports` (scope `bing-ai`; a key made before it shows Reconnect). The download itself goes on as always. The extension never clicks Download, reads figures off the page or sends a request to Bing. A script registered at run time (`src/content/bing-ai.js`, `src/lib/bing-access.js`) runs only while it is on. **Your data**: a switch and a kept row. In the Chrome package only. No permission, host or content-script change in the manifest, so no new install warning. Data use: Website content was already Yes; it now also covers these files (§5 of `docs/CWS-LISTING.md`). | Not built |

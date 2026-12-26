@@ -147,6 +147,12 @@
       title: 'Your account key',
       text: 'When you connect an account, the key goes to seobandwagon.com to check it. From then on it goes with each request the extension makes to seobandwagon.com, and to no one else.',
       to: 'seobandwagon.com only'
+    },
+    {
+      id: 'site-check',
+      title: 'When you open our site',
+      text: 'SEO Bandwagon’s welcome, API keys and rank tracker pages ask the extension whether it is installed. It answers with its version, whether an account is connected, and that account’s email. It never gives them the key.',
+      to: 'seobandwagon.com only'
     }
   ];
 
@@ -154,8 +160,8 @@
   const VISITS = [
     {
       id: 'welcome',
-      title: 'On install',
-      text: 'One tab opens SEO Bandwagon’s welcome page: an ordinary visit to seobandwagon.com. The extension adds only campaign tags to its address.'
+      title: 'On install, and after an update with a new feature',
+      text: 'One tab opens SEO Bandwagon’s welcome page: an ordinary visit to seobandwagon.com. The extension adds only campaign tags to its address and, after an update, the new version and the version before.'
     },
     {
       id: 'survey',
