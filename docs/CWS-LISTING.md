@@ -794,7 +794,22 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.22.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.23.0 (release notes, ≤ 10 lines)
+
+```
+- Add to rank tracker: one click on a query in Search Console, or a keyword
+  on Bing Webmaster Tools, tracks it for that site. Needs a free account,
+  and asks you the first time.
+- Query filters: show or hide bot queries, long queries, comparisons, buying
+  words, questions or your own regex in Search Console.
+- Copy a query from Search Console or Bing with one click. Bing's icons are
+  off until you turn them on in Settings.
+- After an update that adds a feature, one tab opens with what is new.
+```
+
+### What's new in 1.22.0
+
+Not submitted to the store; 1.23.0's notes carry it.
 
 ```
 - Add to rank tracker: one click on a query in Search Console, or a keyword
@@ -809,7 +824,7 @@ one typed into Chrome's own new tab would.
 
 ### What's new in 1.21.0
 
-Released on GitHub, not submitted to the store (owner, 2026-12-26); 1.22.0's
+Released on GitHub, not submitted to the store (owner, 2026-12-26); 1.23.0's
 notes carry it.
 
 ```
@@ -823,7 +838,8 @@ notes carry it.
 
 ### What's new in 1.19.0
 
-The next upload, 1.18.0 to 1.19.0 (neither 1.18.0 nor 1.18.1 was released):
+The upload before, 1.18.0 to 1.19.0 (released 2026-12-25 as v1.19.0;
+neither 1.18.0 nor 1.18.1 was released):
 
 ```
 - Save Bing AI files: on Bing Webmaster Tools' AI Performance page, after
@@ -1073,10 +1089,11 @@ itself: write each submission's short text from it, under 500 characters, and
 record it with that submission's texts in `CHROMEWEBSTORE.md`.
 
 On a first install one tab opens at our welcome page
-(`https://seobandwagon.com/seo-chrome-extension/welcome`); an update opens
-nothing. Removing the extension opens a one-question survey page on
+(`https://seobandwagon.com/seo-chrome-extension/welcome`). From 1.23.0 an
+update whose minor or major number rose opens that page once, with `ref=update`
+and the two version numbers; a patch opens nothing. Removing the extension opens a one-question survey page on
 seobandwagon.com. Neither needs a permission or sends anything but the
-extension's version (survey only).
+extension's version (the survey, and the update page with the version before).
 
 **New tab page (1.9.0, gated in 1.9.5)**: the extension's page replaces Chrome's
 (`chrome_url_overrides.newtab`; Chrome shows "Replace the page you see when
