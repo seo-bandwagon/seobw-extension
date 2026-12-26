@@ -130,7 +130,7 @@ describe('SBWGscInject', () => {
     expect(root.querySelectorAll('.' + G.ICON_GROUP).length).toBe(0);
   });
 
-  it('injects two icons per data row, once, without needing native icons', () => {
+  it('injects three icons per data row, once, without needing native icons', () => {
     const root = table(row('a b') + row('c d') + `<tr><td><input type="checkbox"></td><td>1</td><td>2</td></tr>`);
     const calls = { open: [], priv: [] };
     const handlers = { open: (q) => calls.open.push(q), openPrivate: (q) => calls.priv.push(q) };
@@ -138,9 +138,27 @@ describe('SBWGscInject', () => {
     expect(G.injectAll(root, handlers)).toBe(0); // idempotent
     const groups = root.querySelectorAll('.' + G.ICON_GROUP);
     expect(groups.length).toBe(2);
-    expect(groups[0].querySelectorAll('[role="button"]').length).toBe(2);
+    expect(groups[0].querySelectorAll('[role="button"]').length).toBe(3);
     expect(groups[0].querySelector('.' + G.ICON_CLASS + '-search').getAttribute('title')).toBe('Open in Google Search');
     expect(groups[0].querySelector('.' + G.ICON_CLASS + '-private').getAttribute('title')).toMatch(/private window/);
+  });
+
+  it('copies the query alone, and says so beside the icons (1.21.0)', async () => {
+    const root = table(row('a b'));
+    const copied = [];
+    let ok = true;
+    G.injectAll(root, { open() {}, openPrivate() {}, copy: (q) => { copied.push(q); return Promise.resolve(ok); } });
+    const cell = root.querySelector('tbody td');
+    const button = cell.querySelector('.' + G.ICON_CLASS + '-copy');
+    const said = cell.querySelector('[role="status"]');
+    expect(button.getAttribute('title')).toBe('Copy query');
+    button.click(); await new Promise((r) => setTimeout(r, 0));
+    expect(said.textContent).toBe('Copied');
+    button.click(); await new Promise((r) => setTimeout(r, 0)); // "Copied" is no part of the query
+    expect(copied).toEqual(['a b', 'a b']);
+    ok = false;
+    button.click(); await new Promise((r) => setTimeout(r, 0));
+    expect(said.textContent).toBe('Copy failed');
   });
 
   it('click handlers read the query at click time and stop the row click', () => {

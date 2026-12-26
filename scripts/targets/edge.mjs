@@ -55,7 +55,8 @@ export default {
     // name without the browser, for the site to match.
     connectButton: 'Connect extension',
     newTab: false,
-    // Saving files from Bing Webmaster Tools: not tried in this browser yet.
+    // Bing Webmaster Tools (saving AI files, 1.21.0's keyword icons): not
+    // tried in this browser yet.
     bingFiles: false,
     // seobandwagon.com's welcome page (opened on a first install) and its
     // uninstall survey both say "Chrome extension", so the Edge build opens

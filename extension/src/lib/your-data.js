@@ -66,6 +66,11 @@
       text: 'Figures and keyword data the extension has already received are kept in this browser only until you close it.'
     },
     {
+      id: 'query-filters',
+      title: 'Search Console filters you save',
+      text: 'The names and regexes you save in the Query filters menu on Search Console are kept in this browser only.'
+    },
+    {
       id: 'errors',
       title: 'Errors the extension hits',
       text: 'The last 3 errors the extension itself hit are kept in this browser, with web addresses, email addresses and your account key removed, so a problem report can include them. Settings shows them under Report a problem, and Forget these errors removes them.'

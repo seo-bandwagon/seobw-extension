@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.19.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.21.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -15,7 +15,7 @@ Instant on-page SEO analysis, local-SEO citation checks, and link-building revie
 - **Citations** — detects 40 curated local-SEO directories on the current page, extracts the page's NAP (JSON-LD → microdata → heuristic) and scores it against your business record, captures a proof screenshot (the full page by default, or just the visible area), and files the citation to your account in one click.
 - **Link Building** — side panel view of your outlets (qualified prospects), pitches (draft/approved), and results (placements, funnel, spend), plus "Add current tab as outlet."
 - **SERP overlay** — on Google's own results pages, keyword data for the search (monthly searches, difficulty, CPC, competition and trend, with volumes for its related searches and People also ask, and "Add to my keywords" for the rank tracker), a stats bar under each organic result, one-click results/PAA export, **Save results** (from 1.16.0, in place of 1.15.0's one-site rank reading: the whole results page you opened, or the pages you added, saved to your free account on a click), and a location simulator for seeing what searchers in another metro are shown.
-- **Search Console helpers** — row-level "open in Google Search" actions and compare-mode percent-change badges on Search Console's own Performance report.
+- **Search Console helpers** — row-level "open in Google Search" and "copy query" actions, ready-made regex query filters (1.21.0) and compare-mode percent-change badges on Search Console's own Performance report.
 - **Rank tracker helper** (1.17.0) — opens a keyword from seobandwagon.com's rank tracker in a private window, which the website can't do itself.
 - **Tools** — a right-click "SEO Bandwagon tools" submenu (and matching popup row) for Google Search Console, PageSpeed Insights, Rich Results Test, Wayback Machine, `site:` search, and sitemap.xml/robots.txt shortcuts.
 
@@ -161,8 +161,9 @@ Search Console's private icon below. Nothing is sent to SEO Bandwagon.
 ### Row actions
 
 On a Search Console **Performance** report's **Queries** tab only, every data
-row gets two small icons after the query: **Open in Google Search** (new tab)
-and **Open in Google Search (private window)**. The icons are dim until you
+row gets three small icons after the query: **Open in Google Search** (new
+tab), **Open in Google Search (private window)** and **Copy query** (1.21.0).
+The icons are dim until you
 hover the row. Nothing is sent anywhere — the extension only opens
 `https://www.google.com/search?q=<row text>`, from 1.10.2 with `pws=0`
 (personalisation off) and, when the property is on a country-code domain
@@ -177,6 +178,40 @@ Private windows need the browser's permission: turn on **Allow in Private**
 (Brave) or **Allow in Incognito** (Chrome) for SEO Bandwagon on the
 extensions page. Until then the private icon opens a normal window and shows a
 one-time hint saying so.
+
+### Query filters (1.21.0)
+
+**Query filters**, under the report's tabs, opens a menu of regex filters
+(`src/lib/gsc-filters.js`). A click opens the same report with the filter in
+its address, in place of any query filter there; the dates and the other
+filters stay.
+
+| Filter | Matches |
+|---|---|
+| Bot queries | a number and a colon first, as rank trackers send (`17536: rank tracking`) |
+| Long queries | 7, 8 or 10 words and up; Show only |
+| Comparisons | vs, versus, compare, alternative, competitor, better than, switch from… |
+| Buying | price, cost, cheap, discount, quote, review, best, hire, near me… |
+| Questions | who, what, when, how, can… first |
+
+**Leave out bot queries**, on to begin with, keeps queries that begin with a
+number and a colon out of every Show, and hides them with every Hide. **Save a
+regex** keeps your own, up to 20, in this browser only; they run exactly as
+written. A regex Search Console would refuse (lookahead, lookbehind, a
+backreference) is refused with the reason.
+
+Search Console keeps its query filter in the address as `query`: `~regex` is
+"Matches regex" and `_regex` is "Doesn't match regex" (read from the addresses
+it writes, 2026-12-26). It is not documented by Google. If it changes, the
+filters stop applying and `filterUrl` is the one place to fix.
+
+### Bing Webmaster Tools (1.21.0, Chrome package)
+
+With **Settings › Bing keyword icons** on, each keyword on Webmaster Tools'
+Search Performance page gets the same three icons, opening the search on Bing
+(`src/content/bing-queries.js`). The switch asks for bing.com, which it shares
+with Bing AI files: turning one off keeps the access while the other is on.
+Nothing is sent to SEO Bandwagon.
 
 ### Compare mode
 
@@ -638,7 +673,7 @@ extension/               # the only folder that ships (load unpacked from here; 
     history/                # Capture history page (search, export, sync, retry)
     lib/                    # api.js (SBW client), sync-state.js, domain-history.js, citations-ui.js,
                              # link-building-ui.js, nap-compare.js, directory-matcher.js, options-logic.js,
-                             # gsc-inject.js + gsc-compare.js (Search Console helpers)
+                             # gsc-inject.js + gsc-compare.js + gsc-filters.js (Search Console helpers), copy-text.js,
                              # perms.js (optional <all_urls> gate), csv.js, link-check.js (broken-link checker),
                              # link-check-runs.js (per-tab link-check runs that outlive the popup),
                              # redirect-chain.js (redirect/header/indexability logic, worker + popup share it),
