@@ -38,7 +38,7 @@
     "@vitest/coverage-v8": "^5.1.1",
     "esbuild": "0.28.2",
     "jsdom": "^31.0.1",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "web-ext": "10.8.0"
   }
 }
