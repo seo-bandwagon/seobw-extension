@@ -1,9 +1,10 @@
 // SEO Bandwagon — Google Search Console row actions (runner)
 //
 // Loads after src/lib/gsc-inject.js (manifest content_scripts order). Watches
-// the Performance report (GSC is an SPA) and adds two icons to each data row:
-// "Open in Google Search" (new tab) and "Open in Google Search (private
-// window)". The worker owns window/tab creation; when the browser refuses an
+// the Performance report (GSC is an SPA) and adds three icons to each data row:
+// "Open in Google Search" (new tab), "Open in Google Search (private window)"
+// and "Copy query", and the Query filters menu under the report's tabs
+// (src/lib/gsc-filters.js). The worker owns window/tab creation; when the browser refuses an
 // incognito window (the extension is not allowed in Private/Incognito), the
 // worker falls back to a normal window and tells us, and we show a one-time
 // hint explaining how to enable it.
@@ -40,6 +41,16 @@
   const inject = window.SBWGscInject;
   if (!inject) return;
   const compare = window.SBWGscCompare;
+  const copyText = window.SBWCopyText;
+  const filters = window.SBWGscFilters && window.SBWGscFilters.create({
+    doc: document,
+    href: () => location.href,
+    go: (url) => location.assign(url),
+    store: {
+      get: async () => (await chrome.storage.local.get(window.SBWGscFilters.STORAGE_KEY))[window.SBWGscFilters.STORAGE_KEY],
+      set: (value) => chrome.storage.local.set({ [window.SBWGscFilters.STORAGE_KEY]: value })
+    }
+  });
   const OWNER = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
   let hinted = false;
@@ -73,6 +84,7 @@
         }
       });
     },
+    copy: (query) => (copyText ? copyText.copy(query) : false),
   };
 
   function ensureStyles() {
@@ -87,6 +99,7 @@
     if (!/\/performance\b/.test(location.pathname)) {
       // Left the report entirely; take our icons with us.
       inject.removeAll(document);
+      if (filters) filters.apply();
       return;
     }
     // Queries tab only: on Pages/Countries/Devices/Dates/Search appearance
@@ -100,6 +113,7 @@
     if (inject.isQueriesView(location, document)) inject.injectAll(document, handlers, OWNER);
     else inject.removeAll(document);
     if (compare) compare.apply(document);
+    if (filters) filters.apply();
   }
 
   // fix-1 item 1b (CRITICAL): the runner must ignore mutations it caused
@@ -115,7 +129,7 @@
   //      an in-place update to something we already injected (e.g. a badge
   //      re-rendering with the same or changed text) without suppressing a
   //      batch where GSC's own content changed too.
-  const OWN_MARKER_SELECTOR = '[data-seo-bw-compare], .seo-bw-cmp-tools, .seo-bw-cmp-summary, .seo-bw-gsc-actions';
+  const OWN_MARKER_SELECTOR = '[data-seo-bw-compare], .seo-bw-cmp-tools, .seo-bw-cmp-summary, .seo-bw-gsc-actions, .seo-bw-query-filters, .sbw-copy';
 
   function nodeMatchesOwnMarker(node) {
     if (!node) return false;

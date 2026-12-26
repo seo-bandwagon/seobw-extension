@@ -348,11 +348,12 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 // Listen for messages
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
-  // GSC row actions: open the row's query/URL as a Google Search.
+  // Row actions: open the row's query as a search, on Google from Search
+  // Console and on Bing from Webmaster Tools (1.21.0, engine 'bing').
   if (request.action === 'openSearch') {
     const query = (request.query || '').trim();
     if (query) {
-      chrome.tabs.create({ url: gscSearchUrl(query, request.gl) });
+      chrome.tabs.create({ url: rowSearchUrl(request, query) });
     }
     sendResponse({ ok: !!query });
     return true;
@@ -370,7 +371,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ ok: false });
       return true;
     }
-    SBWPrivateSearch.openPrivateWindow(chrome, gscSearchUrl(query, request.gl), SBWBrowser.privateSwitches, sendResponse);
+    SBWPrivateSearch.openPrivateWindow(chrome, rowSearchUrl(request, query), SBWBrowser.privateSwitches, sendResponse);
     return true;
   }
 
@@ -763,13 +764,14 @@ const bingFiles = SBWBingFilesService.createBingFilesService({
 // Its script runs on Webmaster Tools only while the yes and the access to
 // bing.com are both held (src/lib/bing-access.js).
 if (SBWBrowser.bingFiles) {
-  const syncBing = () => { bingAccess.sync(); };
+  const bingQueries = SBWBingAccess.createQueries({ chrome, consent: SBWConsent });
+  const syncBing = () => { bingAccess.sync(); bingQueries.sync(); };
   chrome.runtime.onInstalled.addListener(syncBing);
   chrome.runtime.onStartup.addListener(syncBing);
   chrome.permissions.onAdded.addListener(syncBing);
   chrome.permissions.onRemoved.addListener(syncBing);
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && SBWConsent.STORAGE_KEY in changes) syncBing();
+    if (area === 'local' && (SBWConsent.STORAGE_KEY in changes || SBWBingAccess.QUERIES.flow in changes)) syncBing();
   });
 }
 
@@ -1177,6 +1179,11 @@ function isOverlaySearchUrl(url) {
 // Built by src/lib/private-search.js (1.17.0), with no language: q, gl, pws=0.
 function gscSearchUrl(query, gl) {
   return SBWPrivateSearch.googleSearchUrl(query, { gl });
+}
+
+// 1.21.0: Bing Webmaster Tools' keyword rows ask for Bing (src/content/bing-queries.js).
+function rowSearchUrl(request, query) {
+  return request.engine === 'bing' ? SBWPrivateSearch.bingSearchUrl(query) : gscSearchUrl(query, request.gl);
 }
 
 // Search Console switches report tabs with history.pushState. The content

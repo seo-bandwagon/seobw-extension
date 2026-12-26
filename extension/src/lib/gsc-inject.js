@@ -1,8 +1,10 @@
 // SEO Bandwagon — Search Console row actions (pure DOM helpers, testable).
 //
-// Adds two small action icons to every data row of the Search Console
-// Performance table ("Queries", "Pages" tabs): open the row's query in Google
-// Search (new tab) and open it in a private/incognito window.
+// Adds three small action icons to every data row of the Search Console
+// Performance table's Queries tab: open the row's query in Google Search (new
+// tab), open it in a private/incognito window, and copy it (1.21.0). Bing
+// Webmaster Tools' keyword rows get the same group, built by actionGroup
+// (src/content/bing-queries.js).
 //
 // Why this exists as a library: the previous injector only fired when GSC's
 // own hover icons were already in the DOM, and GSC renders those lazily on
@@ -220,6 +222,8 @@
     search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-3.95-3.95'],
     // mask / "private" glyph: glasses + hat brim
     private: ['M3 12h18', 'M7 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'M17 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'M10 15h4', 'M6 12l1.5-6h9L18 12'],
+    // two sheets
+    copy: ['M9 9h11v11H9z', 'M5 15H4V4h11v1'],
   };
 
   function makeButton(kind, label, onActivate) {
@@ -243,8 +247,35 @@
     return btn;
   }
 
+  // The icons for one query. `read()` gives it at click time. `handlers.copy`
+  // resolves to whether it was copied; the word beside the icons says which.
+  function actionGroup(read, handlers, owner, engine) {
+    const group = document.createElement('span');
+    group.className = ICON_GROUP;
+    if (owner) group.setAttribute('data-sbw-owner', owner);
+    const on = (act) => () => {
+      const q = read();
+      if (q) act(q);
+    };
+    group.appendChild(makeButton('search', 'Open in ' + engine, on((q) => handlers.open(q))));
+    group.appendChild(makeButton('private', 'Open in ' + engine + ' (private window)', on((q) => handlers.openPrivate(q))));
+    const said = document.createElement('span');
+    said.className = ICON_CLASS + '-said';
+    said.setAttribute('role', 'status');
+    let timer = 0;
+    group.appendChild(makeButton('copy', 'Copy query', on((q) => {
+      Promise.resolve(handlers.copy(q)).then((ok) => {
+        said.textContent = ok ? 'Copied' : 'Copy failed';
+        clearTimeout(timer);
+        timer = setTimeout(() => { said.textContent = ''; }, 1500);
+      });
+    })));
+    group.appendChild(said);
+    return group;
+  }
+
   // Inject (or re-inject after a React re-render wiped the group) into one row.
-  // `handlers.open(query)` and `handlers.openPrivate(query)` are called at
+  // `handlers.open(query)`, `openPrivate(query)` and `copy(query)` are called at
   // CLICK time with the row's current text — React recycles cells.
   // 1.13.8: `owner` is the runner's token (src/content/gsc-serp.js). A group
   // another runner left (one orphaned by an update, whose clicks reach no
@@ -257,18 +288,7 @@
       if (!owner || existing.getAttribute('data-sbw-owner') === owner) return false;
       first.querySelectorAll('.' + ICON_GROUP).forEach((g) => g.remove());
     }
-    const group = document.createElement('span');
-    group.className = ICON_GROUP;
-    if (owner) group.setAttribute('data-sbw-owner', owner);
-    group.appendChild(makeButton('search', 'Open in Google Search', () => {
-      const q = extractQuery(first);
-      if (q) handlers.open(q);
-    }));
-    group.appendChild(makeButton('private', 'Open in Google Search (private window)', () => {
-      const q = extractQuery(first);
-      if (q) handlers.openPrivate(q);
-    }));
-    first.appendChild(group);
+    first.appendChild(actionGroup(() => extractQuery(first), handlers, owner, 'Google Search'));
     return true;
   }
 
@@ -286,9 +306,10 @@
     'tr:hover .' + ICON_GROUP + ',.' + ICON_GROUP + ':focus-within{opacity:1}' +
     '.' + ICON_CLASS + '{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;cursor:pointer;color:#5f6368}' +
     '.' + ICON_CLASS + ':hover{background:rgba(245,55,150,.12);color:#c2185b}' +
+    '.' + ICON_CLASS + '-said{align-self:center;font:12px/1 system-ui,sans-serif;color:#c2185b}' +
     '.seo-bw-gsc-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;background:#000022;color:#f5f5f5;font:13px/1.4 system-ui,sans-serif;padding:10px 14px;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,34,.35);max-width:520px}';
 
-  const api = { ICON_GROUP, ICON_CLASS, CSS, isDataRow, isNumericCell, extractQuery, searchUrl, propertyCountry, injectRow, injectAll, removeAll, isQueriesView, dataTableHeader, makeButton };
+  const api = { ICON_GROUP, ICON_CLASS, CSS, isDataRow, isNumericCell, extractQuery, searchUrl, propertyCountry, injectRow, injectAll, removeAll, isQueriesView, dataTableHeader, makeButton, actionGroup };
   root.SBWGscInject = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

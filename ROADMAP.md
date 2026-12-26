@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.19.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.21.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -603,6 +603,33 @@ Overview's sources on a results page a person opened, shown with GEO and saved
 by the AI Overview reading. AI visibility across ChatGPT, Perplexity and
 Gemini, any score, and any claim about what gets a page cited stay after
 2.0.0.
+
+---
+
+## Changelog — v1.21.0 (2026-12-26)
+
+Query filters and Copy query (owner, 2026-12-26). Rank trackers put a number
+and a colon before the searches they send ("17536: rank tracking for local web
+search"), and those queries fill a Search Console report. 1.20.0 is
+seobw-extension#209's number; the release planned as 1.21.0 (citations,
+complete) takes the next free minor.
+
+- **Query filters** (`src/lib/gsc-filters.js`) on the Performance report: bot
+  queries, long queries (7, 8 or 10 words and up), comparisons, buying,
+  questions, and saved regexes, each to show or hide. The filter goes in the
+  report's own address: `query=~regex` matches, `query=_regex` doesn't.
+- **Leave out bot queries** is written into each pattern, since Search
+  Console's RE2 has no lookahead.
+- **Copy query** on each row (`src/lib/copy-text.js`), with no clipboard
+  permission.
+- **Bing keyword icons** (`src/content/bing-queries.js`): open on Bing, open in
+  a private window, copy, on Webmaster Tools' Search Performance page. Off
+  until turned on in Settings. Chrome package only.
+- **bing.com is shared** (`src/lib/bing-access.js`): turning off Bing AI files
+  or the icons gives the access back only when the other is off too.
+- **Tests**: `gsc-filters`, `bing-queries`, and
+  `tests/e2e/query-filters.spec.mjs` in a real browser.
+- No manifest permission, host or match change. Nothing new is sent.
 
 ---
 

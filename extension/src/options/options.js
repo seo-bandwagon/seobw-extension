@@ -390,12 +390,18 @@ async function initBingAi() {
     hasKey: () => SBW.hasApiKey(),
     available: SBWBrowser.bingFiles
   });
+  const paintQueries = await SBWBingAccess.bindQueriesCard(document, {
+    access: SBWBingAccess.createQueries({ chrome, consent: SBWConsent }),
+    available: SBWBrowser.bingFiles
+  });
   // Turned on or off elsewhere: the Your data page, the extension's details page.
   chrome.storage.onChanged.addListener((changes) => {
     if (SBWConsent.STORAGE_KEY in changes || 'apiKey' in changes) paint();
+    if (SBWBingAccess.QUERIES.flow in changes) paintQueries();
   });
-  chrome.permissions.onAdded.addListener(paint);
-  chrome.permissions.onRemoved.addListener(paint);
+  for (const event of [chrome.permissions.onAdded, chrome.permissions.onRemoved]) {
+    event.addListener(() => { paint(); paintQueries(); });
+  }
   if (location.hash === '#bing-ai') document.getElementById('bing-ai').scrollIntoView();
 }
 
