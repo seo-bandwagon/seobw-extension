@@ -76,11 +76,17 @@ export function confirmed(button, event) {
   return false;
 }
 
+/** A held Enter must not be both clicks: for a keydown listener on a list. */
+export function noHeldDelete(event) {
+  if (event.repeat && event.target.closest('[data-do="delete"]')) event.preventDefault();
+}
+
 /* ----------------------------------- form ---------------------------------- */
 
 // The open form: { id, url, title, site, follows, start }. `id` is the saved
 // entry's, or null; `follows`: it was opened for the page in the tab, so it
-// says when that page is gone; `start`: its fields as they were drawn.
+// says when that page is gone; `start`: its fields as they were drawn;
+// `agreed`: the change made meanwhile that the last Save asked about.
 let form = null;
 let opening = 0;
 let busy = false;
@@ -157,17 +163,45 @@ export function openEntry(entry) {
   show({ ...entry, site: entry.site || null, follows: false });
 }
 
+/**
+ * What another window, or the list, did to the entry while the form was
+ * open: { about, text } to ask the person first, or null. A second Save
+ * agrees to that change and no later one.
+ */
+function changedMeanwhile(list, { id }, input) {
+  const now = O.find(list, input.url, input.site);
+  if (now && now.id !== id) {
+    const differs = now.note !== input.note ? 'a different note'
+      : String([...now.kinds].sort()) !== String([...input.kinds].sort()) ? 'different kinds' : '';
+    return differs && {
+      about: `${now.id} ${now.updatedAt}`,
+      text: `This page was saved meanwhile with ${differs}. Save again to replace it.`,
+    };
+  }
+  if (!id || now) return null;
+  return list.some((e) => e.id === id)
+    ? { about: 'moved', text: 'This entry was moved to another site. Save again to keep one here too.' }
+    : { about: 'deleted', text: 'This entry was deleted. Save again to keep it.' };
+}
+
 async function submit() {
   if (!form || busy) return;
   const input = { url: form.url, title: form.title, site: form.site, kinds: ticked(), note: $('soNote').value };
   busy = true;
   $('soSave').disabled = true;
   fail('');
-  const { error, entry } = await changeSaved((list) => O.upsert(list, input, Date.now()));
+  const of = form;
+  const { error, entry, ask } = await changeSaved((list) => {
+    const question = changedMeanwhile(list, of, input);
+    if (question && question.about !== of.agreed) return { error: 'ask', ask: question };
+    return O.upsert(list, input, Date.now());
+  });
   busy = false;
   if (error) {
+    if (ask) form.agreed = ask.about;
     paintSaveButton();
-    fail(FAILED[error]);
+    fail(ask ? ask.text : FAILED[error]);
+    $('soSave').focus();
     return;
   }
   close();
@@ -187,7 +221,7 @@ async function removeOpen() {
 function paintSaveButton() {
   const none = !ticked().length;
   $('soSave').disabled = none;
-  $('soSave').title = none ? V.NO_KIND : '';
+  $('soWhy').textContent = none ? V.NO_KIND : '';
 }
 
 /* ---------------------------------- frame ---------------------------------- */
@@ -205,6 +239,10 @@ export function bind() {
   $('spSave').addEventListener('click', openForPage);
   const el = $('spForm');
   el.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  el.addEventListener('keydown', (e) => {
+    noHeldDelete(e);
+    if (e.key === 'Escape' && !e.isComposing && !busy) close();
+  });
   el.addEventListener('change', (e) => { if (e.target.name === 'kind' && !busy) paintSaveButton(); });
   el.addEventListener('input', (e) => {
     if (e.target.id === 'soNote') $('soCount').textContent = V.noteCount(e.target.value);

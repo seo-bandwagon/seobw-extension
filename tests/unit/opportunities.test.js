@@ -258,3 +258,31 @@ describe('storage', () => {
     await expect(O.save(listOf(input()))).resolves.toBe(false);
   });
 });
+
+describe('entries outside the working site', () => {
+  const list = listOf(input(), input({ site: 'bolt.io' }), input({ url: 'https://x.example/', site: null }), input({ url: 'https://y.example/', site: undefined }));
+  const urls = (entries) => entries.map((e) => e.site);
+
+  it('groups every entry exactly once', () => {
+    const { site, none, other } = O.groups(list, 'acme.com');
+    expect([urls(site), urls(none), urls(other)]).toEqual([['acme.com'], [null, null], ['bolt.io']]);
+  });
+  it('with no working site, the entries with none are its own', () => {
+    const { site, none, other } = O.groups(list, null);
+    expect([urls(site), urls(none), urls(other)]).toEqual([[null, null], [], ['acme.com', 'bolt.io']]);
+  });
+
+  it('moves an entry to a site and keeps the rest of it', () => {
+    deepFreeze(list);
+    const old = list[2];
+    const { list: next, entry } = O.move(list, old.id, 'acme.com', 9000);
+    expect(entry).toEqual({ ...old, site: 'acme.com', updatedAt: 9000 });
+    expect(next).toHaveLength(4);
+    expect(O.find(next, old.url, null)).toBeNull();
+  });
+  it('never over an entry the site has, nor one that is gone', () => {
+    const two = listOf(input(), input({ url: URL_A + '#part', site: null }));
+    expect(O.move(two, two[1].id, 'acme.com', 1)).toEqual({ error: 'exists' });
+    expect(O.move(two, 'nope', 'acme.com', 1)).toEqual({ error: 'gone' });
+  });
+});

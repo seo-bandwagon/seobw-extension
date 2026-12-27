@@ -262,7 +262,8 @@
       <textarea id="soNote" rows="2" maxlength="${saved.NOTE_MAX}" aria-describedby="soCount">\n${esc(text)}</textarea>
       <p class="so-error" id="soError" role="alert" hidden></p>
       <div class="so-actions">
-        <button type="submit" class="sp-btn-main" id="soSave"${ticked.length ? '' : ` disabled title="${NO_KIND}"`}>Save</button>
+        <button type="submit" class="sp-btn-main" id="soSave" aria-describedby="soWhy"${ticked.length ? '' : ' disabled'}>Save</button>
+        <span class="so-why" id="soWhy" aria-live="polite">${ticked.length ? '' : NO_KIND}</span>
         <button type="button" class="sp-ctx-btn" data-do="cancel">Cancel</button>
         ${existing ? '<button type="button" class="sp-ctx-btn" data-do="delete">Delete</button>' : ''}
       </div>
@@ -284,28 +285,58 @@
     return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
-  function savedRow(e, outlets) {
+  function outletPart(e, { outlets, outletNote, busy, sent }) {
+    if (!e.kinds.includes('link_target')) return '';
+    if (!outlets) return outletNote ? `<p class="wk-line wk-outlet-note">${esc(outletNote)}</p>` : '';
+    const label = busy.has(e.id) ? 'Adding…' : sent.has(e.id) ? 'Added as outlet' : '';
+    // Not `disabled`: the keyboard stays on it while the answer is awaited.
+    return `<button type="button" class="sp-ctx-btn" data-do="outlet"${label ? ' aria-disabled="true"' : ''}>${label || 'Add as outlet'}</button>`;
+  }
+
+  function savedRow(e, more) {
+    const outlet = outletPart(e, more);
     const labels = saved.KINDS.filter((k) => e.kinds.includes(k.id)).map((k) => k.label).join(', ');
     return `<li class="wk-row" data-id="${esc(e.id)}">
         <p class="wk-title">${esc(e.title || e.host)}</p>
         <p class="wk-line">${esc([e.host, savedDate(e.savedAt)].filter(Boolean).join(' · '))}</p>
         <p class="wk-line">${esc(labels)}</p>
+        ${more.sites ? `<p class="wk-line wk-for">For ${esc(e.site)}</p>` : ''}
         ${e.note ? `<p class="wk-note">${esc(e.note)}</p>` : ''}
         <div class="wk-actions">
           ${kinds.isWeb(e.url) ? `<a class="wk-open" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
           <button type="button" class="sp-ctx-btn" data-do="edit">Edit</button>
           <button type="button" class="sp-ctx-btn" data-do="delete">Delete</button>
-          ${outlets && e.kinds.includes('link_target') ? '<button type="button" class="sp-ctx-btn" data-do="outlet">Add as outlet</button>' : ''}
+          ${more.moveTo ? `<button type="button" class="sp-ctx-btn" data-do="move">Move to ${esc(more.moveTo)}</button>` : ''}
+          ${more.outlets ? outlet : ''}
         </div>
+        ${more.outlets ? '' : outlet}
       </li>`;
   }
 
   /**
-   * WORK's SAVED: one site's entries, with a chip per kind. `activeKind` is
-   * a kind's id, or '' for all. `outlets`: Link Building is shown, so a link
-   * target can be sent there.
+   * SAVED's switch between SBWOpportunities.groups()'s three, '' when every
+   * entry is the working site's. It changes what is listed, not the site.
    */
-  function savedList(entries, activeKind, { outlets = false } = {}) {
+  function viewSwitch(groups, active, site) {
+    if (!groups.none.length && !groups.other.length) return '';
+    const labels = { site: site || 'No site', none: 'No site', other: 'Other sites' };
+    return `<div class="sp-filters wk-views" role="group" aria-label="Saved for">
+        ${Object.keys(labels).filter((v) => v === 'site' || groups[v].length).map((v) =>
+          `<button type="button" class="sp-chip${v === active ? ' active' : ''}" data-view="${v}" aria-pressed="${v === active}">${esc(labels[v])} (${groups[v].length})</button>`).join('\n        ')}
+      </div>`;
+  }
+
+  /**
+   * WORK's SAVED: the entries of one view, with a chip per kind. `activeKind`
+   * is a kind's id, or '' for all. `more`:
+   *   sites       name the site on each row
+   *   moveTo      the site a row can be moved to
+   *   outlets     a link target can be sent to Link Building; `outletNote`
+   *               is the line that says why not
+   *   busy, sent  Sets of the IDs on their way there, and of those it has
+   */
+  function savedList(entries, activeKind, more = {}) {
+    more = Object.assign({ busy: new Set(), sent: new Set() }, more);
     if (!entries.length) {
       return `<p class="sp-soon">Nothing saved for this site yet.</p>
         <p class="sp-soon">Open a page and click Save opportunity to keep it here.</p>`;
@@ -317,7 +348,7 @@
         ${chip('', 'All', entries.length)}
         ${saved.KINDS.map((k) => chip(k.id, k.label, saved.byKind(entries, k.id).length)).join('\n        ')}
       </div>
-      ${shown.length ? `<ul class="wk-list">${shown.map((e) => savedRow(e, outlets)).join('\n      ')}</ul>`
+      ${shown.length ? `<ul class="wk-list">${shown.map((e) => savedRow(e, more)).join('\n      ')}</ul>`
         : '<p class="sp-soon">Nothing saved of this kind yet.</p>'}`;
   }
 
@@ -352,6 +383,16 @@
     const some = (list) => Array.isArray(list) && list.length > 0;
     return some(placements) || some(sends) || Number(spend && spend.totalUsd) > 0 ||
       Object.values(funnel || {}).some((n) => Number(n) > 0);
+  }
+
+  /** Does accountState()'s `state` have a key that is not known to be refused? */
+  function isConnected(state) {
+    return state === 'connected' || state === 'unverified' || state === 'collection_off';
+  }
+
+  /** An entry's page in a message: its title, or its host. */
+  function pageName(entry) {
+    return shorten(entry.title || entry.host, 60);
   }
 
   /** How old an analysis is, from its `capturedAt`; '' when it has none. */
@@ -409,6 +450,7 @@
     header, viewingText, viewingParts, scanLine, settled, tabFor, tabAfterKey,
     paintTablist, bindTablist, localState, citationOn, directoryCard,
     scannedLine, accountMark, locationText, isCurrent,
-    saveForm, noteCount, MOVED, NO_KIND, savedList, newestFirst, auditList, hasLinks
+    saveForm, noteCount, MOVED, NO_KIND, viewSwitch, savedList, newestFirst, auditList, hasLinks,
+    isConnected, pageName
   };
 });

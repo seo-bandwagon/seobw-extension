@@ -200,15 +200,18 @@ const TAB_TITLES = {
   default: 'Northside Dental Co. - Yelp'
 };
 
-// WORK: `work-saved` lists two saved opportunities, `work-form` is the same
-// with the Save opportunity form open (preview/sidepanel.html clicks there).
+// WORK: `work-saved` lists two saved opportunities, with a third saved for
+// no site; `work-form` is the same with the Save opportunity form open
+// (preview/sidepanel.html clicks there).
 if (PREVIEW_STATE.startsWith('work-')) {
   const saved = (id, over) => Object.assign({ id, note: '', site: 'northsidedental.com', updatedAt: 0 }, over);
   store.sbwOpportunities = [
     saved('op1', { url: 'https://austinlocalnews.com/health', title: 'Health | Austin Local News', host: 'austinlocalnews.com',
       kinds: ['link_target', 'publishing'], note: 'Runs a dentist column every spring. Ask Priya who edits it.', savedAt: Date.UTC(2026, 7, 12, 15) }),
     saved('op2', { url: 'https://cedarparksmiles.com/pricing', title: 'Pricing: Cedar Park Smiles', host: 'cedarparksmiles.com',
-      kinds: ['competitor'], savedAt: Date.UTC(2026, 7, 10, 15) })
+      kinds: ['competitor'], savedAt: Date.UTC(2026, 7, 10, 15) }),
+    saved('op3', { url: 'https://texashomeservicesreport.com/', title: 'Texas Home Services Report', host: 'texashomeservicesreport.com',
+      kinds: ['reference'], site: null, savedAt: Date.UTC(2026, 7, 9, 15) })
   ];
 }
 

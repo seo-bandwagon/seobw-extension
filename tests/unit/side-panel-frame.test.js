@@ -54,7 +54,7 @@ async function open({ sitesAnswer = null, url = 'https://other.example/a', local
       },
       session: {
         get: vi.fn(async (k) => (k in session ? { [k]: session[k] } : {})),
-        set: vi.fn(async (o) => { Object.assign(session, o); }), remove: vi.fn(async () => {})
+        set: vi.fn(async (o) => { Object.assign(session, o); }), remove: vi.fn(async (k) => { [].concat(k).forEach((n) => delete session[n]); })
       },
       sync: { get: (d, cb) => cb({ ...d, apiKey: io.key }) },
       onChanged: ev.changed
@@ -905,8 +905,10 @@ describe('Save opportunity', () => {
     expect(text('.so-url')).toBe('https://rival.example/pricing#top');
     expect(text('.so-site')).toBe('For acme.com');
     expect($('#soSave').disabled).toBe(true);
+    expect(text('#soWhy')).toBe('Choose at least one kind.');
     await click('#soForm [value="competitor"]');
     expect($('#soSave').disabled).toBe(false);
+    expect(text('#soWhy')).toBe('');
     type('Cheaper plans');
     expect(text('#soCount')).toBe('13 of 500');
     expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
@@ -1030,11 +1032,53 @@ describe('Save opportunity', () => {
     p.io.failSet = true;
     await click('#soSave');
     expect(text('#soError')).toBe("Could not save. This browser's storage is full.");
+    expect(document.activeElement.id).toBe('soSave');
     expect($('#soNote').value).toBe('Keep me');
     expect($('#soSave').disabled).toBe(false);
     p.io.failSet = false;
     await click('#soSave');
     expect(p.data.sbwOpportunities[0].note).toBe('Keep me');
+  });
+
+  it('Escape closes it, as Cancel does', async () => {
+    const p = await start();
+    await click('#spSave');
+    type('Never mind');
+    $('#soNote').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect($('#spForm').hidden).toBe(true);
+    expect(p.sets('sbwOpportunities')).toEqual([]);
+  });
+
+  it('an entry deleted meanwhile comes back only on a second Save', async () => {
+    const p = await start({ local: { sbwOpportunities: [saved('a'), saved('b')] } });
+    await click('#spTab-work');
+    await click('[data-id="a"] [data-do="edit"]');
+    type('Still want this');
+    p.data.sbwOpportunities = [saved('b')];
+    await click('#soSave');
+    expect(text('#soError')).toBe('This entry was deleted. Save again to keep it.');
+    expect(p.sets('sbwOpportunities')).toEqual([]);
+    await click('#soSave');
+    expect(p.data.sbwOpportunities.map((e) => e.note)).toEqual(['', 'Still want this']);
+  });
+
+  it('an entry made meanwhile for the same page is replaced only on a second Save', async () => {
+    const p = await start();
+    await click('#spSave');
+    await click('#soForm [value="competitor"]');
+    type('Mine');
+    const other = saved('z', { url: 'https://rival.example/pricing', note: 'Theirs' });
+    p.data.sbwOpportunities = [other];
+    await click('#soSave');
+    expect(text('#soError')).toContain('Save again to replace');
+    expect(p.data.sbwOpportunities).toEqual([other]);
+    p.data.sbwOpportunities = [{ ...other, note: 'Theirs, later', updatedAt: 2000 }];
+    await click('#soSave'); // it changed again: a new question
+    expect(p.data.sbwOpportunities[0].note).toBe('Theirs, later');
+    await click('#soSave');
+    expect(p.data.sbwOpportunities).toHaveLength(1);
+    expect(p.data.sbwOpportunities[0]).toMatchObject({ id: 'z', note: 'Mine' });
   });
 
   it('a full list says so', async () => {
@@ -1080,6 +1124,90 @@ describe('WORK', () => {
   };
   const signedIn = (over = {}) => work({ key: KEY, links: LINKS, ...over, local: { ...VALID, ...over.local } });
   const subs = () => [...document.querySelectorAll('#wkTabs [role="tab"]')].map((b) => b.textContent);
+
+  const downloads = () => {
+    const got = {};
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b) => { got.blob = b; return 'blob:x'; }, revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { got.name = this.download; });
+    return got;
+  };
+  const exported = async () => {
+    const got = downloads();
+    await click('#wkExport');
+    const { blob, name } = got;
+    const csv = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsText(blob); });
+    return { name, lines: csv.replace('\ufeff', '').trim().split('\r\n') };
+  };
+  const views = () => [...document.querySelectorAll('#wkBody [data-view]')].map((b) => b.textContent);
+  const inStore = (p, id) => p.data.sbwOpportunities.find((e) => e.id === id);
+
+  describe('entries outside the working site', () => {
+    it('no-site ones can be listed, edited, exported and deleted once a site is chosen', async () => {
+      const p = await work();
+      expect(views()).toEqual(['acme.com (2)', 'No site (1)', 'Other sites (1)']);
+      await click('[data-view="none"]');
+      expect(rows()).toEqual(['d']);
+      expect(p.writes()).toEqual([]);
+      expect(p.sets('sbwOpportunities')).toEqual([]);
+      const { lines, name } = await exported();
+      expect(lines.slice(1).map((l) => l.split(',').slice(0, 2))).toEqual([['', 'https://d.example/p']]);
+      expect(name).toMatch(/^opportunities-no-site-/);
+      await click('[data-id="d"] [data-do="edit"]');
+      expect(text('.so-site')).toBe('No site');
+      type('Edited');
+      await click('#soSave');
+      expect(inStore(p, 'd')).toMatchObject({ note: 'Edited', site: null });
+      expect(rows()).toEqual(['d']);
+      await click('[data-id="d"] [data-do="delete"]');
+      await click('[data-id="d"] [data-do="delete"]');
+      expect(inStore(p, 'd')).toBeUndefined();
+      expect(rows()).toEqual(['b', 'a']);
+      expect(views()).toEqual(['acme.com (2)', 'Other sites (1)']);
+    });
+
+    it('those of other sites likewise, each with its site', async () => {
+      const p = await work();
+      await click('[data-view="other"]');
+      expect(rows()).toEqual(['c']);
+      expect(text('[data-id="c"] .wk-for')).toBe('For b.com');
+      expect($('[data-do="move"]')).toBeNull();
+      const { lines, name } = await exported();
+      expect(lines.slice(1).map((l) => l.split(',')[0])).toEqual(['b.com']);
+      expect(name).toMatch(/^opportunities-other-sites-/);
+      await click('[data-id="c"] [data-do="edit"]');
+      type('Edited');
+      await click('#soSave');
+      expect(inStore(p, 'c')).toMatchObject({ note: 'Edited', site: 'b.com' });
+      await click('[data-id="c"] [data-do="delete"]');
+      await click('[data-id="c"] [data-do="delete"]');
+      expect(inStore(p, 'c')).toBeUndefined();
+      expect(p.writes()).toEqual([]);
+    });
+
+    it('a no-site entry moves to the working site, unless the page is saved there', async () => {
+      const twin = saved('t', { url: 'https://a.example/p#x', site: null, note: 'Twin' });
+      const p = await work({ local: { sbwOpportunities: [...LIST, twin] } });
+      await click('[data-view="none"]');
+      await click('[data-id="d"] [data-do="move"]');
+      expect(inStore(p, 'd')).toMatchObject({ site: 'acme.com', savedAt: 1000 });
+      expect(rows()).toEqual(['t']);
+      const before = structuredClone(p.data.sbwOpportunities);
+      await click('[data-id="t"] [data-do="move"]');
+      expect(p.data.sbwOpportunities).toEqual(before);
+      expect(text('#spNotice')).toBe('This page is already saved for acme.com. Nothing was moved.');
+    });
+  });
+
+  it('a held key does not confirm a delete', async () => {
+    await work();
+    await click('[data-id="a"] [data-do="delete"]');
+    const press = (repeat) => {
+      const e = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+      $('[data-id="a"] [data-do="delete"]').dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect([press(true), press(false)]).toEqual([true, false]);
+  });
 
   it('lists the working site\'s entries, by kind, and follows the site and the stored list', async () => {
     const p = await work();
@@ -1149,13 +1277,8 @@ describe('WORK', () => {
 
   it('exports the site\'s entries, all kinds, with no cell that runs as a formula', async () => {
     await work({ local: { sbwOpportunities: [...LIST, saved('f', { title: '=1+1', savedAt: 9000 })] } });
-    let blob; let name;
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b) => { blob = b; return 'blob:x'; }, revokeObjectURL: () => {} }));
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { name = this.download; });
     await click('#wkBody [data-kind="link_target"]');
-    await click('#wkExport');
-    const csv = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsText(blob); });
-    const lines = csv.replace('\ufeff', '').trim().split('\r\n');
+    const { lines, name } = await exported();
     expect(lines[0]).toBe('Site,Address,Title,Kinds,Note,Saved');
     expect(lines.slice(1).map((l) => l.split(',')[2])).toEqual(["'=1+1", 'Page b', 'Page a']);
     expect(lines[2]).toContain("'=1+1");
@@ -1202,7 +1325,6 @@ describe('WORK', () => {
       const p = await signedIn({ links: {} });
       expect(subs()).toEqual(['SAVED', 'AUDITS']);
       expect(p.session.sbwHasLinks.has).toBe(false);
-      expect($('[data-do="outlet"]')).toBeNull();
       const q = await open({ key: KEY, local: { ...VALID, ...ACME } });
       q.lb.results.mockImplementation(async () => ({ ok: false, code: 'network' }));
       await click('#spTab-work');
@@ -1273,7 +1395,6 @@ describe('WORK', () => {
       expect(subs()).toEqual(['SAVED', 'AUDITS']);
       expect(rows()).toEqual(['b', 'a']);
       const q = await signedIn();
-      delete q.session.sbwHasLinks;
       q.lb.results.mockImplementation(async () => ({ ok: true, data: {} }));
       q.ev.changed.fire({ apiKey: { newValue: KEY } }, 'sync');
       await settle();
@@ -1294,8 +1415,104 @@ describe('WORK', () => {
       expect(p.lb.addOutlet.mock.calls).toEqual([[{ url: 'https://b.example/p', name: 'Page b', status: 'candidate' }]]);
       answer({ ok: true, status: 201, data: { created: true, status: 'candidate' } });
       await settle();
-      expect(text('#wkStat')).toBe('b.example: Added as outlet (candidate)');
-      expect($('[data-id="b"] [data-do="outlet"]').disabled).toBe(false);
+      expect(text('#spNotice')).toBe('Page b: Added as outlet (candidate)');
+      expect(text('[data-id="b"] [data-do="outlet"]')).toBe('Added as outlet');
+      await click('[data-id="b"] [data-do="outlet"]');
+      await click('#spTab-page');
+      await click('#spTab-work');
+      expect(text('[data-id="b"] [data-do="outlet"]')).toBe('Added as outlet');
+      expect(p.lb.addOutlet).toHaveBeenCalledTimes(1);
+    });
+
+    it('"Add as outlet" is there with no records yet, and the first one brings LINKS', async () => {
+      const p = await signedIn({ links: {} });
+      expect(subs()).toEqual(['SAVED', 'AUDITS']);
+      await click('[data-id="b"] [data-do="outlet"]');
+      expect(subs()).toEqual(['SAVED', 'AUDITS', 'LINKS']);
+      expect(p.session.sbwHasLinks).toEqual({ has: true, at: expect.any(Number) });
+    });
+
+    it('an answer from before the first outlet does not take LINKS away again', async () => {
+      const p = await open({ key: KEY, local: { ...VALID, ...ACME, sbwOpportunities: LIST } });
+      let answer;
+      p.lb.results.mockImplementation(() => new Promise((r) => { answer = r; }));
+      await click('#spTab-work');
+      await click('[data-id="b"] [data-do="outlet"]');
+      answer({ ok: true, data: {} });
+      await settle();
+      expect(subs()).toContain('LINKS');
+      expect(p.session.sbwHasLinks.has).toBe(true);
+    });
+
+    it('it is not there after a 403, also from the session, or signed out; the entry says why', async () => {
+      const p = await open({ key: KEY, local: { ...VALID, ...ACME, sbwOpportunities: LIST } });
+      p.lb.results.mockImplementation(async () => ({ ok: false, status: 403, code: 'forbidden' }));
+      await click('#spTab-work');
+      const denied = () => {
+        expect($('[data-do="outlet"]')).toBeNull();
+        expect(text('.wk-outlet-note')).toContain('lacks the link-building scope');
+        expect($('#wkLinksFail').hidden).toBe(true);
+      };
+      denied();
+      const again = await signedIn({ session: p.session });
+      expect(again.lb.results).not.toHaveBeenCalled();
+      denied();
+      await work();
+      expect($('[data-do="outlet"]')).toBeNull();
+      expect(text('.wk-outlet-note')).toContain('Connect your SEO Bandwagon account');
+    });
+
+    it('a send that fails after WORK was left is still reported', async () => {
+      const p = await signedIn();
+      const lost = vi.fn();
+      process.on('unhandledRejection', lost);
+      let answer;
+      p.lb.addOutlet.mockImplementation(() => new Promise((ok, no) => { answer = { ok, no }; }));
+      await click('[data-id="b"] [data-do="outlet"]');
+      await click('#spTab-page');
+      answer.ok({ ok: false, status: 503, code: 'unavailable' });
+      await settle();
+      expect(text('#spNotice')).toBe('Page b: SEO Bandwagon is temporarily unavailable');
+      await click('#spTab-work');
+      expect(text('[data-id="b"] [data-do="outlet"]')).toBe('Add as outlet');
+      await click('[data-id="b"] [data-do="outlet"]');
+      await click('#spTab-page');
+      answer.no(new Error('storage'));
+      await settle();
+      expect(text('#spNotice')).toBe('Page b: Something went wrong');
+      process.off('unhandledRejection', lost);
+      expect(lost).not.toHaveBeenCalled();
+    });
+
+    it('an export that ends after WORK was left does no harm', async () => {
+      const p = await work();
+      const lost = vi.fn();
+      process.on('unhandledRejection', lost);
+      let go;
+      const get = chrome.storage.local.get.getMockImplementation();
+      chrome.storage.local.get.mockImplementation(async (k) => { if (k === 'sbwOpportunities') await new Promise((r) => { go = r; }); return get(k); });
+      const got = downloads();
+      await click('#wkExport');
+      await click('#spTab-page');
+      go();
+      await settle();
+      expect(got.name).toMatch(/^opportunities-acme/);
+      process.off('unhandledRejection', lost);
+      expect(lost).not.toHaveBeenCalled();
+      expect(p.data.sbwOpportunities).toHaveLength(4);
+    });
+
+    it('a failed question says so, and asks once more on a click', async () => {
+      const p = await open({ key: KEY, local: { ...VALID, ...ACME } });
+      p.lb.results.mockImplementation(async () => ({ ok: false, code: 'network' }));
+      await click('#spTab-work');
+      expect($('#wkLinksFail').hidden).toBe(false);
+      expect(text('#wkLinksFail')).toBe('Link building could not be loaded. Try again');
+      p.lb.results.mockImplementation(async () => ({ ok: true, data: LINKS }));
+      await click('#wkLinksRetry');
+      expect(p.lb.results).toHaveBeenCalledTimes(2);
+      expect($('#wkLinksFail').hidden).toBe(true);
+      expect(subs()).toContain('LINKS');
     });
   });
 });

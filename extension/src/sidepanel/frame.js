@@ -235,9 +235,13 @@ function watchTabs() {
 
 const NOT_SAVED = 'That choice could not be saved on this device. Try again.';
 
-/** The one line under the header for an error; '' takes it away. */
-export function notice(text) {
+/**
+ * The one line under the header, on every tab: an error, or with `good` what
+ * went well. '' takes it away.
+ */
+export function notice(text, good = false) {
   $('spNotice').textContent = text;
+  $('spNotice').classList.toggle('good', good);
   $('spNotice').hidden = !text;
 }
 

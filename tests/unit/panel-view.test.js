@@ -380,7 +380,11 @@ describe('saveForm', () => {
   it('cannot be saved without a kind, and says why', () => {
     const save = form({ kinds: [] }).querySelector('#soSave');
     expect(save.disabled).toBe(true);
-    expect(save.title).toBe('Choose at least one kind.');
+    const why = (el) => el.querySelector('#soWhy');
+    expect(flat(why(form({ kinds: [] })))).toBe('Choose at least one kind.');
+    expect(why(form()).getAttribute('aria-live')).toBe('polite');
+    expect(save.getAttribute('aria-describedby')).toBe('soWhy');
+    expect(flat(why(form()))).toBe('');
     expect(form().querySelector('#soSave').disabled).toBe(false);
   });
 
@@ -435,17 +439,44 @@ describe('savedList', () => {
     expect(el.querySelector('[data-id="b"] a')).toBeNull();
   });
 
-  it('offers "Add as outlet" on link targets, where Link Building is shown', () => {
+  it('offers "Add as outlet" on link targets, or says why not', () => {
     const entries = [entry('a'), entry('b', { kinds: ['link_target'] })];
-    expect(list(entries).querySelector('[data-do="outlet"]')).toBeNull();
+    const outlets = (el) => [...el.querySelectorAll('[data-do="outlet"]')];
+    expect(outlets(list(entries))).toEqual([]);
     const el = list(entries, '', { outlets: true });
-    expect([...el.querySelectorAll('[data-do="outlet"]')].map((b) => b.closest('.wk-row').dataset.id)).toEqual(['b']);
+    expect(outlets(el).map((b) => b.closest('.wk-row').dataset.id)).toEqual(['b']);
+    const told = list(entries, '', { outletNote: 'Connect first' });
+    expect(outlets(told)).toEqual([]);
+    expect([...told.querySelectorAll('.wk-outlet-note')].map((n) => [n.closest('.wk-row').dataset.id, flat(n)])).toEqual([['b', 'Connect first']]);
+    const state = (more) => outlets(list(entries, '', { outlets: true, ...more }))[0];
+    expect(flat(state({ busy: new Set(['b']) }))).toBe('Adding…');
+    expect(flat(state({ sent: new Set(['b']) }))).toBe('Added as outlet');
+    expect(state({ sent: new Set(['b']) }).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('names the site on each row of other sites, and offers the move it is given', () => {
+    const entries = [entry('a', { site: 'b.com' })];
+    expect(list(entries).querySelector('.wk-for')).toBeNull();
+    expect(flat(list(entries, '', { sites: true }).querySelector('.wk-for'))).toBe('For b.com');
+    expect(list(entries).querySelector('[data-do="move"]')).toBeNull();
+    expect(flat(list(entries, '', { moveTo: 'acme.com' }).querySelector('[data-do="move"]'))).toBe('Move to acme.com');
   });
 
   it('escapes everything', () => {
     const el = list([entry('a', { id: HOSTILE, title: HOSTILE, host: HOSTILE, note: HOSTILE, url: 'https://a.com/' + HOSTILE })]);
     expect(el.querySelector('img')).toBeNull();
     expect(ids(el)).toEqual([HOSTILE]);
+  });
+});
+
+describe('viewSwitch', () => {
+  const groups = (site, none, other) => ({ site: Array(site), none: Array(none), other: Array(other) });
+  const views = (...args) => [...parse(V.viewSwitch(...args)).querySelectorAll('[data-view]')].map((b) => [b.dataset.view, flat(b), b.getAttribute('aria-pressed')]);
+  it('is there only for entries outside the working site', () => {
+    expect(V.viewSwitch(groups(2, 0, 0), 'site', 'acme.com')).toBe('');
+    expect(views(groups(2, 1, 0), 'none', 'acme.com')).toEqual([['site', 'acme.com (2)', 'false'], ['none', 'No site (1)', 'true']]);
+    expect(views(groups(0, 0, 3), 'site', 'acme.com')).toEqual([['site', 'acme.com (0)', 'true'], ['other', 'Other sites (3)', 'false']]);
+    expect(views(groups(1, 0, 3), 'site', null)).toEqual([['site', 'No site (1)', 'true'], ['other', 'Other sites (3)', 'false']]);
   });
 });
 

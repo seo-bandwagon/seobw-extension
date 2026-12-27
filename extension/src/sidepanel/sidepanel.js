@@ -1200,7 +1200,6 @@ globalThis.SBWLocalLegacy = {
   }
 };
 
-
 globalThis.SBWLinks = {
   /**
    * Shows link building in `body`. `fresh`: the person just opened it, so

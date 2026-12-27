@@ -98,6 +98,31 @@
     return list.filter((e) => (e.site || null) === (site || null));
   }
 
+  /**
+   * Every entry in one group: `site`, those saved for the working site (or
+   * with none, when there is no working site); `none`, saved with no site;
+   * `other`, saved for another one.
+   */
+  function groups(list, site) {
+    return {
+      site: forSite(list, site),
+      none: site ? forSite(list, null) : [],
+      other: list.filter((e) => e.site && e.site !== site)
+    };
+  }
+
+  /**
+   * Puts an entry under `site`. Answers { list, entry } or { error }: 'gone',
+   * or 'exists' when that site has an entry for the page, which stays as is.
+   */
+  function move(list, id, site, now) {
+    const old = list.find((e) => e.id === id);
+    if (!old) return { error: 'gone' };
+    if (find(list, old.url, site)) return { error: 'exists' };
+    const entry = Object.assign({}, old, { site, updatedAt: now });
+    return { list: list.map((e) => (e === old ? entry : e)), entry };
+  }
+
   function byKind(list, kind) {
     return list.filter((e) => e.kinds.includes(kind));
   }
@@ -170,6 +195,8 @@
     upsert,
     remove,
     forSite,
+    groups,
+    move,
     byKind,
     suggest,
     csvRows,
