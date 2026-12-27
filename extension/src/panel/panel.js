@@ -188,7 +188,7 @@ async function activeTab() {
     tab = await activeTab();
     paint(tab, { scan: true });
   });
-  $('pnCitations').addEventListener('click', () => openPanel('citations', tab && tab.id));
+  $('pnCitations').addEventListener('click', () => openPanel(tab && tab.id));
   $('pnOptions').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
   /* Follow the user across tab switches and reloads, without scanning (see paint). */

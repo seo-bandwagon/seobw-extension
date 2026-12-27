@@ -908,14 +908,9 @@ function setFoot(text) {
   document.getElementById('spFootStat').textContent = text;
 }
 
-// Swap this tab's panel to the themed page-checks panel (src/panel/). Both
-// panels ship; setOptions changes the path for this tab only, and the themed
-// panel's own footer link swaps back. No manifest default is touched.
-// #49: setOptions alone doesn't replace a panel that is open for the whole
-// window (how the worker's openSidePanel opens it), so nothing happened;
-// opening it for the tab afterwards shows it.
-// 1.13.10: SBWPanels.openPanel (src/lib/panels.js) does both, with no await
-// before sidePanel.open(), so the click is still a user action when it
+// "Page checks": opens the side panel for the tab in front.
+// 1.13.10: SBWPanels.openPanel (src/lib/panels.js) calls sidePanel.open()
+// with no await before it, so the click is still a user action when it
 // opens. The tab in front is kept here as it changes, since a tabs.query()
 // inside the click would be an await.
 // Only this window's activations count; one that arrives before the first
@@ -933,7 +928,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
   else if (windowId === spWindowId) spTabId = tabId;
 });
 document.getElementById('spPageChecks').addEventListener('click', () => {
-  SBWPanels.openPanel('checks', spTabId).then((ok) => {
+  SBWPanels.openPanel(spTabId).then((ok) => {
     if (!ok) console.warn('[SBW] could not open the page-checks panel');
   });
 });

@@ -474,51 +474,32 @@ describe('tools, directory and panel', () => {
     expect(await D.shortcutFor()).toBeNull();
   });
 
-  it('openPanel swaps this tab only, and never touches the manifest default', async () => {
+  // 1.13.10: Firefox drops a click's user action at the first await (MDN,
+  // "User actions"), and Chrome's sidePanel.open needs one.
+  it('openPanel opens this tab\'s panel before anything is awaited, and sets no options', () => {
     const stub = chromeStub();
+    stub.sidePanel.open = vi.fn(() => Promise.resolve());
     globalThis.chrome = stub.api;
-    expect(await D.openPanel('citations', 12)).toBe(true);
-    expect(stub.sidePanel.setOptions).toHaveBeenCalledWith({
-      tabId: 12, path: 'src/sidepanel/sidepanel.html', enabled: true,
-    });
-    await D.openPanel('checks', 12);
-    expect(stub.sidePanel.setOptions).toHaveBeenLastCalledWith({
-      tabId: 12, path: 'src/panel/panel.html', enabled: true,
-    });
+    D.openPanel(7); // not awaited: what ran is what ran in the click
+    expect(stub.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
+    expect(stub.sidePanel.setOptions).not.toHaveBeenCalled();
   });
 
   it('openPanel reports a refused open, with no worker fallback (S34: it could not work)', async () => {
     const stub = chromeStub();
-    stub.sidePanel.setOptions = vi.fn(async () => { throw new Error('no gesture'); });
-    globalThis.chrome = stub.api;
-    expect(await D.openPanel('checks', 12)).toBe(false);
-    expect(stub.messages).not.toContainEqual({ action: 'openSidePanel' });
-    stub.sidePanel.setOptions = vi.fn(async () => {});
     stub.sidePanel.open = vi.fn(async () => { throw new Error('may only be called in response to a user gesture'); });
-    expect(await D.openPanel('checks', 12)).toBe(false);
-  });
-
-  // 1.13.10: Firefox drops a click's user action at the first await (MDN,
-  // "User actions"), and Chrome's sidePanel.open needs one. Both calls go out
-  // before openPanel returns, setOptions first.
-  it('openPanel calls sidePanel.open before anything is awaited, after setOptions', () => {
-    const stub = chromeStub();
-    const order = [];
-    stub.sidePanel.setOptions = vi.fn(() => { order.push('setOptions'); return new Promise(() => {}); });
-    stub.sidePanel.open = vi.fn(() => { order.push('open'); return Promise.resolve(); });
     globalThis.chrome = stub.api;
-    D.openPanel('citations', 7); // not awaited: what ran is what ran in the click
-    expect(order).toEqual(['setOptions', 'open']);
-    expect(stub.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
+    expect(await D.openPanel(12)).toBe(false);
+    expect(stub.messages).not.toContainEqual({ action: 'openSidePanel' });
   });
 
   it('openPanel opens nothing without a tab ID or a side panel', async () => {
     const stub = chromeStub();
     globalThis.chrome = stub.api;
-    expect(await D.openPanel('checks', null)).toBe(false);
+    expect(await D.openPanel(null)).toBe(false);
     expect(stub.sidePanel.open).not.toHaveBeenCalled();
     delete stub.api.sidePanel;
-    expect(await D.openPanel('checks', 12)).toBe(false);
+    expect(await D.openPanel(12)).toBe(false);
   });
 });
 

@@ -553,6 +553,7 @@ function renderResults(data) {
     <button id="copyBtn">COPY JSON</button>
     <button id="exportBtn">EXPORT</button>
     <button id="clearHighlightBtn">CLEAR</button>
+    <button id="openSidePanel">Open side panel</button>
   </div>
   <div class="actions-more">
     <button type="button" id="addOutletBtn" class="lb-add-btn-mini">+ ADD AS OUTLET</button>
@@ -782,6 +783,14 @@ function wireSeoTab() {
 
   document.getElementById('copyBtn').addEventListener('click', () => copyToClipboard(pageData));
   document.getElementById('exportBtn').addEventListener('click', () => exportAsJson(pageData));
+
+  // openPanel() goes first in the click, with the tab held from the popup's
+  // opening: nothing may be awaited before it (src/lib/panels.js).
+  const openBtn = document.getElementById('openSidePanel');
+  if (!chrome.sidePanel) openBtn.hidden = true;
+  openBtn.addEventListener('click', () => {
+    SBWPanels.openPanel(currentTab && currentTab.id);
+  });
 
   // Task 7, item A/B: headings outline + images/links CSV exports.
   document.getElementById('hdExportBtn')?.addEventListener('click', (e) => { e.stopPropagation(); exportHeadingsCsv(pageData); });

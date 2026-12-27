@@ -669,14 +669,12 @@ export async function shortcutFor(name = 'analyze-current') {
 /* -------------------------------- side panel ------------------------------ */
 
 /**
- * Both panels ship: this themed one shows live page checks, the existing one
- * owns Citations and Link Building. 1.13.10: opening either is
- * SBWPanels.openPanel (src/lib/panels.js, a classic script the page loads
- * before this module), which calls sidePanel.open() with no await before it,
- * inside the click. Pass a tab ID already held, never one awaited in the
- * click.
+ * Opens the side panel. SBWPanels.openPanel (src/lib/panels.js, a classic
+ * script the page loads before this module) calls sidePanel.open() with no
+ * await before it, inside the click. Pass a tab ID already held, never one
+ * awaited in the click.
  */
-export function openPanel(which, tabId) {
+export function openPanel(tabId) {
   const P = globalThis.SBWPanels;
-  return P ? P.openPanel(which, tabId) : Promise.resolve(false);
+  return P ? P.openPanel(tabId) : Promise.resolve(false);
 }
