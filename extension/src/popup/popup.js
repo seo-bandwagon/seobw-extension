@@ -147,6 +147,20 @@ function stampVersion(el) {
   el.title = m.version_name || ('Version ' + m.version);
 }
 stampVersion(document.getElementById('versionTag'));
+
+/* ---------- "Open side panel" ---------- */
+
+// In the footer (popup.html), so it is there on every kind of page, wired
+// once. openPanel() goes first in the click, with the tab held from the
+// popup's opening: nothing may be awaited before it (src/lib/panels.js).
+// Until that tab is known, openPanel() does nothing.
+const openBtn = document.getElementById('openSidePanel');
+if (openBtn) {
+  if (!chrome.sidePanel) openBtn.hidden = true;
+  openBtn.addEventListener('click', () => {
+    SBWPanels.openPanel(currentTab && currentTab.id);
+  });
+}
 // "Rate us" opens the store's reviews page, the same URL the one-time review
 // prompt uses (src/lib/review-prompt.js), so there is one place to change it.
 // A build with no reviews page yet (Edge, 1.13.6) shows no link.
@@ -553,7 +567,6 @@ function renderResults(data) {
     <button id="copyBtn">COPY JSON</button>
     <button id="exportBtn">EXPORT</button>
     <button id="clearHighlightBtn">CLEAR</button>
-    <button id="openSidePanel">Open side panel</button>
   </div>
   <div class="actions-more">
     <button type="button" id="addOutletBtn" class="lb-add-btn-mini">+ ADD AS OUTLET</button>
@@ -783,14 +796,6 @@ function wireSeoTab() {
 
   document.getElementById('copyBtn').addEventListener('click', () => copyToClipboard(pageData));
   document.getElementById('exportBtn').addEventListener('click', () => exportAsJson(pageData));
-
-  // openPanel() goes first in the click, with the tab held from the popup's
-  // opening: nothing may be awaited before it (src/lib/panels.js).
-  const openBtn = document.getElementById('openSidePanel');
-  if (!chrome.sidePanel) openBtn.hidden = true;
-  openBtn.addEventListener('click', () => {
-    SBWPanels.openPanel(currentTab && currentTab.id);
-  });
 
   // Task 7, item A/B: headings outline + images/links CSV exports.
   document.getElementById('hdExportBtn')?.addEventListener('click', (e) => { e.stopPropagation(); exportHeadingsCsv(pageData); });

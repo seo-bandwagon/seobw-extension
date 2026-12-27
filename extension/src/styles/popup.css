@@ -1316,6 +1316,8 @@ body {
   text-decoration: none;
 }
 .credits-link:hover { color: var(--accent-text); }
+/* "Open side panel", on its own line: the row below is full. */
+.footer > .credits-link { margin-bottom: 6px; }
 
 .credits {
   position: absolute;

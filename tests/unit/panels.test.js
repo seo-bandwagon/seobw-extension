@@ -74,11 +74,20 @@ describe('the pages', () => {
     expect(handler).not.toMatch(/\bawait\b|tabs\.query/);
   });
 
+  it('the popup has the button in its footer, outside what an analysis renders', () => {
+    for (const page of ['extension/src/popup/popup.html', 'preview/popup.html']) {
+      const footer = /<footer class="footer">([\s\S]*?)<\/footer>/.exec(read(page))[1];
+      expect(footer, page).toContain('<button type="button" id="openSidePanel" class="credits-link">Open side panel</button>');
+    }
+    expect(read('extension/src/popup/popup.js')).not.toContain('id="openSidePanel"');
+  });
+
   it("the popup's Open side panel button opens it first thing in the click, with the tab it holds", () => {
     const popup = read('extension/src/popup/popup.js');
-    expect(popup).toContain('<button id="openSidePanel">Open side panel</button>');
     const handler = /openBtn\.addEventListener\('click', \(\) => \{([\s\S]*?)\n  \}\);/.exec(popup)[1];
     expect(handler.trim()).toBe('SBWPanels.openPanel(currentTab && currentTab.id);');
     expect(popup).toMatch(/if \(!chrome\.sidePanel\) openBtn\.hidden = true;/);
+    // At the file's top level: once at startup, not on each render.
+    expect(popup).toMatch(/\nif \(openBtn\) \{/);
   });
 });
