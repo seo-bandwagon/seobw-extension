@@ -1,6 +1,8 @@
 // src/lib/page-kind.js: what kind of page a tab's address is, and which tab
 // of the one side panel that kind belongs to.
 import { describe, it, expect, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 await import('../../extension/src/lib/page-kind.js');
 const K = globalThis.SBWPageKind;
@@ -11,16 +13,17 @@ const deps = {
 };
 const k = (u) => K.kindOf(u, deps);
 
-const HOSTS = [
-  'www.google.com', 'www.google.co.uk', 'www.google.ca', 'www.google.com.au',
-  'www.google.de', 'www.google.fr', 'www.google.es', 'www.google.it',
-  'www.google.nl', 'www.google.co.in', 'www.google.com.br', 'www.google.com.mx',
-  'www.google.co.jp', 'www.google.pl', 'www.google.se', 'www.google.no',
-  'www.google.dk', 'www.google.fi', 'www.google.be', 'www.google.at',
-  'www.google.ch', 'www.google.ie', 'www.google.co.nz', 'www.google.co.za',
-  'www.google.pt', 'www.google.com.tr', 'www.google.com.sg', 'www.google.com.ph',
-  'www.google.com.ar', 'www.google.co.id'
-];
+// The hosts in each file's own GOOGLE_SERP_HOSTS block, read from its text so
+// that a host added to one list alone is caught.
+function hostsIn(file) {
+  const src = fs.readFileSync(path.resolve(__dirname, '../../extension/src/lib', file), 'utf8');
+  const block = src.match(/GOOGLE_SERP_HOSTS = new Set\(\[([\s\S]*?)\]\)/);
+  return block ? [...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort() : [];
+}
+
+const DATA_HOSTS = hostsIn('sbw-data.js');
+const KIND_HOSTS = hostsIn('page-kind.js');
+const HOSTS = [...new Set([...DATA_HOSTS, ...KIND_HOSTS])];
 
 const ADDRESSES = [
   ...HOSTS.map((h) => `https://${h}/search?q=plumber`),
@@ -70,6 +73,8 @@ describe('kindOf', () => {
 
   it('a Bing search is other, not a directory', () => expect(k('https://www.bing.com/search?q=x')).toBe('other'));
 
+  it('Bing off /search is still a directory', () => expect(k('https://www.bing.com/maps')).toBe('directory'));
+
   it('anything else is other', () => expect(k('https://example.org/')).toBe('other'));
 
   it('asks isOwn about the lowercased host', () => {
@@ -90,6 +95,11 @@ describe('kindOf', () => {
 });
 
 describe('agreement with sbw-data', () => {
+  it('lists the same Google hosts', () => {
+    expect(DATA_HOSTS.length).toBeGreaterThan(0);
+    expect(KIND_HOSTS).toEqual(DATA_HOSTS);
+  });
+
   it('agrees with sbw-data on every address', async () => {
     const d = await import('../../extension/src/lib/sbw-data.js');
     expect(ADDRESSES.length).toBeGreaterThanOrEqual(12);
