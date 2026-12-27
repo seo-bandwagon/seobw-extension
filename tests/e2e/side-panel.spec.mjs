@@ -118,6 +118,8 @@ async function visit(context, url) {
 }
 
 const SCAN = '.pg-scan button';
+// What the line beside Scan and Scan again ends with.
+const MINUTE = " A scan within a minute of this page's last saved one is shown but not saved.";
 const chooseSite = (panel, site) => panel.locator('#spContext select').selectOption(site);
 
 // The kind boxes of the Save form.
@@ -232,10 +234,13 @@ test('PAGE: a scan runs from the click alone, stays through header changes, and 
       const heading = () => panel.locator('.pg-list').innerText();
       const before = await heading();
       await first.evaluate(() => { document.title = 'x'; });
-      await expect(panel.locator('.pg-again .pg-line')).toHaveText("Scanning saves this page's analysis to your account.");
+      await expect(panel.locator('.pg-again .pg-line')).toHaveText("Scanning saves this page's analysis to your account." + MINUTE);
       expect(await heading()).toBe(before);
       await panel.locator('.pg-again button').click();
       await expect.poll(heading).not.toBe(before);
+      // As the line says: this soon after the first, it is not a second one.
+      await panel.waitForTimeout(500);
+      expect(await captures()).toHaveLength(1);
     });
 
     await test.step('a reload of the page clears them, and scans nothing', async () => {
@@ -254,7 +259,7 @@ test('PAGE: the line under Scan says where the analysis goes, and that is where 
     await withPanel({}, async ({ context, worker, panel, openPanel, api, captures }) => {
       await visit(context, 'https://northside.example/one');
       await openPanel();
-      await expect(panel.locator('.pg-scan .pg-line')).toHaveText("Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on.");
+      await expect(panel.locator('.pg-scan .pg-line')).toHaveText("Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on." + MINUTE);
       await panel.locator(SCAN).click();
       await expect.poll(captures).toHaveLength(1);
       await panel.waitForTimeout(500);
@@ -273,7 +278,7 @@ test('PAGE: the line under Scan says where the analysis goes, and that is where 
     await withPanel({ key: KEY }, async ({ context, panel, openPanel, api }) => {
       await visit(context, 'https://northside.example/one');
       await openPanel();
-      await expect(panel.locator('.pg-scan .pg-line')).toHaveText("Scanning saves this page's analysis to your account.");
+      await expect(panel.locator('.pg-scan .pg-line')).toHaveText("Scanning saves this page's analysis to your account." + MINUTE);
       expect(api.filter(isUpload)).toEqual([]);
       await panel.locator(SCAN).click();
       await expect.poll(() => api.filter(isUpload)).toHaveLength(1);

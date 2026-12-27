@@ -67,10 +67,14 @@ function checksPart(body, ctx, data, account) {
 }
 
 function messagePart(text, ...controls) {
+  return notePart('On-page checks', text, ...controls);
+}
+
+function notePart(heading, text, ...controls) {
   const part = el('section');
   const line = el('p', 'pg-line', text);
   line.setAttribute('role', 'status');
-  part.append(el('h2', 'pg-eyebrow', 'On-page checks'), line, ...controls);
+  part.append(el('h2', 'pg-eyebrow', heading), line, ...controls);
   return part;
 }
 
@@ -130,8 +134,9 @@ async function accountNow() {
 
 // tab ID -> what is known of the page open there:
 //   { url, state: 'scanning' }
-//   { url, state: 'done', data }
-//   { url, state: 'refused', error, allowed }
+//   { url, state: 'done', data, refusal }   refusal: { error, allowed } of a
+//                                           later scan that did not work
+//   { url, state: 'refused', refusal }      no scan of the page has worked
 const memory = new Map();
 // tab ID -> when its page last went. The worker drops its copy on the same
 // event, perhaps after we have asked for it.
@@ -178,7 +183,11 @@ async function scan(body, ctx, fresh = false) {
     outcome = { url: ctx.url, state: 'done', data };
   } catch (error) {
     const allowed = await globalThis.SBWPerms.hasAllUrls().catch(() => false);
-    outcome = { url: ctx.url, state: 'refused', error, allowed };
+    const refusal = { error, allowed };
+    // The page is the one the earlier result is of, so that result stays.
+    outcome = known && known.state === 'done'
+      ? { ...known, refusal }
+      : { url: ctx.url, state: 'refused', refusal };
   }
   // The page went while it was read: the outcome is not the open page's.
   if (memory.get(ctx.tabId) !== job) return;
@@ -188,13 +197,15 @@ async function scan(body, ctx, fresh = false) {
 }
 
 function refusalPart(body, ctx, entry) {
-  const { error, allowed } = entry;
-  if (error && error.problem) return messagePart(error.problem.body);
-  if (allowed) return messagePart(`${globalThis.SBWBrowser.name} blocked analysis on this page. Reload it, then scan again.`);
+  const { error, allowed } = entry.refusal;
+  const heading = entry.state === 'done' ? 'Not scanned again' : 'On-page checks';
+  if (error && error.problem) return notePart(heading, error.problem.body);
+  if (allowed) return notePart(heading, `${globalThis.SBWBrowser.name} blocked analysis on this page. Reload it, then scan again.`);
   // S53: a side panel has no access of its own. It can read the tab where
   // the toolbar icon was clicked, or any tab once the optional access to all
   // sites is granted, which only a click here asks for.
-  return messagePart(
+  return notePart(
+    heading,
     'The extension can only read a tab after you click its toolbar icon there, or after you allow it to analyze other tabs. Nothing is read until you click Scan.',
     button('pg-primary', 'Allow access to analyze other tabs', async () => {
       const granted = await globalThis.SBWPerms.requestAllUrls().catch(() => false);
@@ -209,8 +220,9 @@ function refusalPart(body, ctx, entry) {
 function paint(body, ctx, entry, account) {
   if (!entry) show(body, ctx, messagePart('This page has not been scanned yet.'), scanPart(body, ctx, account));
   else if (entry.state === 'scanning') show(body, ctx, messagePart('Reading the page…'));
-  else if (entry.state === 'done') show(body, ctx, checksPart(body, ctx, entry.data, account));
-  else show(body, ctx, refusalPart(body, ctx, entry), scanPart(body, ctx, account));
+  else if (entry.state === 'done') {
+    show(body, ctx, ...(entry.refusal ? [refusalPart(body, ctx, entry)] : []), checksPart(body, ctx, entry.data, account));
+  } else show(body, ctx, refusalPart(body, ctx, entry), scanPart(body, ctx, account));
 }
 
 export async function render(body, ctx, run) {

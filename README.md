@@ -78,14 +78,17 @@ site you work on. Below are three tabs (`frame.js` owns the header, the tab
 bar and the tab it follows; each tab is a module):
 
 - **PAGE** (`tab-page.js`): the page's checks and the tools row. It works
-  signed out and reads a page only when you click **Scan this page**, or **Scan again** under a result. It can
+  signed out and reads a page only when you click **Scan this page**, or
+  **Scan again** under a result. A scan within a minute of the page's last
+  saved one is shown but not saved, and when Scan again does not work the
+  earlier result stays. It can
   read a tab after you've clicked the toolbar icon there; for other tabs it
   offers "Allow access to analyze other tabs", Chrome's prompt for the optional
   access to all sites.
 - **LOCAL** (`tab-local.js`): the citations and campaigns of the business
   location that belongs to the site you work on. With several locations it
-  asks which one first, and remembers it. A business with no website can be
-  chosen under BUSINESSES.
+  asks which one first, and remembers it. A business with no website of its
+  own can be chosen under BUSINESSES.
 - **WORK** (`tab-work.js`): the opportunities you saved, your recent audits
   and, once your account has link building records, Link Building.
 

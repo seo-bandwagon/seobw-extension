@@ -136,7 +136,7 @@ describe('the page', () => {
   });
 });
 
-const KEPT = "Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on.";
+const KEPT = "Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on. A scan within a minute of this page's last saved one is shown but not saved.";
 
 describe('signed out', () => {
   it('has the header and PAGE, reads nothing from the page and stores nothing', async () => {
@@ -144,7 +144,7 @@ describe('signed out', () => {
     expect(text('#spContext')).toContain('Working on No site chosen Add your site');
     expect(text('#spContext')).toContain('Viewing other.example/a Other site');
     expect(tab()).toBe('page');
-    expect(text('.pg-scan')).toContain("Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on.");
+    expect(text('.pg-scan')).toContain(KEPT);
     expect(text('#spUser')).toBe('Signed out');
     await p.go('https://third.example/');
     await p.go('https://yelp.com/biz/acme', 8);
@@ -356,6 +356,100 @@ describe("PAGE keeps what it found", () => {
     expect($('.pg-list')).not.toBeNull();
     expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
     expect(p.io.tab.id).toBe(7);
+  });
+
+  describe('a rescan that did not work', () => {
+    const BLOCKED = 'blocked analysis on this page';
+    const ALLOW = 'Allow access to analyze other tabs';
+    const failOnce = () => chrome.tabs.sendMessage.mockRejectedValueOnce(new Error('no receiver'));
+    /** The parts of PAGE, top to bottom. */
+    const headings = () => [...document.querySelectorAll('.pg-eyebrow')].map((n) => n.textContent);
+    const KEPT_RESULT = ['Not scanned again', expect.stringMatching(/^On-page checks · \d+ of \d+ passed$/), 'Tools'];
+
+    it('keeps the earlier result under the refusal, through a tab switch', async () => {
+      const p = await open();
+      await click('.pg-scan button');
+      p.io.cached = null;
+      const checks = $('.pg-list').textContent;
+      failOnce();
+      await click('.pg-again button');
+      expect(headings()).toEqual(KEPT_RESULT);
+      expect(text('#spPanel')).toContain(BLOCKED);
+      expect($('.pg-list').textContent).toBe(checks);
+      expect($('.pg-again button')).not.toBeNull();
+      expect($('.pg-scan')).toBeNull();
+      await p.go('https://third.example/', 8);
+      expect($('.pg-list')).toBeNull();
+      p.io.tab = { ...p.io.tab, id: 7, url: 'https://other.example/a' };
+      p.ev.activated.fire({ tabId: 7, windowId: 1 });
+      await settle();
+      expect($('.pg-list').textContent).toBe(checks);
+      // Refused twice, the result is still the earlier one.
+      failOnce();
+      await click('.pg-again button');
+      expect(headings()).toEqual(KEPT_RESULT);
+    });
+
+    it('a page that cannot be scanned any more says so above the result', async () => {
+      await open();
+      await click('.pg-scan button');
+      chrome.tabs.sendMessage.mockResolvedValueOnce({ error: 'not-html', kind: 'a PDF' });
+      await click('.pg-again button');
+      expect(headings()).toEqual(KEPT_RESULT);
+      expect(text('#spPanel')).toContain('This tab shows a PDF');
+    });
+
+    it('one that works replaces the result and clears the refusal', async () => {
+      await open();
+      await click('.pg-scan button');
+      failOnce();
+      await click('.pg-again button');
+      chrome.tabs.sendMessage.mockResolvedValueOnce({ ...PAGE, meta: { title: { text: 'new', length: 3 } } });
+      const before = $('.pg-list').textContent;
+      await click('.pg-again button');
+      expect(headings()[0]).toMatch(/^On-page checks/);
+      expect(text('#spPanel')).not.toContain(BLOCKED);
+      expect($('.pg-list').textContent).not.toBe(before);
+    });
+
+    it('Allow access scans, also after the panel painted again meanwhile', async () => {
+      await open({ allUrls: false, local: { ...local(), ...WORKING } });
+      await click('.pg-scan button');
+      failOnce();
+      await click('.pg-again button');
+      expect(headings()).toEqual(KEPT_RESULT);
+      expect(text('section .pg-primary')).toBe(ALLOW);
+      let grant;
+      chrome.permissions.request.mockImplementation(() => new Promise((r) => { grant = r; }));
+      $('section .pg-primary').click();
+      await choose('b.com');
+      expect(text('section .pg-primary')).toBe(ALLOW);
+      grant(true);
+      await settle();
+      expect(headings()[0]).toMatch(/^On-page checks/);
+      expect($('section .pg-primary')).toBeNull();
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(3);
+    });
+
+    it('a reload clears both, also while the rescan runs', async () => {
+      const p = await open();
+      await click('.pg-scan button');
+      failOnce();
+      await click('.pg-again button');
+      await reload(p);
+      expect(headings()).toEqual(['On-page checks', 'Tools']);
+      expect($('.pg-scan')).not.toBeNull();
+
+      await click('.pg-scan button');
+      let refuse;
+      chrome.tabs.sendMessage.mockImplementationOnce(() => new Promise((_, r) => { refuse = r; }));
+      await click('.pg-again button');
+      await reload(p);
+      refuse(new Error('no receiver'));
+      await settle();
+      expect($('.pg-list')).toBeNull();
+      expect(text('#spPanel')).not.toContain(BLOCKED);
+    });
   });
 
   it('a grant for a page that has since reloaded reads nothing', async () => {
@@ -735,6 +829,23 @@ describe('LOCAL and its location', () => {
       await click('#spSec-businesses');
       await click(row('b3'));
       expect(p.frame.spCtx().business.id).toBe('b3');
+    });
+
+    it('is told apart from one whose website is a page on a directory', async () => {
+      const MAPS = { ...PAGE_ONLY, id: 'b7', city: 'Kent' };
+      await local({ businesses: [...WITH, MAPS], local: on('acme.com') });
+      await click('#spSec-businesses');
+      const line = (id) => $(`${row(id)} .sp-row-s`).textContent;
+      expect(line('b9')).toBe('No website · Kent, WA');
+      expect(line('b8')).toBe('No website of its own');
+      expect(line('b7')).toBe('No website of its own · Kent');
+      expect(line('b1')).not.toContain('No website');
+    });
+
+    it('the way to one names both kinds', async () => {
+      await local({ businesses: [PAGE_ONLY], local: on('bolt.io') });
+      await click('#spSec-citations');
+      expect(text('#spBody')).toContain('To use a business with no website of its own, choose it under BUSINESSES.');
     });
 
     it('stays the choice when the panel opens again', async () => {

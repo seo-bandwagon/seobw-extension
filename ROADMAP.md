@@ -629,13 +629,16 @@ sidebar redesign's releases.
 - **PAGE** (`tab-page.js`): the page checks, the tools and one Scan button,
   signed out too. Only Scan reads the page, and Scan again under a result.
   The line beside it says whether the analysis goes to the account now, or
-  stays in this browser until an account is connected with sync on.
+  stays in this browser until an account is connected with sync on, and that
+  a scan within a minute of the page's last saved one is shown but not saved.
+  When Scan again does not work, the earlier result stays under the reason.
 - **LOCAL** (`tab-local.js`): citations and campaigns for the business
   location of the site worked on. With several, nothing runs until one is
   chosen, and the choice is kept for each site; the first business in the
-  list is never assumed. A business with no website is used only once the
-  person clicks it under BUSINESSES. On a directory page a card says whether a
-  citation is saved there.
+  list is never assumed. A business with no website of its own is used only
+  once the person clicks it under BUSINESSES, where its row says "No website",
+  or "No website of its own" for a page on a directory. On a directory page a
+  card says whether a citation is saved there.
 - **WORK** (`tab-work.js`): SAVED, AUDITS and, for an account with link
   building records, LINKS.
 - **Save opportunity** (`save-opportunity.js`, `src/lib/opportunities.js`):

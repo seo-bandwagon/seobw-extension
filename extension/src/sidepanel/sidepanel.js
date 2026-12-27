@@ -246,9 +246,9 @@ function isCurrent(run) { return run === spRunId; }
 // The states in which the account's businesses are known and can be listed.
 const LISTED = ['ready', 'no-site', 'no-business', 'choose'];
 
-// One with no website is never offered here, only named: choosing it is a
-// click on its row.
-const orWithoutSite = () => (spLocal.withoutSite.length ? ' To use a business with no website, choose it under BUSINESSES.' : '');
+// One with no website of its own is never offered here, only named: choosing
+// it is a click on its row.
+const orWithoutSite = () => (spLocal.withoutSite.length ? ' To use a business with no website of its own, choose it under BUSINESSES.' : '');
 
 /**
  * CAMPAIGNS and CITATIONS act on one location. Without one, this says what is
@@ -333,13 +333,16 @@ async function sectionBusinesses(body, run) {
     return;
   }
 
-  const noWebsite = new Set(spLocal.withoutSite.map(b => String(b.id)));
+  // One that belongs to no site though its website has a host: that host is
+  // shared (isShared in frame.js), as a page on a directory is.
+  const noWebsite = new Map(spLocal.withoutSite.map(b =>
+    [String(b.id), SBWSerpSettings.siteOf(b.website) ? 'No website of its own' : 'No website']));
   body.innerHTML = '<p class="sp-biz-note" id="spBizNote" role="status" hidden></p>' + spBusinesses.map(b => `
     <button type="button" class="sp-row" data-id="${spEsc(b.id)}">
       <span class="sp-idx">${spEsc(spInitials(b.name))}</span>
       <span class="sp-row-body">
         <span class="sp-row-t">${spEsc(b.name)}</span>
-        <span class="sp-row-s">${spEsc([noWebsite.has(String(b.id)) && 'No website', [b.city, b.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</span>
+        <span class="sp-row-s">${spEsc([noWebsite.get(String(b.id)), [b.city, b.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</span>
       </span>
       <span class="sp-row-mark" hidden>✓ In use</span>
       <span class="sp-bar" data-bar="${spEsc(b.id)}"></span>

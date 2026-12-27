@@ -62,6 +62,8 @@
     return shorten(joined(viewingParts(url)), max);
   }
 
+  const MINUTE = "A scan within a minute of this page's last saved one is shown but not saved.";
+
   /**
    * What a scan does with the analysis, for accountState()'s answer
    * (src/lib/sbw-data.js). syncCapture (src/lib/api.js) sends whenever a key
@@ -71,8 +73,16 @@
    * opened) sends it once there is a key and sending is on, so the line says
    * so. `collecting` is read as well as `state`: a rejected key hides that
    * sending is off. A refused capture is sent again once a key verifies.
+   *
+   * MINUTE ends the line in every state: autoSaveLocal (src/lib/api.js) stores
+   * nothing for an address it stored less than 60 seconds ago, whoever scanned
+   * it, and what is sent then, or later, is the earlier analysis.
    */
   function scanLine(account) {
+    return `${whereItGoes(account)} ${MINUTE}`;
+  }
+
+  function whereItGoes(account) {
     const { state, collecting } = account || {};
     if (state === 'no_key' || state === 'collection_off' || collecting === false) {
       const when = state === 'no_key' ? 'connect one with sync on'

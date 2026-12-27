@@ -28,6 +28,8 @@ function dom(over) {
 }
 
 describe('scanLine', () => {
+  // autoSaveLocal() keeps one analysis of an address a minute.
+  const MINUTE = " A scan within a minute of this page's last saved one is shown but not saved.";
   const SAVES = "Scanning saves this page's analysis to your account.";
   const REJECTED = "Scanning sends this page's analysis to your account, but your key was rejected. Reconnect in Options and it will be saved.";
   const KEPT = "Scanning keeps this page's analysis in this browser. It is sent to your account if you later ";
@@ -64,7 +66,7 @@ describe('scanLine', () => {
 
     const account = await D.accountState();
     expect(account.state).toBe(state);
-    expect(V.scanLine(account)).toBe(line);
+    expect(V.scanLine(account)).toBe(line + MINUTE);
     await globalThis.SBW.syncCapture('capture_1');
     expect(post).toHaveBeenCalledTimes(sends ? 1 : 0);
     if (!sends) {
@@ -82,9 +84,54 @@ describe('scanLine', () => {
     expect(data.capture_1.sync.status).toBe('pending');
   });
 
+  // The sentence about the minute, against the shipped code: within it the
+  // earlier analysis stays, is what is sent if anything is, and past it the
+  // new one is stored.
+  it.each([
+    ['no_key', {}, '', false],
+    ['connected', { sbwKeyStatus: 'valid' }, 'sbw_k', true],
+    ['invalid', { sbwKeyStatus: 'invalid' }, 'sbw_k', true],
+    ['collection_off', { sbwKeyStatus: 'valid', dataCollection: false }, 'sbw_k', false],
+  ])('%s: a scan within a minute of the last saved one is not saved', async (state, local, apiKey, sends) => {
+    const data = { ...local };
+    vi.stubGlobal('chrome', {
+      storage: {
+        local: {
+          get: async (k) => (k === null ? { ...data } : Object.fromEntries([].concat(k).filter((n) => n in data).map((n) => [n, data[n]]))),
+          set: async (o) => Object.assign(data, o)
+        },
+        sync: { get: (d, cb) => cb({ ...d, apiKey }) }
+      },
+      runtime: { getManifest: () => ({ version: '1' }) }
+    });
+    const post = vi.fn(async () => ({ ok: true, status: 201, headers: new Headers(), json: async () => ({ id: 'c' }) }));
+    vi.stubGlobal('fetch', post);
+    const start = 1_800_000_000_000;
+    const now = vi.spyOn(Date, 'now');
+    const scan = async (seconds, url, title) => {
+      now.mockReturnValue(start + seconds * 1000);
+      await globalThis.SBW.syncCapture(await globalThis.SBW.autoSaveLocal({ url, title }));
+    };
+    const kept = () => Object.keys(data).filter((k) => k.startsWith('capture_')).map((k) => data[k].title);
+    try {
+      expect((await D.accountState()).state).toBe(state);
+      await scan(0, 'https://a.com/', 'first');
+      await scan(59, 'https://a.com/', 'second');
+      await scan(59, 'https://a.com/other', 'another page');
+      expect(kept()).toEqual(['first', 'another page']);
+      // A minute from the last saved one, though not from the last scan.
+      await scan(60, 'https://a.com/', 'third');
+      expect(kept()).toEqual(['first', 'another page', 'third']);
+      expect(post.mock.calls.map(([, o]) => JSON.parse(o.body).title))
+        .toEqual(sends ? ['first', 'first', 'another page', 'third'] : []);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('claims neither when the account could not be read', () => {
-    expect(V.scanLine({ state: 'unknown' })).toBe(NOT_KNOWN);
-    expect(V.scanLine(undefined)).toBe(NOT_KNOWN);
+    expect(V.scanLine({ state: 'unknown' })).toBe(NOT_KNOWN + MINUTE);
+    expect(V.scanLine(undefined)).toBe(NOT_KNOWN + MINUTE);
   });
 });
 
