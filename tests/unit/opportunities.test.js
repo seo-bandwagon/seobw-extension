@@ -68,7 +68,7 @@ describe('saving a page', () => {
     expect(got.created).toBe(true);
     expect(got.entry).toEqual({
       id: expect.any(String),
-      url: URL_A,
+      url: 'https://Dir.Example/listing#reviews',
       title: 'A listing',
       host: 'dir.example',
       kinds: ['competitor', 'reference'],
@@ -107,12 +107,23 @@ describe('saving a page', () => {
     expect(O.upsert(full, input(), 1)).toEqual({ error: 'full' });
   });
 
+  it('keeps the address as the tab reported it, trimmed', () =>
+    expect(O.upsert([], input({ url: '  https://App.example/#/a  ' }), 1).entry)
+      .toMatchObject({ url: 'https://App.example/#/a', host: 'app.example' }));
+
+  it('keeps one entry across fragments, at the address saved last', () => {
+    const first = O.upsert([], input({ url: URL_A + '#/a' }), 1);
+    const next = O.upsert(first.list, input({ url: URL_A + '#/b' }), 2);
+    expect(next.list).toEqual([next.entry]);
+    expect(next.entry).toMatchObject({ id: first.entry.id, url: URL_A + '#/b' });
+  });
+
   it('updates the same address with or without a fragment, keeping id and savedAt', () => {
     const first = O.upsert([], input({ url: URL_A + '#one', note: 'old' }), 1000);
     const next = O.upsert(first.list, input({ title: 'Renamed', kinds: ['prospect'], note: 'new' }), 2000);
     expect(next.created).toBe(false);
     expect(next.list).toEqual([next.entry]);
-    expect(next.entry).toEqual(Object.assign({}, first.entry, { title: 'Renamed', kinds: ['prospect'], note: 'new', updatedAt: 2000 }));
+    expect(next.entry).toEqual(Object.assign({}, first.entry, { url: URL_A, title: 'Renamed', kinds: ['prospect'], note: 'new', updatedAt: 2000 }));
     expect(next.entry.savedAt).toBe(1000);
   });
 
@@ -194,11 +205,13 @@ describe('rows for a CSV', () => {
 
   it('gives only the header for an empty list', () => expect(O.csvRows([])).toHaveLength(1));
 
-  it('leaves blank what a stored entry is missing', () => {
-    const bare = [{ id: 'a', url: URL_A }];
-    expect(O.csvRows(bare)[1]).toEqual(['', URL_A, '', '', '', '']);
-    expect(O.byKind(bare, 'citation')).toEqual([]);
+  it('leaves blank what an entry is missing', () => {
+    const bare = [{ id: 'a', url: URL_A, kinds: ['citation'] }];
+    expect(O.csvRows(bare)[1]).toEqual(['', URL_A, '', 'Citation opportunity', '', '']);
   });
+
+  it.each([NaN, Infinity, 9e15, '1000', null])('leaves Saved blank for a time of %s', (savedAt) =>
+    expect(O.csvRows([{ id: 'a', url: URL_A, kinds: ['citation'], savedAt }])[1][5]).toBe(''));
 });
 
 describe('storage', () => {
@@ -216,15 +229,28 @@ describe('storage', () => {
       expect(await O.load()).toEqual([]);
     });
 
-  it('drops entries without a string id and address', async () => {
-    const good = { id: 'a', url: URL_A };
-    stubStorage({ sbwOpportunities: [null, 'x', [], { url: URL_A }, { id: 'b' }, { id: 3, url: URL_A }, good] });
+  it('drops entries without a string id, a string address and a known kind', async () => {
+    const good = { id: 'a', url: URL_A, kinds: ['citation'] };
+    const k = good.kinds;
+    stubStorage({ sbwOpportunities: [
+      null, 'x', [], { url: URL_A, kinds: k }, { id: 'b', kinds: k }, { id: 3, url: URL_A, kinds: k },
+      { id: 'c', url: URL_A }, { id: 'd', url: URL_A, kinds: 'citation' }, { id: 'e', url: URL_A, kinds: ['nonsense'] },
+      good
+    ] });
     expect(await O.load()).toEqual([good]);
   });
 
-  it('loads an empty list when storage cannot be read', async () => {
-    vi.stubGlobal('chrome', { storage: { local: { get: vi.fn(async () => { throw new Error('gone'); }) } } });
-    await expect(O.load()).resolves.toEqual([]);
+  it('keeps only the known kinds of a stored entry', async () => {
+    stubStorage({ sbwOpportunities: [{ id: 'a', url: URL_A, kinds: ['reference', 'nonsense', 'competitor'] }] });
+    expect((await O.load())[0].kinds).toEqual(['competitor', 'reference']);
+  });
+
+  it.each([
+    ['rejects', vi.fn(async () => { throw new Error('gone'); })],
+    ['throws', vi.fn(() => { throw new Error('gone'); })]
+  ])('loads null, not an empty list, when the read %s', async (_name, get) => {
+    vi.stubGlobal('chrome', { storage: { local: { get } } });
+    await expect(O.load()).resolves.toBeNull();
   });
 
   it('save answers false when storage refuses', async () => {

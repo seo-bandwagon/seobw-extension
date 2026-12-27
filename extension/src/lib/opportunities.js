@@ -5,7 +5,7 @@
 // note. Entries stay in this browser (chrome.storage.local,
 // `sbwOpportunities`), and an entry is all that is kept about the page: its
 // address, title and host, the kinds, the note, the working site and two
-// times.
+// times. The address is kept as the tab reported it.
 //
 // There is one entry per (address without its fragment, working site); no
 // site is a bucket of its own. Every function but load and save is pure and
@@ -61,21 +61,21 @@
    * only; nothing is removed to make room.
    */
   function upsert(list, input, now) {
-    const url = keyOf(input.url);
-    if (!url) return { error: 'bad_url' };
+    const key = keyOf(input.url);
+    if (!key) return { error: 'bad_url' };
     const kinds = KINDS.map((k) => k.id).filter((id) => (input.kinds || []).includes(id));
     if (!kinds.length) return { error: 'no_kind' };
     const note = String(input.note || '');
     if (note.length > NOTE_MAX) return { error: 'note_too_long' };
     const site = input.site || null;
-    const old = find(list, url, site);
+    const old = find(list, key, site);
     if (!old && list.length >= MAX) return { error: 'full' };
 
     const entry = {
       id: old ? old.id : crypto.randomUUID(),
-      url,
+      url: String(input.url).trim(),
       title: String(input.title || '').trim().slice(0, TITLE_MAX),
-      host: new URL(url).hostname,
+      host: new URL(key).hostname,
       kinds,
       note,
       site,
@@ -99,12 +99,17 @@
   }
 
   function byKind(list, kind) {
-    return list.filter((e) => (e.kinds || []).includes(kind));
+    return list.filter((e) => e.kinds.includes(kind));
   }
 
   /** The kind to tick to start with, from the kind of page (lib/page-kind.js). */
   function suggest(pageKind) {
     return pageKind === 'directory' ? 'citation' : null;
+  }
+
+  function isoTime(time) {
+    const date = new Date(typeof time === 'number' ? time : NaN);
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString();
   }
 
   /** A header row, then one row of plain strings per entry. Not yet escaped. */
@@ -113,24 +118,35 @@
       e.site || '',
       e.url,
       e.title || '',
-      KINDS.filter((k) => (e.kinds || []).includes(k.id)).map((k) => k.label).join('; '),
+      KINDS.filter((k) => e.kinds.includes(k.id)).map((k) => k.label).join('; '),
       e.note || '',
-      Number.isFinite(e.savedAt) ? new Date(e.savedAt).toISOString() : ''
+      isoTime(e.savedAt)
     ]);
     return [['Site', 'Address', 'Title', 'Kinds', 'Note', 'Saved']].concat(rows);
   }
 
-  function isEntry(e) {
-    return !!e && typeof e === 'object' && typeof e.id === 'string' && typeof e.url === 'string';
+  /**
+   * A stored value as a list of one entry with only known kinds, or of none
+   * when it is not an entry or no known kind is left.
+   */
+  function readEntry(e) {
+    if (!e || typeof e.id !== 'string' || typeof e.url !== 'string' || !Array.isArray(e.kinds)) return [];
+    const kinds = KINDS.map((k) => k.id).filter((id) => e.kinds.includes(id));
+    return kinds.length ? [Object.assign({}, e, { kinds })] : [];
   }
 
+  /**
+   * The stored entries; [] when nothing is stored or it is not a list; null
+   * when storage could not be read. On null, show an error and do not save: a
+   * list built from nothing would replace every stored entry.
+   */
   async function load() {
     try {
       const got = await chrome.storage.local.get(STORAGE_KEY);
       const stored = got && got[STORAGE_KEY];
-      return Array.isArray(stored) ? stored.filter(isEntry) : [];
+      return Array.isArray(stored) ? stored.flatMap(readEntry) : [];
     } catch (e) {
-      return [];
+      return null;
     }
   }
 
