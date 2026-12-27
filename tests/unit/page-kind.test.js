@@ -1,0 +1,127 @@
+// src/lib/page-kind.js: what kind of page a tab's address is, and which tab
+// of the one side panel that kind belongs to.
+import { describe, it, expect, vi } from 'vitest';
+
+await import('../../extension/src/lib/page-kind.js');
+const K = globalThis.SBWPageKind;
+
+const deps = {
+  isOwn: (h) => h === 'acme.com' || h.endsWith('.acme.com'),
+  isDirectory: (u) => /yelp\.com|bing\.com|acme\.com/.test(u)
+};
+const k = (u) => K.kindOf(u, deps);
+
+const HOSTS = [
+  'www.google.com', 'www.google.co.uk', 'www.google.ca', 'www.google.com.au',
+  'www.google.de', 'www.google.fr', 'www.google.es', 'www.google.it',
+  'www.google.nl', 'www.google.co.in', 'www.google.com.br', 'www.google.com.mx',
+  'www.google.co.jp', 'www.google.pl', 'www.google.se', 'www.google.no',
+  'www.google.dk', 'www.google.fi', 'www.google.be', 'www.google.at',
+  'www.google.ch', 'www.google.ie', 'www.google.co.nz', 'www.google.co.za',
+  'www.google.pt', 'www.google.com.tr', 'www.google.com.sg', 'www.google.com.ph',
+  'www.google.com.ar', 'www.google.co.id'
+];
+
+const ADDRESSES = [
+  ...HOSTS.map((h) => `https://${h}/search?q=plumber`),
+  'http://www.google.com/search',
+  'HTTPS://WWW.GOOGLE.COM/search?q=x',
+  'https://www.google.com:443/search?q=x#top',
+  'https://www.google.com/',
+  'https://www.google.com/search/',
+  'https://www.google.com/Search?q=x',
+  'https://www.google.com/maps',
+  'https://google.com/search?q=x',
+  'https://news.google.com/search?q=x',
+  'https://www.google.com.evil.test/search?q=x',
+  'https://example.org/search?q=x',
+  'ftp://www.google.com/search?q=x',
+  'chrome://extensions',
+  'chrome-extension://abc/src/panel/panel.html',
+  'about:blank',
+  'file:///a.pdf',
+  'data:text/html,hi',
+  'www.google.com/search?q=x',
+  'http://',
+  'https://[bad',
+  'http:example.com',
+  ' https://example.org/',
+  'not a url',
+  '',
+  undefined,
+  null
+];
+
+describe('kindOf', () => {
+  it('tests google before anything else', () => {
+    const d = { isOwn: () => true, isDirectory: () => true };
+    expect(K.kindOf('https://www.google.com/search?q=x', d)).toBe('google');
+  });
+
+  it('a Google page that is not results is other', () => expect(k('https://www.google.com/maps')).toBe('other'));
+
+  it('non-web and empty addresses are none', () => {
+    for (const u of ['chrome://extensions', 'about:blank', '', undefined, 'file:///a.pdf']) expect(k(u)).toBe('none');
+  });
+
+  it('own wins over directory', () => expect(k('https://www.acme.com/x')).toBe('own'));
+
+  it('a directory is a directory', () => expect(k('https://www.yelp.com/biz/acme')).toBe('directory'));
+
+  it('a Bing search is other, not a directory', () => expect(k('https://www.bing.com/search?q=x')).toBe('other'));
+
+  it('anything else is other', () => expect(k('https://example.org/')).toBe('other'));
+
+  it('asks isOwn about the lowercased host', () => {
+    const isOwn = vi.fn(() => false);
+    K.kindOf('https://WWW.Example.ORG:8080/A', { isOwn, isDirectory: () => false });
+    expect(isOwn).toHaveBeenCalledWith('www.example.org');
+  });
+
+  it('never throws, whatever the address or the deps', () => {
+    const broken = () => { throw new Error('no'); };
+    for (const u of [...ADDRESSES, 42, {}, { toString: broken }, Symbol('u')]) {
+      expect(() => K.kindOf(u, deps)).not.toThrow();
+      expect(() => K.kindOf(u)).not.toThrow();
+    }
+    expect(K.kindOf('https://example.org/', { isOwn: broken, isDirectory: broken })).toBe('other');
+    expect(K.kindOf({ toString: broken }, deps)).toBe('none');
+  });
+});
+
+describe('agreement with sbw-data', () => {
+  it('agrees with sbw-data on every address', async () => {
+    const d = await import('../../extension/src/lib/sbw-data.js');
+    expect(ADDRESSES.length).toBeGreaterThanOrEqual(12);
+    for (const u of ADDRESSES) {
+      expect([u, K.isGoogleSerp(u)]).toEqual([u, d.isGoogleSerpUrl(u)]);
+      expect([u, K.isWeb(u) && !K.isGoogleSerp(u)]).toEqual([u, d.isAnalyzable(u)]);
+    }
+  });
+});
+
+describe('labels and tabs', () => {
+  it('names every kind and the tab it belongs to', () => {
+    expect(K.LABELS).toEqual({
+      google: 'Google results',
+      none: 'Nothing to read here',
+      own: 'Your site',
+      directory: 'Directory',
+      other: 'Other site'
+    });
+    expect(K.KIND_TAB).toEqual({ google: 'search', own: 'page', directory: 'local', other: 'page', none: null });
+  });
+
+  it('moves to the kind\'s tab only when the kind changes', () => {
+    const tabs = ['page', 'local', 'work'];
+    expect(K.nextTab({ prevKind: 'other', kind: 'directory', current: 'page', tabs })).toBe('local');
+    expect(K.nextTab({ prevKind: 'directory', kind: 'directory', current: 'work', tabs })).toBe('work');
+    expect(K.nextTab({ prevKind: 'other', kind: 'google', current: 'work', tabs })).toBe('page'); // no search tab yet
+    expect(K.nextTab({ prevKind: 'own', kind: 'none', current: 'local', tabs })).toBe('local');
+  });
+
+  it('takes the search tab once there is one', () => {
+    const tabs = ['page', 'search', 'local', 'work'];
+    expect(K.nextTab({ prevKind: 'other', kind: 'google', current: 'work', tabs })).toBe('search');
+  });
+});
