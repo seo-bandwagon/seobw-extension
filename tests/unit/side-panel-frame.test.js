@@ -67,7 +67,11 @@ async function open({ sitesAnswer = null, url = 'https://other.example/a', local
   io.key = key;
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('no network in this test'); }));
 
-  document.body.innerHTML = html.match(/<body[^>]*>([\s\S]*)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/g, '');
+  // The page's markup without its script elements, taken out by the parser
+  // and not by a pattern: the scripts are run below, by hand.
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  page.querySelectorAll('script').forEach((el) => el.remove());
+  document.body.innerHTML = page.body.innerHTML;
   for (const s of scripts.filter((x) => !x.module)) {
     const src = fs.readFileSync(path.resolve(DIR, s.src), 'utf8');
     // A classic script's functions are globals; the page's own `let`s are not
