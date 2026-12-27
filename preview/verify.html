@@ -295,30 +295,10 @@ const CASES = [
     no: ['.pg-list', '#spNav'],
     text: ['Working on', 'Viewing', 'northsidedental.com/austin/family-dentistry', 'Your site', "Scanning saves this page's analysis to your account."] },
   { q: 'sidepanel.html?state=domain-history',
-    need: ['.pg-list li', '.pg-dot'], no: ['.pg-scan'], text: ['of 14 passed'] },
+    need: ['.pg-list li', '.pg-dot'], no: ['.pg-scan'], text: ['15 of 18 passed'] },
   { q: 'sidepanel.html?state=serp-page',
     need: ['#spTab-page[aria-selected="true"]'], no: ['.pg-scan', '.pg-list'],
     text: ['Google results', 'Google results pages are not analyzed'] },
-  // The themed page-checks panel (src/panel/). Its checks are computed in the
-  // page from the same analyzer fixture the popup renders, so they must be
-  // present with no account at all; the account line is the only part that
-  // changes with the key.
-  { q: 'panel.html',
-    need: ['.pn-list li', '.pn-dot', '#pnTools a', '#pnChecksHead',
-           // The fixture tab is a Yelp business page, one of the curated
-           // citation directories, so that section unhides itself.
-           '#pnDirSection:not([hidden])',
-           // A key is present in this state, so no "open settings" prompt.
-           '#pnOptions[hidden]'],
-    text: ['of 14 passed', 'Title', 'yelp.com', 'Yelp', 'Connected'] },
-  { q: 'panel.html?state=signed-out',
-    need: ['.pn-list li', '#pnOptions:not([hidden])'],
-    text: ['Signed out'] },
-  { q: 'panel.html?state=key-invalid',
-    need: ['.pn-list li', '#pnOptions:not([hidden])'],
-    text: ['rejected'] },
-  { q: 'panel.html?theme=light',
-    need: ['html[data-theme="light"]', '#pnAppearance button[data-mode="light"][aria-pressed="true"]'] },
   { q: 'options.html?theme=light',
     need: ['html[data-theme="light"]', '#optAppearance button[data-mode="light"][aria-pressed="true"]',
            // Both theme items are published, so the links unhide and carry the
@@ -454,7 +434,6 @@ async function checkReleaseVersion() {
 (async () => {
   await checkShellDrift('../extension/src/popup/popup.html', 'popup.html', 'popup');
   await checkShellDrift('../extension/src/sidepanel/sidepanel.html', 'sidepanel.html', 'sidepanel');
-  await checkShellDrift('../extension/src/panel/panel.html', 'panel.html', 'panel');
   await checkReleaseVersion();
   for (const c of CASES) await run(c);
   lines.push('', failures ? `${failures} FAILING` : 'ALL PASS');

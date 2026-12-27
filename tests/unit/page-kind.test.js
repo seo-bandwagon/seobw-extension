@@ -40,7 +40,7 @@ const ADDRESSES = [
   'https://example.org/search?q=x',
   'ftp://www.google.com/search?q=x',
   'chrome://extensions',
-  'chrome-extension://abc/src/panel/panel.html',
+  'chrome-extension://abc/src/sidepanel/sidepanel.html',
   'about:blank',
   'file:///a.pdf',
   'data:text/html,hi',

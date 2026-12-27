@@ -794,7 +794,19 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.23.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.24.0 (release notes, ≤ 10 lines)
+
+```
+- One side panel that follows your tab: the page's checks, your citations,
+  and your saved work, under three tabs. Open it from the popup.
+- It shows the site you are working on beside the page you are viewing, and
+  changes that site only when you click.
+- Save opportunity: keep any page with its kind (competitor, link-building
+  target, citation and more) and a note. The list stays in your browser and
+  exports as CSV.
+```
+
+### What's new in 1.23.0
 
 ```
 - Add to rank tracker: one click on a query in Search Console, or a keyword

@@ -48,12 +48,10 @@ describe('openPanel', () => {
 
 describe('the pages', () => {
   const read = (p) => fs.readFileSync(p, 'utf8');
-  it('the pages that open the panel load it before their own code', () => {
-    for (const [page, own] of [['extension/src/panel/panel.html', 'panel.js'], ['extension/src/popup/popup.html', 'popup.js']]) {
-      const html = read(page);
-      expect(html.indexOf('src="../lib/panels.js"'), page).toBeGreaterThan(-1);
-      expect(html.indexOf('src="../lib/panels.js"'), page).toBeLessThan(html.indexOf(`src="${own}"`));
-    }
+  it('the popup, the one page that opens the panel, loads it before its own code', () => {
+    const html = read('extension/src/popup/popup.html');
+    expect(html.indexOf('src="../lib/panels.js"')).toBeGreaterThan(-1);
+    expect(html.indexOf('src="../lib/panels.js"')).toBeLessThan(html.indexOf('src="popup.js"'));
   });
 
   it('nothing else calls sidePanel.open or setOptions (comments name them as "open()")', () => {
@@ -78,9 +76,30 @@ describe('the pages', () => {
   it("the popup's Open side panel button opens it first thing in the click, with the tab it holds", () => {
     const popup = read('extension/src/popup/popup.js');
     const handler = /openBtn\.addEventListener\('click', \(\) => \{([\s\S]*?)\n  \}\);/.exec(popup)[1];
-    expect(handler.trim()).toBe('SBWPanels.openPanel(currentTab && currentTab.id);');
+    expect(handler.trim()).toMatch(/^SBWPanels\.openPanel\(currentTab && currentTab\.id\)/);
+    expect(handler).not.toContain('await');
     expect(popup).toMatch(/if \(!chrome\.sidePanel\) openBtn\.hidden = true;/);
     // At the file's top level: once at startup, not on each render.
     expect(popup).toMatch(/\nif \(openBtn\) \{/);
+  });
+
+  it("the popup's button logs a panel that did not open, and only that", async () => {
+    const popup = read('extension/src/popup/popup.js');
+    const block = /\nconst openBtn = [\s\S]*?\nif \(openBtn\) \{[\s\S]*?\n\}/.exec(popup)[0];
+    const click = async (answer) => {
+      let handler;
+      const button = { addEventListener: (_name, fn) => { handler = fn; } };
+      const warn = vi.fn();
+      const openPanel = vi.fn(() => answer);
+      new Function('document', 'chrome', 'currentTab', 'SBWPanels', 'console', block)(
+        { getElementById: () => button }, { sidePanel: {} }, { id: 4 }, { openPanel }, { warn });
+      handler();
+      expect(openPanel).toHaveBeenCalledWith(4); // in the click's own task
+      await new Promise((r) => setTimeout(r, 0));
+      return warn.mock.calls.length;
+    };
+    expect(await click(Promise.resolve(true))).toBe(0);
+    expect(await click(Promise.resolve(false))).toBe(1);
+    expect(await click(Promise.reject(new Error('no')))).toBe(1);
   });
 });

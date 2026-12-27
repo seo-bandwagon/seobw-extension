@@ -113,7 +113,7 @@ describe('the build', () => {
 
 // A page or the worker that reads SBWBrowser must load browser.js before it.
 describe('every reader loads browser.js first', () => {
-  const pages = ['src/popup/popup.html', 'src/options/options.html', 'src/panel/panel.html',
+  const pages = ['src/popup/popup.html', 'src/options/options.html',
     'src/sidepanel/sidepanel.html', 'src/access/access.html', 'src/newtab/newtab.html',
     'src/history/history.html', 'src/offscreen/offscreen.html'];
 

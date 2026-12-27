@@ -57,7 +57,7 @@ describe.each(OPTIONS)('%s (%s): the Report a problem section', (file, _what, li
 });
 
 describe('the recorder is loaded where the extension runs', () => {
-  const PAGES = ['popup/popup.html', 'panel/panel.html', 'sidepanel/sidepanel.html', 'options/options.html', 'newtab/newtab.html', 'history/history.html', 'your-data/your-data.html'];
+  const PAGES = ['popup/popup.html', 'sidepanel/sidepanel.html', 'options/options.html', 'newtab/newtab.html', 'history/history.html', 'your-data/your-data.html'];
 
   it.each(PAGES)('%s loads it right after browser.js, before anything that could fail', (page) => {
     const list = scripts(read(`extension/src/${page}`));

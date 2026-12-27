@@ -5,9 +5,9 @@
 //
 // Scope (deliberately narrow — see task-8-brief.md section A): every local
 // path referenced by the packaged manifest.json itself, plus every local
-// <script src>/<link href> in the seven HTML entry points (popup, options,
-// history, sidepanel, panel, access, connect), plus the relative `import ... from`
-// graph of any ES module those pages load (panel.js imports theme-sync.js).
+// <script src>/<link href> in the six HTML entry points (popup, options,
+// history, sidepanel, access, connect), plus the relative `import ... from`
+// graph of any ES module those pages load (frame.js imports theme-sync.js).
 // This does NOT walk chrome.scripting.executeScript file lists inside
 // service-worker.js/popup.js (e.g. lib/content-analysis.js,
 // lib/dom-extraction.js, src/content/analyzer.js) — those are a separate,
@@ -43,7 +43,6 @@ const HTML_ENTRY_POINTS = [
   'src/options/options.html',
   'src/history/history.html',
   'src/sidepanel/sidepanel.html',
-  'src/panel/panel.html',
   'src/access/access.html',
   'src/connect/connect.html'
 ];

@@ -628,8 +628,8 @@ window.chrome = {
       },
       set(items, cb) { if (cb) cb(); }
     },
-    // Real Chrome always provides this; src/panel/panel.js repaints its
-    // account line from it when the options page changes a key.
+    // Real Chrome always provides this; the side panel (frame.js) repaints
+    // from it when the options page changes a key.
     onChanged: { addListener() {} }
   },
   tabs: {
@@ -680,11 +680,7 @@ window.chrome = {
     // would eventually fire webNavigation.onCompleted and re-fetch the
     // chain, but nothing in this offline harness ever navigates, so this is
     // a no-op the click handler's own status message covers for.
-    reload(tabId, cb) { if (cb) cb(); },
-    // src/panel/panel.js re-paints on a tab switch or a finished reload.
-    // Nothing in this offline harness navigates, so these never fire.
-    onActivated: { addListener() {} },
-    onUpdated: { addListener() {} }
+    reload(tabId, cb) { if (cb) cb(); }
   },
   scripting: { executeScript: () => Promise.resolve([]) },
   sidePanel: { open() {}, setPanelBehavior() {}, setOptions() { return Promise.resolve(); } },

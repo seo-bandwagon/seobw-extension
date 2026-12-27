@@ -122,7 +122,7 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ['page', 'selection']
     });
     // 1.13.8: built from the one list (SBWToolLinks.TOOLS), the same as the
-    // popup's TOOLS row and the page-checks panel.
+    // popup's TOOLS row and the side panel's PAGE tab.
     SBWToolLinks.TOOLS.forEach((tool) => {
       createMenuItem({
         id: SBWToolLinks.menuId(tool),

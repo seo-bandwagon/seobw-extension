@@ -73,7 +73,7 @@
     {
       id: 'opportunities',
       title: 'Saved opportunities',
-      text: 'When you click Save opportunity in the side panel, the page’s web address, its title and host, the kinds you tick, your note, the site you are working on and the time are kept in this browser only, up to 1,000 pages. Pages you only visit are not kept. In the side panel under Work, Delete removes one and Export CSV saves a site’s list to a file; removing the extension removes them all.'
+      text: 'When you click Save opportunity in the side panel, the page’s web address, its title and host, the kinds you tick, your note, the site you are working on and the time are kept in this browser only, up to 1,000 pages. Pages you only visit are not kept. In the side panel under Work, Delete removes one and Export CSV saves the list shown to a file; removing the extension removes them all.'
     },
     {
       id: 'errors',

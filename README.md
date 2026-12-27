@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.23.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.24.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -13,7 +13,9 @@ Instant on-page SEO analysis, local-SEO citation checks, and link-building revie
 - **Rendering** — compares the page's raw (unrendered) HTML against what your browser actually rendered, and a "View as" switcher for testing server-side rendering and cloaking under a different user-agent.
 - **Structured Data** — extracts JSON-LD, Microdata, and RDFa, validates required/recommended properties per type, and shows which Google rich results an item is eligible for.
 - **Citations** — detects 40 curated local-SEO directories on the current page, extracts the page's NAP (JSON-LD → microdata → heuristic) and scores it against your business record, captures a proof screenshot (the full page by default, or just the visible area), and files the citation to your account in one click.
-- **Link Building** — side panel view of your outlets (qualified prospects), pitches (draft/approved), and results (placements, funnel, spend), plus "Add current tab as outlet."
+- **Side panel** (1.24.0) — one panel that follows the tab: the page's checks (PAGE), the citations of the site you work on (LOCAL), and your saved opportunities, audits and link building (WORK).
+- **Save opportunity** (1.24.0) — keeps the page you are on, with its kinds and a note, in this browser; exports as CSV.
+- **Link Building** — in the side panel under WORK, for an account with link building records: your outlets (qualified prospects), pitches (draft/approved), and results (placements, funnel, spend), plus "Add current tab as outlet."
 - **SERP overlay** — on Google's own results pages, keyword data for the search (monthly searches, difficulty, CPC, competition and trend, with volumes for its related searches and People also ask, and "Add to my keywords" for the rank tracker), a stats bar under each organic result, one-click results/PAA export, **Save results** (from 1.16.0, in place of 1.15.0's one-site rank reading: the whole results page you opened, or the pages you added, saved to your free account on a click), and a location simulator for seeing what searchers in another metro are shown.
 - **Search Console helpers** — row-level "open in Google Search", "copy query" and "add to rank tracker" (1.22.0) actions, ready-made regex query filters (1.21.0) and compare-mode percent-change badges on Search Console's own Performance report.
 - **Rank tracker helper** (1.17.0) — opens a keyword from seobandwagon.com's rank tracker in a private window, which the website can't do itself.
@@ -68,19 +70,29 @@ of a stored choice — it removes the key rather than writing "auto". The last
 mode is mirrored into the page's own `localStorage` so the first paint is right
 before storage answers.
 
-The **page-checks panel** (`src/panel/`) is a second side panel: the current
-page's checks, the tools row, the citation-directory note and the account line,
-opened from the "Page checks" link in the existing panel's footer and swapped
-back from its own. Both panels ship; `chrome.sidePanel.setOptions` switches the
-path for that tab only, so `side_panel.default_path` in the manifest is
-untouched. Everything it shows comes through `src/lib/sbw-data.js`, the one
-bridge from a themed surface to the product — see `docs/API-INVENTORY.md`.
-From 1.7.9 it reads a page only when you ask: opening the panel scans the tab
-it opens on, and after that a tab switch or a page load shows a result
-already taken for that page or waits for **Scan this page**. It can read a
-tab after you've clicked the toolbar icon there; for other tabs it offers
-"Allow access to analyze other tabs", Chrome's prompt for the optional
-access to all sites.
+The **side panel** (`src/sidepanel/`) is one panel that follows the tab in
+front. The popup's "Open side panel" opens it. Its top names two things apart:
+**Working on**, a site you chose, which only a click changes, and **Viewing**,
+the page in the tab. Below are three tabs (`frame.js` owns the header, the tab
+bar and the tab it follows; each tab is a module):
+
+- **PAGE** (`tab-page.js`): the page's checks and the tools row. It works
+  signed out and reads a page only when you click **Scan this page**. It can
+  read a tab after you've clicked the toolbar icon there; for other tabs it
+  offers "Allow access to analyze other tabs", Chrome's prompt for the optional
+  access to all sites.
+- **LOCAL** (`tab-local.js`): the citations and campaigns of the business
+  location that belongs to the site you work on. With several locations it
+  asks which one first, and remembers it.
+- **WORK** (`tab-work.js`): the opportunities you saved, your recent audits
+  and, once your account has link building records, Link Building.
+
+**Save opportunity**, under every tab, keeps the page you are on with one or
+more kinds (competitor, link-building target, citation opportunity and four
+more) and a note. The list stays in this browser and exports as CSV.
+What the panel shows comes through `src/lib/sbw-data.js`, the bridge from a
+themed surface to the product (see `docs/API-INVENTORY.md`), and, for LOCAL
+and LINKS, `src/lib/api.js`.
 
 The **new tab page** (`src/newtab/`, 1.9.0, `chrome_url_overrides.newtab`)
 replaces Chrome's new tab: the recent audits with each page's change in score,
@@ -119,7 +131,7 @@ are bundled in `src/styles/fonts/` because MV3 blocks remote `font-src`.
 | `storage` | Save captures locally, cache API responses, and store your API key/settings |
 | `contextMenus` | The right-click "Analyze this page" / "Analyze linked page" / "Count words & characters" entries, plus the "SEO Bandwagon tools" submenu (see "Tools" below) |
 | `scripting` | Inject the page-analysis script into the active tab on demand |
-| `sidePanel` | The Link Building and Citations side panel |
+| `sidePanel` | The side panel: page checks, citations, saved opportunities and link building |
 | `tabs` | Read the active tab's URL to open dashboard links in new tabs, **and** — via `chrome.tabs.onUpdated` in the background service worker — read every tab's URL as it finishes loading to match it against a bundled list of citation directories and paint the "DIR" toolbar badge. That match is local hostname comparison only; the URL is never sent anywhere for it |
 | `alarms` | The 15-minute background retry drainer for captures that failed to sync |
 | `webRequest` | Observes top-level navigations in every tab (a fixed listener filter, `types: ['main_frame']`) — not just the one you're looking at — buffering the last 25 redirect/status/response-header events per tab in `chrome.storage.session`; only the buffer for the tab you currently have the popup open on is ever read, by the Indexability panel. Cleared when that tab closes, the browser restarts, or the optional permission below is revoked. Fires on nothing without `<all_urls>` below, and never reads a response body From 1.15.1 it also notes the redirect hops of the extension's own link checks, only to tell when one led to a Google search address (shown as "Can't check"); still observe-only |
@@ -727,7 +739,9 @@ extension/               # the only folder that ships (load unpacked from here; 
                              # + structured-data.js (Structured Data section — item/problem list, "Eligible
                              # for", CSV export, and the footer's About & credits panel)
                              # + tools.js (TOOLS row under the header) + review.js (the review-prompt strip)
-    sidepanel/              # Side panel: Citations mode + Link Building mode
+    sidepanel/              # The one side panel: frame.js (header, tab bar, the tab it follows),
+                             # tab-page.js (PAGE), tab-local.js (LOCAL), tab-work.js (WORK),
+                             # save-opportunity.js, and sidepanel.js (the citations and link building views)
     styles/                 # popup.css (shared across popup/side panel/history/options)
     icons/
 tests/ preview/ docs/ scripts/   # not shipped
@@ -762,6 +776,7 @@ Three layers of automated test cover this extension, plus a manual dev harness:
 | E2E Collect pages | Playwright + real Chromium, offline; loads `extension/`, answers `www.google.com/search` from the saved pages in `tests/fixtures`, blocks every other request, and clicks the results overlay through Add page 1, Next, Add page 2 (twice), Add page 4 and Export collected CSV. No network, no secrets | `tests/e2e/serp-collect.spec.mjs` | Every PR + push |
 | E2E Analyze on Google | Playwright + real Chromium, offline; result pages from a local server, a results page in Google's markup linking to them: Analyze's checks read in the offscreen document, no tab opened, no cookie sent, robots.txt read once a site, a hidden result never fetched, Analyze top 10 filling the table. `SBW_SCREENSHOTS=<dir>` saves the row and the table | `tests/e2e/serp-analyze.spec.mjs` | Every PR + push |
 | E2E figures on Google | Playwright + real Chromium, offline; saved Google pages, and `POST /api/v1/serp/metrics` answered from `tests/fixtures/serp-metrics`: signed out sends nothing, the Options button accepts, the figures, plan and allowance show, a second look is answered from the session, then a 403, the allowance reached, the monthly pause and offline, a result hidden behind `/goto`, and the panel moved to the top. `SBW_SCREENSHOTS=<dir>` also saves the four looks | `tests/e2e/serp-figures.spec.mjs` | Every PR + push |
+| E2E Side panel | Playwright + real Chromium, offline; loads `extension/`, the account's answers stubbed: the popup's Open side panel opens the real panel for its tab; the header and tabs stay put at 320 and 360 px; Scan, its result across header changes, tabs and reloads, and where the analysis goes; LOCAL with two locations; Save opportunity to CSV; and that visiting pages stores, captures and injects nothing | `tests/e2e/panels.spec.mjs`, `tests/e2e/side-panel.spec.mjs` | Every PR + push |
 | E2E Report a problem | Playwright + real Chromium, offline; loads `extension/`: a fresh profile has nothing recorded, an uncaught error in the popup, one in the worker and an uncaught promise in the worker are each recorded and scrubbed, Settings shows them without a reload and requests nothing, the click opens the bug form's address with exactly the lines shown (read back through `chrome.tabs`; github.com is never reached), unticked leaves the errors out, Forget empties the list, and About opens Settings at the section | `tests/e2e/report-problem.spec.mjs` | Every PR + push |
 
 CI workflows in `.github/workflows/`. The weekly canary auto-creates a GitHub issue on scheduled failure.

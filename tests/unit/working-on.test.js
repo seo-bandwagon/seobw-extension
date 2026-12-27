@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import W from '../../extension/src/lib/working-on.js';
+import S from '../../extension/src/lib/serp-settings.js';
 
 const list = ['acme.com', 'bolt.io'];
 const state = (site, more) => Object.assign({ site, pinned: false, locations: {} }, more);
@@ -90,6 +91,24 @@ describe('changing the state', () => {
     const s = before();
     expect(W.setLocation(s, 'bolt.io', 'c')).toEqual({ site: 'acme.com', pinned: true, locations: { 'acme.com': 'b', 'bolt.io': 'c' } });
     expect(s).toEqual(before());
+  });
+
+  it('stores a location as text, so what is saved can be loaded', async () => {
+    const s = W.setLocation(state('acme.com'), 'acme.com', 7);
+    expect(s.locations).toEqual({ 'acme.com': '7' });
+    stubStorage();
+    await W.save(s);
+    expect(await W.load()).toEqual(s);
+  });
+});
+
+describe("whose page it is, from the sites offered (page-kind's isOwn)", () => {
+  const own = (host, sites) => S.isOwnSite(host, W.listOf({ typedSites: sites }));
+  it('shop.example.com listed, www.shop.example.com viewed: own', () =>
+    expect(own('www.shop.example.com', ['shop.example.com'])).toBe(true));
+  it('example.com listed does not make notexample.com own', () => {
+    expect(own('notexample.com', ['example.com'])).toBe(false);
+    expect(W.offer(null, 'notexample.com', ['example.com', 'bolt.io'])).toBeNull();
   });
 });
 

@@ -2,7 +2,9 @@
  *
  * Layout only. Every color and face comes from the tokens in
  * ../styles/popup.css, so the page follows Night / Day / Auto with the popup,
- * both side panels and the options page (token map: see ../panel/panel.css).
+ * the side panel and the options page. The design package's own names map onto
+ * those tokens: --text is --ink, --text-muted --paper-50, --text-secondary
+ * --paper-70, --rule --hairline, --surface-raised --surface-2, --on-pink --navy.
  *
  * An extension's new tab replaces Chrome's, so a Neon theme's own wallpaper
  * never shows behind it. This page draws the same art instead: the Neon Night

@@ -158,7 +158,9 @@ const openBtn = document.getElementById('openSidePanel');
 if (openBtn) {
   if (!chrome.sidePanel) openBtn.hidden = true;
   openBtn.addEventListener('click', () => {
-    SBWPanels.openPanel(currentTab && currentTab.id);
+    SBWPanels.openPanel(currentTab && currentTab.id)
+      .then((opened) => { if (!opened) console.warn('[SBW] the side panel did not open'); })
+      .catch((e) => console.warn('[SBW] the side panel did not open', e));
   });
 }
 // "Rate us" opens the store's reviews page, the same URL the one-time review

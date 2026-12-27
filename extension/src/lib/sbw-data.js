@@ -20,7 +20,7 @@
  * page → sbw-data.js → SBW (src/lib/api.js) → seobandwagon.com, and third-party
  * probes go through the service worker. See docs/API-INVENTORY.md.
  *
- * Scope note: this carries what the themed page-checks panel and the new tab
+ * Scope note: this carries what the side panel (src/sidepanel) and the new tab
  * page (src/newtab, owner ruling 2026-10-18, reversing the 2026-09-07 one) use.
  * From the design package's bridge, recentAudits() and topFix() came over for
  * the new tab. analyzeUrl() did not: the new tab's scan box hands the site to
@@ -649,14 +649,6 @@ export function toolRow(pageUrl) {
     .filter((t) => t.url);
 }
 
-/** `{ name, domain }` when the URL is one of the curated citation directories. */
-export async function directoryMatch(url) {
-  try {
-    const res = await chrome.runtime.sendMessage({ action: 'checkDirectory', url });
-    return (res && res.match) || null;
-  } catch { return null; }
-}
-
 /** The real command's shortcut, or null if the user cleared it. */
 export async function shortcutFor(name = 'analyze-current') {
   if (!chrome.commands || !chrome.commands.getAll) return null;
@@ -664,17 +656,4 @@ export async function shortcutFor(name = 'analyze-current') {
     const cmd = (await chrome.commands.getAll()).find((c) => c.name === name);
     return (cmd && cmd.shortcut) || null;
   } catch { return null; }
-}
-
-/* -------------------------------- side panel ------------------------------ */
-
-/**
- * Opens the side panel. SBWPanels.openPanel (src/lib/panels.js, a classic
- * script the page loads before this module) calls sidePanel.open() with no
- * await before it, inside the click. Pass a tab ID already held, never one
- * awaited in the click.
- */
-export function openPanel(tabId) {
-  const P = globalThis.SBWPanels;
-  return P ? P.openPanel(tabId) : Promise.resolve(false);
 }

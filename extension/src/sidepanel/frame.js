@@ -340,6 +340,8 @@ async function readAccount() {
     // Signed out, there is no list yet: connecting starts with loading it.
     listed = failed ? { status: 'failed', error: null } : { status: 'loading' };
   } else {
+    // What follows the account alone (the scan line) does not wait for the lists.
+    repaint();
     // Each repaints as it answers, so a slow one holds nothing up.
     await Promise.all([
       chrome.runtime.sendMessage({ action: 'accountSites' }).then((r) => {

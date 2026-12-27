@@ -412,6 +412,16 @@ describe('an account that cannot be read', () => {
     expect(text('.pg-scan')).toContain('in this browser only.');
   });
 
+  it('the scan line does not wait for the site lists', async () => {
+    const never = new Promise(() => {});
+    const p = await open({ key: KEY, local: VALID, businesses: never, sitesAnswer: never });
+    expect(text('.pg-scan')).toContain('to your account.');
+    p.data.dataCollection = false;
+    p.ev.changed.fire({ dataCollection: { newValue: false } }, 'local');
+    await settle();
+    expect(text('.pg-scan')).toContain('in this browser only.');
+  });
+
   it('says what the account button is', async () => {
     await open({ key: KEY, local: { ...VALID, sbwUser: { data: { email: '"<b>x@y.com' }, at: Date.now() } } });
     expect($('#spUser').getAttribute('aria-label')).toBe('Account: connected as "<b>x@y.com. Open settings.');

@@ -81,7 +81,7 @@
 
   function setLocation(state, site, businessId) {
     const next = copy(state);
-    next.locations[site] = businessId;
+    next.locations[site] = String(businessId); // isState takes text only
     return next;
   }
 

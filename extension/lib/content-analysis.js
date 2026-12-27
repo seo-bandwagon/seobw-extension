@@ -8,8 +8,8 @@
 // Tests import via require('../../lib/content-analysis.js').
 //
 // 1.10.4: this file holds the one list of checks (CHECKS) behind the score,
-// the four sub-scores (src/lib/sub-scores.js), the page-checks panel and the
-// new tab's next fix, with each issue's points and fix text. The pages that
+// the four sub-scores (src/lib/sub-scores.js), the side panel's PAGE tab
+// and the new tab's next fix, with each issue's points and fix text. The pages that
 // show them (popup, panel, new tab) load it as a classic script too.
 // analyzeDocument() is the score's whole path on a Document, the live page
 // (src/content/analyzer.js) or a parsed one (research/organic-grade, and

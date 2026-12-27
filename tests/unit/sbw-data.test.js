@@ -141,7 +141,7 @@ describe('checks come from the shipped scorer', () => {
 
   it('the panel header reads rowTotals of the rows it renders', async () => {
     const fs = await import('node:fs');
-    const src = fs.readFileSync('extension/src/panel/panel.js', 'utf8');
+    const src = fs.readFileSync('extension/src/sidepanel/tab-page.js', 'utf8');
     expect(src).toContain('const totals = rowTotals(rows);');
     expect(src).not.toContain('checkTotals');
   });
@@ -461,45 +461,10 @@ describe('tools, directory and panel', () => {
     expect(D.toolRow('https://example.com')).toEqual([]);
   });
 
-  it('directoryMatch returns null rather than throwing when the worker is asleep', async () => {
-    const stub = chromeStub();
-    stub.api.runtime.sendMessage = vi.fn(async () => { throw new Error('no receiver'); });
-    globalThis.chrome = stub.api;
-    expect(await D.directoryMatch('https://example.com')).toBeNull();
-  });
-
   it('shortcutFor reads the real command binding', async () => {
     expect(await D.shortcutFor()).toBe('Ctrl+Shift+S');
     globalThis.chrome.commands.getAll = vi.fn(async () => []);
     expect(await D.shortcutFor()).toBeNull();
-  });
-
-  // 1.13.10: Firefox drops a click's user action at the first await (MDN,
-  // "User actions"), and Chrome's sidePanel.open needs one.
-  it('openPanel opens this tab\'s panel before anything is awaited, and sets no options', () => {
-    const stub = chromeStub();
-    stub.sidePanel.open = vi.fn(() => Promise.resolve());
-    globalThis.chrome = stub.api;
-    D.openPanel(7); // not awaited: what ran is what ran in the click
-    expect(stub.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
-    expect(stub.sidePanel.setOptions).not.toHaveBeenCalled();
-  });
-
-  it('openPanel reports a refused open, with no worker fallback (S34: it could not work)', async () => {
-    const stub = chromeStub();
-    stub.sidePanel.open = vi.fn(async () => { throw new Error('may only be called in response to a user gesture'); });
-    globalThis.chrome = stub.api;
-    expect(await D.openPanel(12)).toBe(false);
-    expect(stub.messages).not.toContainEqual({ action: 'openSidePanel' });
-  });
-
-  it('openPanel opens nothing without a tab ID or a side panel', async () => {
-    const stub = chromeStub();
-    globalThis.chrome = stub.api;
-    expect(await D.openPanel(null)).toBe(false);
-    expect(stub.sidePanel.open).not.toHaveBeenCalled();
-    delete stub.api.sidePanel;
-    expect(await D.openPanel(12)).toBe(false);
   });
 });
 

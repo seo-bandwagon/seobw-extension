@@ -101,6 +101,9 @@ describe('saved opportunities', () => {
     expect(row.text).toMatch(/in this browser only/);
     expect(row.text).toMatch(/removing the extension removes them all/);
     expect(row.text).toMatch(/Delete[^]*Export CSV/);
+    // Also "No site" and "Other sites", which are no one site's list.
+    expect(row.text).toMatch(/Export CSV saves the list shown/);
+    expect(row.text).not.toMatch(/a site’s list/);
     expect(Y.ON_CLICK.find((r) => r.id === 'outlet').text).toMatch(/saved opportunity/);
   });
 });
