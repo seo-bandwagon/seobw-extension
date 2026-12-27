@@ -245,3 +245,81 @@ describe('the small words', () => {
     expect(V.isCurrent(body, 3)).toBe(false);
   });
 });
+
+describe('the directory card', () => {
+  const card = (over) => {
+    const div = document.createElement('div');
+    div.innerHTML = V.directoryCard({ name: 'Yelp', citation: null, business: { name: 'Acme' }, ...over });
+    return div;
+  };
+  const NONE_SAVED = 'No citation saved for this directory';
+  const CHOOSE = 'Choose a location to see its citation';
+
+  it('names the directory and the business, and shows the citation\'s status', () => {
+    const d = card({ citation: { status: 'inconsistent' } });
+    for (const t of ['Yelp', 'Acme', 'inconsistent']) expect(d.textContent).toContain(t);
+    expect(d.textContent).not.toContain(NONE_SAVED);
+  });
+  it('says when there is none', () => {
+    const d = card();
+    expect(d.textContent).toContain('Yelp');
+    expect(d.textContent).toContain('Acme');
+    expect(d.textContent).toContain(NONE_SAVED);
+  });
+  it('asks for a location first, and shows no status without one', () => {
+    const d = card({ business: null, citation: { status: 'active' } });
+    expect(d.textContent).toContain(CHOOSE);
+    expect(d.textContent).not.toContain('active');
+    expect(d.textContent).not.toContain(NONE_SAVED);
+  });
+  it('does not say there is none while the citations have not been loaded', () => {
+    const d = card({ citation: undefined });
+    expect(d.textContent).toContain('Open CITATIONS to see if one is saved for this directory');
+    expect(d.textContent).not.toContain(NONE_SAVED);
+  });
+  it('has no control', () => expect(card().querySelector('button, a, input')).toBeNull());
+  it('escapes every value', () => {
+    const bad = '"><img onerror=alert(1)>';
+    expect(card({ name: bad, citation: { status: bad }, business: { name: bad } }).querySelector('img')).toBeNull();
+  });
+});
+
+describe('the citation for a directory', () => {
+  const match = (url) => (/yelp\.com/.test(url) ? { name: 'Yelp', domain: 'yelp.com' } : /bbb\.org/.test(url) ? { name: 'BBB', domain: 'bbb.org' } : null);
+  const yelp = { name: 'Yelp', domain: 'yelp.com' };
+  it('is matched by its address, whatever its name', () => {
+    const list = [{ id: 1, directory_name: 'Yelp', directory_url: 'https://bbb.org/x' }, { id: 2, directory_name: 'yelp listing', directory_url: 'https://m.yelp.com/biz/a' }];
+    expect(V.citationOn(list, yelp, match).id).toBe(2);
+  });
+  it('is matched by name only when its address says nothing', () => {
+    expect(V.citationOn([{ id: 3, directory_name: 'yelp', directory_url: null }], yelp, match).id).toBe(3);
+    expect(V.citationOn([{ id: 3, directory_name: 'Manta', directory_url: null }], yelp, match)).toBeNull();
+  });
+  it('is null for none, and undefined for citations not loaded', () => {
+    expect(V.citationOn([], yelp, match)).toBeNull();
+    expect(V.citationOn(undefined, yelp, match)).toBeUndefined();
+  });
+});
+
+describe('what LOCAL shows', () => {
+  const b = { id: 'b1' };
+  const state = (over) => V.localState({
+    account: 'connected', listed: { status: 'ready' }, site: 'acme.com', location: { status: 'one', business: b }, ...over
+  });
+  it.each([
+    ['ready', {}],
+    ['ready', { location: { status: 'several', business: b } }],
+    ['choose', { location: { status: 'several', business: null } }],
+    ['no-business', { location: { status: 'none', business: null } }],
+    ['no-site', { site: null, location: { status: 'none', business: null } }],
+    ['signed-out', { account: 'no_key' }],
+    ['signed-out', { account: 'invalid' }],
+    ['signed-out', { listed: { status: 'failed', error: { code: 'unauthorized' } } }],
+    ['loading', { account: null }],
+    ['loading', { listed: { status: 'loading' } }],
+    ['failed', { listed: { status: 'failed', error: { code: 'network' } } }],
+    ['failed', { account: 'unknown', listed: { status: 'failed', error: null } }],
+    ['ready', { account: 'collection_off' }],
+    ['ready', { account: 'unverified' }]
+  ])('%s for %j', (want, over) => expect(state(over)).toBe(want));
+});

@@ -208,6 +208,21 @@ if (PREVIEW_STATE.startsWith('lb-')) {
   store.spMode = 'links';
 }
 
+// The side panel's LOCAL acts on the working site's business, so a site is
+// chosen, except in `local-no-site`. `local-choose` gives that site a second
+// location; `local-no-business` is on a site no business has.
+if (PREVIEW_STATE !== 'local-no-site') {
+  store.sbwWorkingOn = {
+    site: PREVIEW_STATE === 'local-no-business' ? 'plumbingpros.com' : 'northsidedental.com',
+    pinned: false, locations: {}
+  };
+}
+if (PREVIEW_STATE === 'local-choose') {
+  FX.businesses.push({ id: 'b5', name: 'Northside Dental Co.', address_line1: '88 Slaughter Ln', address_line2: null,
+    city: 'Austin', state: 'TX', zip_code: '78748', country: 'US',
+    phone: '(512) 555-0177', website: 'https://northsidedental.com/south', category: 'Dentist' });
+}
+
 // Task 7, item G: `review-strip` pre-seeds sbwReview at the threshold —
 // src/popup/review.js's recordAnalysis() call in popup.js's bootstrap then
 // increments it to 6 before checking SBWReview.shouldPrompt(), same as a
@@ -611,6 +626,10 @@ window.chrome = {
     onChanged: { addListener() {} }
   },
   tabs: {
+    // The side panel follows the front tab; here it never changes.
+    onActivated: { addListener() {} },
+    onUpdated: { addListener() {} },
+    onRemoved: { addListener() {} },
     query(_, cb) {
       const url = TAB_URLS[PREVIEW_STATE] || TAB_URLS.default;
       const title = TAB_TITLES[PREVIEW_STATE] || TAB_TITLES.default;

@@ -2,8 +2,10 @@
 // (src/lib/api.js SBW.ct.*) and link-building API (SBW.lb.*)
 //
 // The panel's frame (frame.js: header, tab bar, tab tracking) owns the page.
-// It mounts this view through globalThis.SBWLocalLegacy, at the end of the
-// file. The view needs a connected account; the frame and PAGE do not.
+// tab-local.js mounts this view through globalThis.SBWLocalLegacy, at the end
+// of the file, and says which business location it acts on: the one for the
+// site in the header, never another. The view needs a connected account; the
+// frame and PAGE do not.
 //
 // Two modes, toggled above the section nav and persisted in
 // chrome.storage.local.spMode:
@@ -14,24 +16,22 @@
 // lb.* call is branched on `.ok`/`.code` inline rather than via try/catch.
 
 let spMode = 'citations';  // 'citations' | 'links'
-let spSection = 'businesses';
-let spBiz = null;           // selected business (citations mode)
-let spBusinesses = [];
+let spSection = 'citations';
+let spLocal = { state: 'loading' }; // what tab-local.js last said (use(), below)
+let spActions = {};                 // its choose(business) and retry()
+let spBiz = null;           // the location acted on; null unless spLocal.state is 'ready'
+let spBusinesses = [];      // every business of the account
 let spFilter = '';          // active filter chip value
 let spRunId = 0;            // bumped per render so stale async loops bail out
-
-const SP_STORE_KEY = 'cfSelectedBusiness';
 
 const MODE_SECTIONS = {
   citations: ['businesses', 'campaigns', 'citations'],
   links: ['outlets', 'pitches', 'results']
 };
-const MODE_DEFAULT_SECTION = { citations: 'businesses', links: 'outlets' };
+const MODE_DEFAULT_SECTION = { citations: 'citations', links: 'outlets' };
 const NAV_HTML = {
-  citations: `
-    <button class="active" data-section="businesses">BUSINESSES</button>
-    <button data-section="campaigns">CAMPAIGNS</button>
-    <button data-section="citations">CITATIONS</button>`,
+  citations: [['businesses', 'BUSINESSES'], ['campaigns', 'CAMPAIGNS'], ['citations', 'CITATIONS']].map(([id, label]) => `
+    <button type="button" role="tab" id="spSec-${id}" data-section="${id}" aria-controls="spBody">${label}</button>`).join(''),
   links: `
     <button class="active" data-section="outlets">OUTLETS</button>
     <button data-section="pitches">PITCHES</button>
@@ -84,6 +84,12 @@ function spSkeleton(rows) {
     </div>`).join('');
 }
 
+async function openDashboard(path) {
+  const settings = await SBW.getApiSettings();
+  const origin = settings.apiUrl.replace(/\/api$/, '');
+  chrome.tabs.create({ url: SBWSiteLinks.siteUrl(origin, path, 'side_panel') });
+}
+
 /* ---------- auth ---------- */
 
 // Same "signed in" definition as the popup's citations tab (see
@@ -119,11 +125,14 @@ const NOT_CONNECTED = {
   links: 'Open the extension options page and connect your SEO Bandwagon account to review link-building outlets and pitches and see their results here.'
 };
 let spSignedIn = false;
+let spBooted = false;         // signed in, with the sections on screen
 
 function renderNotConnected() {
   spNotConnected = true;
+  spBooted = false;
   spRunId++; // a section still loading must not paint over this
   renderModeNav();
+  setExportVisible(false);
   document.getElementById('spFilters').innerHTML = '';
   document.getElementById('spBody').innerHTML = spEmpty('◎', 'NOT CONNECTED', NOT_CONNECTED[spMode] || NOT_CONNECTED.citations, 'spConnect', 'CONNECT');
   document.getElementById('spConnect').addEventListener('click', () => {
@@ -143,15 +152,12 @@ function askBusinesses() {
     const ask = SBW.ct.businesses();
     const forget = () => { if (spBizAsk === ask) spBizAsk = null; };
     spBizAsk = ask;
-    ask.then((list) => { if (!list || !list.length) forget(); }, forget);
+    ask.then((list) => {
+      if (spBizAsk === ask) spBusinesses = list || [];
+      if (!list || !list.length) forget();
+    }, forget);
   }
   return spBizAsk;
-}
-
-async function loadBusinesses() {
-  const list = await askBusinesses();
-  const stored = await chrome.storage.local.get(SP_STORE_KEY);
-  return { list, biz: list.find(b => b.id === stored[SP_STORE_KEY]) || list[0] || null };
 }
 
 /* ---------- boot ---------- */
@@ -164,7 +170,7 @@ async function initSidePanel() {
   const boot = ++spBootId;
   spStarted = true;
   spNotConnected = false;
-  const body = document.getElementById('spBody');
+  spBooted = false;
 
   const auth = await checkSignedIn();
   const storedMode = await chrome.storage.local.get('spMode');
@@ -180,26 +186,11 @@ async function initSidePanel() {
     return;
   }
 
+  spBooted = true;
   renderModeNav();
-  renderSectionNav(spMode);
-  setExportVisible(spMode === 'citations');
   spSection = MODE_DEFAULT_SECTION[spMode];
+  renderSectionNav(spMode);
   spFilter = '';
-
-  if (spMode === 'citations') {
-    try {
-      const got = await loadBusinesses();
-      if (boot !== spBootId) return;
-      spBusinesses = got.list;
-      spBiz = got.biz;
-    } catch (e) {
-      if (boot !== spBootId) return;
-      body.innerHTML = spEmpty('⚠', "CAN'T REACH SEO BANDWAGON", SBWCitations.ctErrorMessage(e.code, e.message), 'spRetry', 'TRY AGAIN');
-      document.getElementById('spRetry').addEventListener('click', initSidePanel);
-      return;
-    }
-  }
-
   loadSection(spSection);
 }
 
@@ -208,8 +199,25 @@ async function initSidePanel() {
 function renderModeNav() {
   document.querySelectorAll('#spModeNav button').forEach(b => b.classList.toggle('active', b.dataset.mode === spMode));
 }
+// The citations sections are tabs over #spBody; the links ones stay the plain
+// buttons they were.
 function renderSectionNav(mode) {
-  document.getElementById('spNav').innerHTML = NAV_HTML[mode];
+  const nav = document.getElementById('spNav');
+  const body = document.getElementById('spBody');
+  nav.innerHTML = NAV_HTML[mode];
+  if (mode === 'citations') {
+    nav.setAttribute('role', 'tablist');
+    body.setAttribute('role', 'tabpanel');
+    paintSectionTabs();
+  } else {
+    nav.removeAttribute('role');
+    body.removeAttribute('role');
+    body.removeAttribute('aria-labelledby');
+  }
+}
+function paintSectionTabs() {
+  SBWPanelView.paintTablist(document.getElementById('spNav'), 'section', spSection);
+  document.getElementById('spBody').setAttribute('aria-labelledby', `spSec-${spSection}`);
 }
 function setExportVisible(visible) {
   const btn = document.getElementById('spExport');
@@ -222,35 +230,24 @@ async function switchMode(mode) {
   await chrome.storage.local.set({ spMode: mode });
   if (!spSignedIn) { renderNotConnected(); return; }
   renderModeNav();
-  renderSectionNav(mode);
-  setExportVisible(mode === 'citations');
   spSection = MODE_DEFAULT_SECTION[mode];
+  renderSectionNav(mode);
   spFilter = '';
-
-  // Businesses are only fetched up front for citations mode (see
-  // initSidePanel) — if the panel started in links mode, fetch them now,
-  // the first time citations mode is opened.
-  if (mode === 'citations' && !spBusinesses.length) {
-    try {
-      const got = await loadBusinesses();
-      spBusinesses = got.list;
-      spBiz = got.biz;
-    } catch (e) {
-      if (e.code === 'unauthorized') { initSidePanel(); return; }
-      renderFilters([]);
-      document.getElementById('spBody').innerHTML = spEmpty('⚠', "CAN'T REACH SEO BANDWAGON", SBWCitations.ctErrorMessage(e.code, e.message), 'spRetryMode', 'TRY AGAIN');
-      document.getElementById('spRetryMode')?.addEventListener('click', () => switchMode(mode));
-      return;
-    }
-  }
-
   loadSection(spSection);
 }
 
 /* ---------- section nav + filters ---------- */
 
+function pickSectionTab(name) {
+  spSection = name;
+  spFilter = '';
+  paintSectionTabs();
+  if (spNotConnected) renderNotConnected();
+  else if (spBooted) loadSection(name);
+}
+
 function onSectionClick(e) {
-  const btn = e.target.closest('button');
+  const btn = e.target.closest('button:not([role="tab"])');
   if (!btn) return;
   document.querySelectorAll('#spNav button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
@@ -278,6 +275,9 @@ function renderFilters(chips) {
 async function loadSection(name) {
   const body = document.getElementById('spBody');
   const run = ++spRunId;
+  const citationsMode = spMode === 'citations';
+  setExportVisible(citationsMode && !!spBiz);
+  if (citationsMode && showNoLocation(body, name)) return;
   body.innerHTML = spSkeleton(6);
 
   try {
@@ -302,7 +302,83 @@ async function loadSection(name) {
 // touching the DOM so a section switch can't be overwritten by a stale loop.
 function isCurrent(run) { return run === spRunId; }
 
+/* ---------- no location to act on ---------- */
+
+// The states in which the account's businesses are known and can be listed.
+const LISTED = ['ready', 'no-site', 'no-business', 'choose'];
+
+/**
+ * CAMPAIGNS and CITATIONS act on one location. Without one, this says what is
+ * missing in their place and answers true. BUSINESSES needs only the list.
+ */
+function showNoLocation(body, name) {
+  const { state, site } = spLocal;
+  if (state === 'ready') return false;
+  if (name === 'businesses' && LISTED.includes(state)) return false;
+  if (state === 'signed-out') { renderNotConnected(); return true; }
+  renderFilters([]);
+  setFoot('');
+  const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
+
+  if (state === 'failed') {
+    const { code, message } = spLocal.error || {};
+    body.innerHTML = spEmpty('⚠', "CAN'T REACH SEO BANDWAGON", SBWCitations.ctErrorMessage(code, message), 'spRetry', 'TRY AGAIN');
+    on('spRetry', () => spActions.retry());
+  } else if (state === 'no-site') {
+    body.innerHTML = spEmpty('◎', 'NO SITE CHOSEN', 'Choose a site at the top of this panel, under Working on, to see its citations.');
+  } else if (state === 'no-business') {
+    body.innerHTML = spEmpty('⌸', 'NO BUSINESS LOCATION', `No business location is set up for ${site}. Add one in your SEO Bandwagon dashboard to track its citations.`, 'spAddBusiness', 'OPEN DASHBOARD');
+    on('spAddBusiness', () => openDashboard('/dashboard/citations'));
+  } else if (state === 'choose') {
+    renderChooser(body);
+  } else {
+    body.innerHTML = '<div class="loading">Loading…</div>';
+  }
+  return true;
+}
+
+function renderChooser(body) {
+  body.innerHTML = `<h2 class="sp-choose">Choose a location</h2>
+    ${spLocal.businesses.map(b => `
+    <button type="button" class="sp-row" data-choose="${spEsc(b.id)}">
+      <span class="sp-idx">${spEsc(spInitials(b.name))}</span>
+      <span class="sp-row-body">
+        <span class="sp-row-t">${spEsc(b.name)}</span>
+        <span class="sp-row-s">${spEsc([b.address_line1, b.city, b.state].filter(Boolean).join(', '))}</span>
+      </span>
+    </button>`).join('')}`;
+  body.querySelectorAll('[data-choose]').forEach(row => {
+    row.addEventListener('click', () => chooseBusiness(row.dataset.choose));
+  });
+}
+
+/**
+ * A click on a business. On the working site it becomes the location acted
+ * on, through tab-local.js, which stores it and calls use() again; one on
+ * another site is only explained.
+ */
+function chooseBusiness(id) {
+  const here = (spLocal.businesses || []).find(b => String(b.id) === id);
+  if (here) { spActions.choose(here); return; }
+  const b = spBusinesses.find(x => String(x.id) === id);
+  const site = b && SBWSerpSettings.siteOf(b.website);
+  const note = document.getElementById('spBizNote');
+  if (!b || !note) return;
+  note.textContent = site
+    ? `${b.name} belongs to ${site}. Choose that site under Working on to use it.`
+    : `${b.name} has no website, so it belongs to no site. Add its website in your dashboard to use it.`;
+  note.hidden = false;
+}
+
 /* ---------- businesses ---------- */
+
+/** Marks the row of the location acted on; a note about another one goes. */
+function markSelected(body) {
+  body.querySelectorAll('.sp-row').forEach(row => {
+    row.classList.toggle('selected', !!spBiz && row.dataset.id === String(spBiz.id));
+  });
+  document.getElementById('spBizNote').hidden = true;
+}
 
 async function sectionBusinesses(body, run) {
   renderFilters([]);
@@ -313,8 +389,8 @@ async function sectionBusinesses(body, run) {
     return;
   }
 
-  body.innerHTML = spBusinesses.map((b, i) => `
-    <div class="sp-row${spBiz && b.id === spBiz.id ? ' selected' : ''}" data-id="${spEsc(b.id)}">
+  body.innerHTML = '<p class="sp-biz-note" id="spBizNote" role="status" hidden></p>' + spBusinesses.map(b => `
+    <div class="sp-row" data-id="${spEsc(b.id)}">
       <div class="sp-idx">${spEsc(spInitials(b.name))}</div>
       <div class="sp-row-body">
         <div class="sp-row-t">${spEsc(b.name)}</div>
@@ -325,14 +401,9 @@ async function sectionBusinesses(body, run) {
     </div>`).join('');
 
   body.querySelectorAll('.sp-row').forEach(row => {
-    row.addEventListener('click', async () => {
-      spBiz = spBusinesses.find(b => b.id === row.dataset.id);
-      await chrome.storage.local.set({ [SP_STORE_KEY]: spBiz.id });
-      body.querySelectorAll('.sp-row').forEach(r => r.classList.remove('selected'));
-      row.classList.add('selected');
-      setFoot(`${spBiz.name} selected`);
-    });
+    row.addEventListener('click', () => chooseBusiness(row.dataset.id));
   });
+  markSelected(body);
 
   setFoot(`${spBusinesses.length} business${spBusinesses.length === 1 ? '' : 'es'}`);
 
@@ -375,12 +446,13 @@ let campaignNotice = null; // { businessId, text }
 
 async function sectionCampaigns(body, run) {
   renderFilters([]);
-  if (!spBiz) { body.innerHTML = spEmpty('◎', 'PICK A BUSINESS', 'Select a business first — campaigns run per business.'); return; }
+  const biz = spBiz; // a change of location starts another run of this
 
-  const campaigns = await SBW.ct.campaigns(spBiz.id);
+  const campaigns = await SBW.ct.campaigns(biz.id);
   if (!isCurrent(run)) return;
 
-  const inFlight = campaignInFlight.has(spBiz.id);
+  const id = String(biz.id);
+  const inFlight = campaignInFlight.has(id);
 
   body.innerHTML = `
     <button class="sp-trigger" id="spRun"${inFlight ? ' disabled' : ''}>${inFlight ? 'RUNNING…' : 'RUN NEW CAMPAIGN'}</button>
@@ -397,11 +469,11 @@ async function sectionCampaigns(body, run) {
     }).join('') : spEmpty('⌸', 'NO CAMPAIGNS YET', 'Run one to discover directories and audit every listing automatically.')}`;
 
   if (!inFlight) {
-    document.getElementById('spRun').addEventListener('click', () => runCampaign(spBiz.id));
+    document.getElementById('spRun').addEventListener('click', () => runCampaign(id));
   }
 
   const activeCount = campaigns.filter(c => c.status === 'running' || c.status === 'pending').length;
-  if (campaignNotice && campaignNotice.businessId === spBiz.id) {
+  if (campaignNotice && campaignNotice.businessId === id) {
     setFoot(campaignNotice.text);
     campaignNotice = null;
     return;
@@ -415,22 +487,30 @@ async function sectionCampaigns(body, run) {
 // instead of reporting failure. See SBWCitations.shouldPollAfterTrigger /
 // pollUntilDone (src/lib/citations-ui.js).
 async function runCampaign(businessId) {
-  if (campaignInFlight.has(businessId)) return;
+  if (campaignInFlight.has(businessId) || !spBiz || String(spBiz.id) !== businessId) return;
   campaignInFlight.add(businessId);
 
   const btn = document.getElementById('spRun');
   if (btn) { btn.disabled = true; btn.textContent = 'RUNNING…'; }
 
   let needsReauth = false;
+  // The working site can change while this runs: what it says is only for
+  // the location it ran on, now or when that one's campaigns show next.
+  const isShown = () => spMode === 'citations' && !!spBiz && String(spBiz.id) === businessId;
+  let outcome = '';
+  const say = (text) => {
+    outcome = text;
+    if (isShown()) setFoot(text);
+  };
 
   // 1.10.3: the site answers a campaign its engine failed with a 201 and
   // `status: 'failed'`; the footer says which (SBWCitations.campaignOutcome).
   try {
     const campaign = await SBW.ct.triggerCampaign(businessId);
-    setFoot(SBWCitations.campaignOutcome(campaign && campaign.status));
+    say(SBWCitations.campaignOutcome(campaign && campaign.status));
   } catch (e) {
     if (SBWCitations.shouldPollAfterTrigger(e)) {
-      setFoot('Campaign started — refreshing…');
+      say('Campaign started — refreshing…');
       const { done, value } = await SBWCitations.pollUntilDone({
         fetchOnce: () => SBW.ct.campaigns(businessId),
         isDone: (campaigns) => {
@@ -439,11 +519,11 @@ async function runCampaign(businessId) {
         }
       });
       const newest = done ? SBWCitations.newestCampaign(value) : null;
-      setFoot(SBWCitations.campaignOutcome(newest && newest.status));
+      say(SBWCitations.campaignOutcome(newest && newest.status));
     } else if (e.code === 'unauthorized') {
       needsReauth = true;
     } else {
-      setFoot('Failed: ' + SBWCitations.ctErrorMessage(e.code, e.message));
+      say('Failed: ' + SBWCitations.ctErrorMessage(e.code, e.message));
     }
   } finally {
     // Always clear the flag, on every path (success, poll, failure, or
@@ -457,23 +537,31 @@ async function runCampaign(businessId) {
     return;
   }
 
+  // It changed the citations: the ones loaded before it are not kept.
+  spCitations.delete(businessId);
+  spActions.citationsChanged?.();
+
   // Refresh stats/list only if the user hasn't switched businesses or
   // sections while the campaign (or the poll) was running. This re-render
   // is also what clears the disabled "RUNNING…" button state, and it keeps
   // the outcome just shown in the footer.
-  if (spBiz && spBiz.id === businessId && spSection === 'campaigns') {
-    campaignNotice = { businessId, text: document.getElementById('spFootStat').textContent };
-    loadSection('campaigns');
-  }
+  campaignNotice = { businessId, text: outcome };
+  if (isShown() && spSection === 'campaigns') loadSection('campaigns');
 }
 
 /* ---------- citations ---------- */
 
-async function sectionCitations(body, run) {
-  if (!spBiz) { renderFilters([]); body.innerHTML = spEmpty('◎', 'PICK A BUSINESS', 'Select a business to see its citations.'); return; }
+// Business ID -> its citations as this section last loaded them. The card on
+// a directory page reads them here and asks for nothing itself.
+const spCitations = new Map();
 
-  const all = await SBW.ct.citations(spBiz.id);
+async function sectionCitations(body, run) {
+  const biz = spBiz;
+
+  const all = await SBW.ct.citations(biz.id);
   if (!isCurrent(run)) return;
+  spCitations.set(String(biz.id), all);
+  spActions.citationsChanged?.();
   const counts = all.reduce((acc, c) => { acc[c.status] = (acc[c.status] || 0) + 1; return acc; }, {});
 
   renderFilters([
@@ -487,7 +575,7 @@ async function sectionCitations(body, run) {
 
   if (!rows.length) {
     body.innerHTML = spEmpty('⌸', 'NO CITATIONS YET', "Visit a directory listing and report it — it'll show up here.");
-    setFoot(`${all.length} citations · ${spBiz.name}`);
+    setFoot(`${all.length} citations · ${biz.name}`);
     return;
   }
 
@@ -534,11 +622,7 @@ function setCardActionsDisabled(id, disabled) {
   card.querySelectorAll('.lb-actions button').forEach(b => { b.disabled = disabled; });
 }
 
-async function openSetSenderPage() {
-  const settings = await SBW.getApiSettings();
-  const origin = settings.apiUrl.replace(/\/api$/, '');
-  chrome.tabs.create({ url: SBWSiteLinks.siteUrl(origin, '/dashboard/link-building', 'side_panel') });
-}
+const openSetSenderPage = () => openDashboard('/dashboard/link-building');
 
 /* ---------- outlets ---------- */
 
@@ -926,9 +1010,10 @@ function setFoot(text) {
 }
 
 async function exportCsv() {
-  if (!spBiz) { setFoot('Pick a business first'); return; }
+  const biz = spBiz; // the file is named for the one it was asked for
+  if (!biz) return;
   try {
-    const citations = await SBW.ct.citations(spBiz.id);
+    const citations = await SBW.ct.citations(biz.id);
     const head = ['Directory', 'URL', 'Status', 'NAP score', 'Found name', 'Found phone', 'Last checked'];
     const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = [head.join(',')].concat(citations.map(c => [
@@ -941,7 +1026,7 @@ async function exportCsv() {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `citations-${spBiz.name.replace(/\W+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `citations-${biz.name.replace(/\W+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     setFoot(`Exported ${citations.length} citations`);
@@ -953,13 +1038,14 @@ async function exportCsv() {
 /* ---------- what the frame calls ---------- */
 
 const LOCAL_HTML = `
+  <div id="spDirectory"></div>
   <nav class="sp-mode" id="spModeNav" aria-label="Citations or link building">
     <button class="active" data-mode="citations">CITATIONS</button>
     <button data-mode="links">LINKS</button>
   </nav>
-  <nav class="sp-nav" id="spNav" aria-label="Sections">${NAV_HTML.citations}</nav>
+  <nav class="sp-nav" id="spNav" aria-label="Sections"></nav>
   <div id="spFilters"></div>
-  <div class="sp-scroll" id="spBody"><div class="loading">Loading…</div></div>
+  <div class="sp-scroll" id="spBody" tabindex="-1"><div class="loading">Loading…</div></div>
   <footer class="sp-foot">
     <span class="sp-foot-stat" id="spFootStat"></span>
     <button class="sp-foot-link" id="spExport">Export CSV</button>
@@ -969,6 +1055,7 @@ const LOCAL_HTML = `
 // rather than leaving the document: a campaign can run for minutes, and
 // what follows it finds its elements by ID.
 let spRoot = null;
+let spLocalKey = null; // use()'s last answer, as text
 let spHolder = null;
 
 function buildLocal() {
@@ -983,7 +1070,11 @@ function buildLocal() {
     const btn = e.target.closest('button');
     if (btn) switchMode(btn.dataset.mode);
   });
-  document.getElementById('spNav').addEventListener('click', onSectionClick);
+  const nav = document.getElementById('spNav');
+  SBWPanelView.bindTablist(nav, 'section', pickSectionTab);
+  nav.addEventListener('click', onSectionClick);
+  renderSectionNav('citations');
+  setExportVisible(false);
   document.getElementById('spExport').addEventListener('click', exportCsv);
 }
 
@@ -999,6 +1090,44 @@ globalThis.SBWLocalLegacy = {
   unmount() {
     if (spRoot) spHolder.append(spRoot);
   },
+  /**
+   * Which location the citations sections act on, from tab-local.js:
+   * `local` is { state, site, businesses, business, error } (state from
+   * SBWPanelView.localState). The same answer again changes nothing, so a
+   * repaint of the header leaves a running campaign's view alone.
+   * `actions`: choose(business), retry(), citationsChanged().
+   */
+  use(local, actions) {
+    const key = JSON.stringify(local);
+    if (key === spLocalKey) return;
+    spLocalKey = key;
+    spLocal = local;
+    spActions = actions;
+    spBiz = local.state === 'ready' ? local.business : null;
+    const out = local.state === 'signed-out';
+    if (spNotConnected) {
+      if (!out && local.state !== 'loading') initSidePanel();
+      return;
+    }
+    if (!spBooted) return; // the start that is under way shows it
+    if (out) { initSidePanel(); return; }
+    if (spMode !== 'citations') return;
+    // Several locations and none chosen: the chooser comes first.
+    if (local.state === 'choose' && spSection === 'businesses') { pickSectionTab('citations'); return; }
+    const body = document.getElementById('spBody');
+    // The list of businesses is the same one; only the marked row changes.
+    if (spSection === 'businesses' && LISTED.includes(local.state) && body.querySelector('.sp-row[data-id]')) {
+      setExportVisible(!!spBiz);
+      markSelected(body);
+      return;
+    }
+    const hadFocus = body.contains(document.activeElement);
+    spFilter = '';
+    loadSection(spSection);
+    if (hadFocus) body.focus({ preventScroll: true });
+  },
+  /** The citations loaded for a business, or undefined. */
+  citations: (businessId) => spCitations.get(String(businessId)),
   /** The account's citation businesses, one request shared with the view. */
   businesses: askBusinesses,
   /** The API key changed: forget the last account's answers. */
@@ -1006,6 +1135,10 @@ globalThis.SBWLocalLegacy = {
     spBizAsk = null;
     spBusinesses = [];
     spBiz = null;
+    spLocal = { state: 'loading' };
+    spLocalKey = null;
+    spCitations.clear();
+    spBooted = false;
     spSignedIn = false;
     spStarted = false;
     spRunId++; // its sections still loading stop here

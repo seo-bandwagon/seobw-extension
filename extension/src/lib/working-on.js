@@ -96,7 +96,7 @@
     const here = businessesFor(site, businesses);
     if (here.length < 2) return { business: here[0] || null, status: here.length ? 'one' : 'none' };
     const id = state && state.locations && state.locations[site];
-    const chosen = here.find((b) => b.id === id);
+    const chosen = here.find((b) => String(b.id) === id);
     return chosen ? { business: chosen, status: 'chosen' } : { business: null, status: 'choose' };
   }
 
@@ -123,10 +123,13 @@
     }
   }
 
-  /** True when stored; false when storage refused. */
-  async function save(state) {
+  /**
+   * True when stored; false when storage refused. `also`: other keys for the
+   * same write, so that both are stored or neither.
+   */
+  async function save(state, also) {
     try {
-      await chrome.storage.local.set({ [STORAGE_KEY]: state });
+      await chrome.storage.local.set(Object.assign({}, also, { [STORAGE_KEY]: state }));
       return true;
     } catch (e) {
       return false;

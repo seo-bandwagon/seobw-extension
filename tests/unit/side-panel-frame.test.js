@@ -23,7 +23,7 @@ const PAGE = {
   capturedAt: new Date().toISOString(), meta: { title: { text: 'x', length: 40 } }, content: {}, headings: {}, links: {}, images: {}, technical: {}
 };
 
-async function open({ url = 'https://other.example/a', local = {}, key = '', cached = null, businesses = BIZ, sites = [], allUrls = true } = {}) {
+async function open({ url = 'https://other.example/a', local = {}, key = '', cached = null, businesses = BIZ, citations = [], sites = [], allUrls = true } = {}) {
   vi.resetModules();
   const data = { ...local };
   const ev = { changed: event(), activated: event(), updated: event(), removed: event() };
@@ -70,6 +70,12 @@ async function open({ url = 'https://other.example/a', local = {}, key = '', cac
   }
   const ask = vi.spyOn(globalThis.SBW.ct, 'businesses').mockImplementation(async () => businesses);
   vi.spyOn(globalThis.SBW.ct, 'stats').mockImplementation(async () => ({ total_citations: 1, avg_nap_score: 0.9 }));
+  const ct = {
+    citations: vi.spyOn(globalThis.SBW.ct, 'citations').mockImplementation(async () => citations),
+    campaigns: vi.spyOn(globalThis.SBW.ct, 'campaigns').mockImplementation(async () => []),
+    trigger: vi.spyOn(globalThis.SBW.ct, 'triggerCampaign').mockImplementation(async () => ({ status: 'completed' })),
+    create: vi.spyOn(globalThis.SBW.ct, 'createCitation'), update: vi.spyOn(globalThis.SBW.ct, 'updateCitation')
+  };
   vi.spyOn(globalThis.SBW, 'verifyKey').mockImplementation(async () => ({ ok: true, code: 'ok', data: { email: 'k@example.com' } }));
   const frame = await import('../../extension/src/sidepanel/frame.js');
   await settle();
@@ -79,7 +85,7 @@ async function open({ url = 'https://other.example/a', local = {}, key = '', cac
     else ev.updated.fire(id, { url: to }, io.tab);
     await settle();
   };
-  return { io, data, ev, frame, ask, go, writes: () => write.mock.calls.filter(([i]) => 'sbwWorkingOn' in i).map(([i]) => i.sbwWorkingOn) };
+  return { io, data, ev, frame, ask, ct, go, sets: (key) => write.mock.calls.filter(([i]) => key in i).map(([i]) => i[key]), writes: () => write.mock.calls.filter(([i]) => 'sbwWorkingOn' in i).map(([i]) => i.sbwWorkingOn) };
 }
 
 const click = async (sel) => { $(sel).click(); await settle(); };
@@ -147,8 +153,9 @@ describe('signed out', () => {
     Object.assign(p.data, VALID);
     p.ev.changed.fire({ apiKey: { newValue: KEY } }, 'sync');
     await settle();
-    expect(text('#spBody')).toContain('Acme');
     expect(text('#spContext .sp-ctx-site')).toBe('acme.com');
+    await click('#spSec-businesses');
+    expect(text('#spBody')).toContain('Acme');
   });
 });
 
@@ -405,6 +412,7 @@ describe('Working on', () => {
     const p = await open({ url: 'https://yelp.com/biz/acme', key: KEY, local: { ...VALID, ...typed('typed.com') }, sites: ['tracked.com'] });
     expect([...document.querySelectorAll('#spContext option')].map((o) => o.value)).toEqual(['', 'tracked.com', 'typed.com', 'acme.com']);
     expect(tab()).toBe('local');
+    await click('#spSec-businesses');
     expect(text('#spBody')).toContain('Acme');
     expect(p.ask).toHaveBeenCalledTimes(1);
   });
@@ -413,7 +421,7 @@ describe('Working on', () => {
     const p = await open({ key: KEY, local: { ...VALID, ...typed('typed.com') } });
     await choose('acme.com');
     expect(p.writes()).toEqual([{ site: 'acme.com', pinned: false, locations: {} }]);
-    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, location: { status: 'one', business: BIZ[0] }, business: BIZ[0] });
+    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, location: { status: 'one', business: BIZ[0] }, business: BIZ[0], account: 'connected', listed: { status: 'ready' } });
   });
 
   it('pinning the only site stores the site', async () => {
@@ -503,10 +511,210 @@ describe('Working on', () => {
 describe('the view in LOCAL', () => {
   it('keeps its place while another tab shows, and its late answers do no harm', async () => {
     await open({ url: 'https://yelp.com/biz/acme', key: KEY, local: VALID });
-    await click('.sp-row');
+    await click('#spSec-campaigns');
+    const run = $('#spRun');
     await click('#spTab-page');
     expect($('#spPanel #spBody')).toBeNull();
     await click('#spTab-local');
-    expect(text('#spFootStat')).toBe('Acme selected');
+    expect($('#spPanel #spRun')).toBe(run);
+  });
+});
+
+describe('LOCAL and its location', () => {
+  const NORTH = { id: 'b1', name: 'Acme North', website: 'https://acme.com/north', city: 'Tacoma' };
+  const SOUTH = { id: 'b2', name: 'Acme South', website: 'https://www.acme.com/south', city: 'Kent' };
+  const BOLT = { id: 'b3', name: 'Bolt', website: 'https://bolt.io' };
+  const ALL = [BOLT, NORTH, SOUTH]; // the first is on another site
+  const on = (site, locations = {}) => ({ ...VALID, sbwWorkingOn: { site, pinned: false, locations } });
+  const YELP = 'https://www.yelp.com/biz/acme';
+  const local = (over = {}) => open({ url: YELP, key: KEY, businesses: ALL, local: on('acme.com'), ...over });
+  const acted = (p) => [...p.ct.citations.mock.calls, ...p.ct.campaigns.mock.calls, ...p.ct.trigger.mock.calls].map((c) => c[0]);
+  const hidden = (sel) => !$(sel) || $(sel).hidden;
+
+  it('asks which location first, and offers nothing that acts until then', async () => {
+    const p = await local({ local: { ...on('acme.com'), cfSelectedBusiness: 'b3' } });
+    expect(text('#spBody')).toContain('Choose a location');
+    expect([...document.querySelectorAll('[data-choose]')].map((b) => b.dataset.choose)).toEqual(['b1', 'b2']);
+    for (const s of ['campaigns', 'citations', 'businesses']) {
+      await click(`#spSec-${s}`);
+      expect($('#spRun'), s).toBeNull();
+      expect(hidden('#spExport'), s).toBe(true);
+    }
+    expect(acted(p)).toEqual([]);
+    expect(p.ct.create).not.toHaveBeenCalled();
+    expect(p.ct.update).not.toHaveBeenCalled();
+    expect(p.sets('sbwWorkingOn')).toEqual([]);
+    expect(p.sets('cfSelectedBusiness')).toEqual([]);
+  });
+
+  it('a click stores the choice once in both places, and LOCAL acts on it', async () => {
+    const p = await local();
+    await click('[data-choose="b2"]');
+    expect(p.sets('sbwWorkingOn')).toEqual([{ site: 'acme.com', pinned: false, locations: { 'acme.com': 'b2' } }]);
+    expect(p.sets('cfSelectedBusiness')).toEqual(['b2']);
+    expect(text('#spContext')).toContain('Acme South, Kent');
+    await click('#spSec-campaigns');
+    await click('#spRun');
+    expect(new Set(acted(p))).toEqual(new Set(['b2']));
+    expect(p.ct.trigger).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the chooser when the choice could not be saved, and writes neither', async () => {
+    const p = await local();
+    p.io.failSet = true;
+    await click('[data-choose="b2"]');
+    expect($('#spNotice').hidden).toBe(false);
+    expect($('[data-choose="b2"]')).not.toBeNull();
+    expect(p.data.cfSelectedBusiness).toBeUndefined();
+    expect(acted(p)).toEqual([]);
+  });
+
+  it('uses the remembered one, also when IDs are numbers', async () => {
+    const p = await local({ businesses: [{ ...NORTH, id: 1 }, { ...SOUTH, id: 2 }], local: on('acme.com', { 'acme.com': '2' }) });
+    expect(acted(p)).toEqual([2]);
+    await click('#spSec-businesses');
+    expect(text('.sp-row.selected')).toContain('Acme South');
+    await click('.sp-row[data-id="1"]');
+    expect(p.sets('sbwWorkingOn')[0].locations).toEqual({ 'acme.com': '1' });
+    expect(p.sets('cfSelectedBusiness')).toEqual(['1']);
+    expect(text('.sp-row.selected')).toContain('Acme North');
+    expect(globalThis.SBW.ct.stats).toHaveBeenCalledTimes(2); // not listed again
+  });
+
+  it('never uses a business of another site: a click on one says whose it is', async () => {
+    const p = await local({ local: { ...on('acme.com', { 'acme.com': 'b1' }), cfSelectedBusiness: 'b3' } });
+    await click('#spSec-businesses');
+    await click('.sp-row[data-id="b3"]');
+    expect(text('#spBizNote')).toBe('Bolt belongs to bolt.io. Choose that site under Working on to use it.');
+    expect($('#spBizNote').hidden).toBe(false);
+    expect(text('.sp-row.selected')).toContain('Acme North');
+    expect(p.sets('sbwWorkingOn')).toEqual([]);
+    expect(p.sets('cfSelectedBusiness')).toEqual([]);
+    await click('#spSec-campaigns');
+    expect(acted(p)).not.toContain('b3');
+  });
+
+  it('says plainly when the site has no business, and when no site is chosen', async () => {
+    const p = await local({ local: on('none.com') });
+    expect(text('#spBody')).toContain('No business location is set up for none.com.');
+    await click('#spSec-campaigns');
+    expect($('#spRun')).toBeNull();
+    expect(acted(p)).toEqual([]);
+    const q = await local({ local: VALID });
+    expect(text('#spBody')).toContain('Choose a site at the top of this panel');
+    expect(acted(q)).toEqual([]);
+  });
+
+  it('another site takes the last one\'s controls away, chooser first', async () => {
+    const p = await local({ local: on('bolt.io') });
+    await click('#spSec-campaigns');
+    expect($('#spRun')).not.toBeNull();
+    await choose('acme.com');
+    expect($('#spRun')).toBeNull();
+    await click('#spSec-businesses');
+    await choose('bolt.io');
+    await choose('acme.com');
+    expect($('[data-choose]')).not.toBeNull();
+    expect(new Set(acted(p))).toEqual(new Set(['b3']));
+  });
+
+  it('a running campaign outlives a pin, another tab and another section', async () => {
+    const p = await local({ local: on('bolt.io') });
+    let done;
+    p.ct.trigger.mockImplementation(() => new Promise((r) => { done = r; }));
+    await click('#spSec-campaigns');
+    await click('#spRun');
+    const button = $('#spRun');
+    await click('[data-act="pin"]');
+    expect($('#spRun')).toBe(button);
+    await click('#spTab-page');
+    await click('#spTab-local');
+    expect($('#spRun')).toBe(button);
+    await click('#spSec-citations');
+    await click('#spSec-campaigns');
+    expect($('#spRun').disabled).toBe(true);
+    await click('#spTab-work');
+    done({ status: 'completed' });
+    await settle();
+    await click('#spTab-local');
+    expect($('#spRun').disabled).toBe(false);
+    expect(text('#spFootStat')).toBe('Campaign complete');
+    expect(p.ct.trigger).toHaveBeenCalledTimes(1);
+  });
+
+  it('a campaign that ends under another site says nothing there', async () => {
+    const p = await local({ local: on('bolt.io') });
+    let done;
+    p.ct.trigger.mockImplementation(() => new Promise((r) => { done = r; }));
+    await click('#spSec-campaigns');
+    await click('#spRun');
+    await choose('acme.com');
+    await click('[data-choose="b1"]');
+    done({ status: 'failed' });
+    await settle();
+    expect(text('#spFootStat')).toBe('0 campaigns');
+    await choose('bolt.io');
+    expect(text('#spFootStat')).toContain('Campaign failed');
+  });
+
+  it('the list failed: it can be asked for again', async () => {
+    const p = await open({ key: KEY, local: on('acme.com'), businesses: ALL });
+    p.ask.mockImplementation(async () => { throw Object.assign(new Error('x'), { code: 'network' }); });
+    p.ev.changed.fire({ apiKey: { newValue: KEY } }, 'sync');
+    await settle();
+    await click('#spTab-local');
+    expect(text('#spBody')).toContain("CAN'T REACH SEO BANDWAGON");
+    p.ask.mockImplementation(async () => ALL);
+    await click('#spRetry');
+    expect(text('#spBody')).toContain('Choose a location');
+  });
+
+  it('moves between the sub-tabs with the arrow keys; links stay as they were', async () => {
+    await local({ local: on('bolt.io') });
+    expect($('#spNav').getAttribute('role')).toBe('tablist');
+    $('#spSec-citations').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await settle();
+    expect(document.activeElement.id).toBe('spSec-businesses');
+    expect($('#spSec-businesses').getAttribute('aria-selected')).toBe('true');
+    expect(tab()).toBe('local');
+    await click('#spModeNav [data-mode="links"]');
+    expect([...document.querySelectorAll('#spNav button')].map((b) => b.dataset.section)).toEqual(['outlets', 'pitches', 'results']);
+    expect($('#spNav [role="tab"]')).toBeNull();
+  });
+
+  describe('the directory card', () => {
+    const YELP_CITATION = { id: 'c1', directory_name: 'Yelp', directory_url: YELP, status: 'inconsistent' };
+    it('shows the chosen location\'s citation, from one load of them, and reads no page', async () => {
+      const p = await local({ local: on('bolt.io'), citations: [YELP_CITATION] });
+      expect(text('.sp-dir')).toBe('Yelp Bolt Citation: inconsistent');
+      await p.go('https://www.bbb.org/x');
+      expect(text('.sp-dir')).toBe('Better Business Bureau Bolt No citation saved for this directory');
+      expect(p.ct.citations).toHaveBeenCalledTimes(1);
+      expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
+      expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+      expect(p.io.sent).not.toContain('extractNap');
+    });
+    it('waits for a choice', async () => {
+      await local({ citations: [YELP_CITATION] });
+      expect(text('.sp-dir')).toBe('Yelp Choose a location to see its citation');
+    });
+    it('is for directories, and for an account', async () => {
+      await open({ key: KEY, local: on('acme.com'), businesses: ALL });
+      await click('#spTab-local');
+      expect($('.sp-dir')).toBeNull();
+      await open({ url: YELP });
+      expect(text('#spBody')).toContain('NOT CONNECTED');
+      expect($('.sp-dir')).toBeNull();
+    });
+  });
+
+  it('a key that is rejected signs LOCAL out', async () => {
+    const p = await local({ local: on('bolt.io') });
+    p.data.sbwKeyStatus = 'invalid';
+    p.ev.changed.fire({ sbwKeyStatus: { newValue: 'invalid' } }, 'local');
+    await settle();
+    expect(text('#spBody')).toContain('NOT CONNECTED');
+    expect(hidden('#spExport')).toBe(true);
+    expect($('.sp-dir')).toBeNull();
   });
 });

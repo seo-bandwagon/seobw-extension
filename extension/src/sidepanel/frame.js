@@ -23,6 +23,7 @@
 import { bindControl } from '../lib/theme-sync.js';
 import { accountState, hostOf } from '../lib/sbw-data.js';
 import * as pageTab from './tab-page.js';
+import * as localTab from './tab-local.js';
 
 const V = globalThis.SBWPanelView;
 const K = globalThis.SBWPageKind;
@@ -31,14 +32,6 @@ const S = globalThis.SBWSerpSettings;
 const $ = (id) => document.getElementById(id);
 
 /* ----------------------------------- tabs ---------------------------------- */
-
-// Citations and Link Building as they were, in LOCAL for now. The view needs
-// an account and says so itself.
-const localTab = {
-  render: (body) => globalThis.SBWLocalLegacy.mount(body),
-  leave: () => globalThis.SBWLocalLegacy.unmount(),
-  watches: ['businesses'],
-};
 
 const workTab = {
   watches: ['opportunities'],
@@ -67,6 +60,7 @@ let working = null;      // SBWWorkingOn's record
 let typedSites = [];
 let trackerSites = [];
 let businesses = [];
+let listed = { status: 'loading' }; // the businesses: loading, ready, or failed with its error
 const lists = { asked: false, complete: false };
 let account = null;      // accountState()'s last answer
 let loads = 0;           // the front tab started loading again
@@ -80,6 +74,9 @@ const siteList = () => W.listOf({ trackerSites, typedSites, businesses });
  *   location    { status, business }: 'none'; 'one', that one; 'several',
  *               the remembered one, or null while it is still to be chosen
  *   business    location.business
+ *   account     accountState()'s state, or null while it is being read
+ *   listed      { status: 'loading' | 'ready' | 'failed', error } for the
+ *               account's list of businesses
  */
 export function spCtx() {
   const site = W.resolve(working, siteList()).site;
@@ -94,6 +91,8 @@ export function spCtx() {
     businesses: here,
     location: { status: here.length > 1 ? 'several' : here.length ? 'one' : 'none', business },
     business,
+    account: account && account.state,
+    listed,
   };
 }
 
@@ -122,12 +121,7 @@ function paintHeader(list) {
 }
 
 function paintTabs() {
-  document.querySelectorAll('#spTabs [role="tab"]').forEach((b) => {
-    const on = b.dataset.tab === current;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-selected', String(on));
-    b.tabIndex = on ? 0 : -1;
-  });
+  V.paintTablist($('spTabs'), 'tab', current);
   $('spPanel').setAttribute('aria-labelledby', `spTab-${current}`);
 }
 
@@ -135,7 +129,7 @@ function paintTabs() {
 function bodyKey() {
   const ctx = spCtx();
   const extra = {
-    businesses: () => [ctx.businesses, ctx.location],
+    businesses: () => [ctx.businesses, ctx.location, ctx.listed],
     opportunities: () => opportunities,
   };
   return JSON.stringify([
@@ -256,14 +250,14 @@ let writing = Promise.resolve();
  * The one writer of `sbwWorkingOn`, for a click and nothing else. `update`
  * gets the stored record (or null) and returns the next. One write at a
  * time, each on what is stored by then. Answers whether it was saved; a
- * failure is said in the header.
+ * failure is said in the header. `also`: other keys for the same write.
  */
-export function changeWorkingOn(update) {
+export function changeWorkingOn(update, also) {
   writing = writing.then(async () => {
     let saved = null;
     try {
       const next = update(await storedWorking());
-      if (await W.save(next)) saved = next;
+      if (await W.save(next, also)) saved = next;
     } catch { /* said below */ }
     if (saved) working = saved;
     notice(saved ? '' : NOT_SAVED);
@@ -298,22 +292,11 @@ function bindHeader() {
 }
 
 function bindTabs() {
-  const pick = (tab) => {
+  V.bindTablist($('spTabs'), 'tab', (tab) => {
     picked = true;
     if (tab === current) return;
     current = tab;
     repaint();
-  };
-  $('spTabs').addEventListener('click', (e) => {
-    const b = e.target.closest('[role="tab"]');
-    if (b) pick(b.dataset.tab);
-  });
-  $('spTabs').addEventListener('keydown', (e) => {
-    const tab = V.tabAfterKey(TABS, current, e.key);
-    if (!tab) return;
-    e.preventDefault();
-    pick(tab);
-    $(`spTab-${tab}`).focus();
   });
 }
 
@@ -340,6 +323,8 @@ async function readAccount() {
   if (failed || state === 'no_key' || state === 'invalid') {
     trackerSites = [];
     businesses = [];
+    // Signed out, there is no list yet: connecting starts with loading it.
+    listed = failed ? { status: 'failed', error: null } : { status: 'loading' };
   } else {
     // Each repaints as it answers, so a slow one holds nothing up.
     await Promise.all([
@@ -352,14 +337,28 @@ async function readAccount() {
       globalThis.SBWLocalLegacy.businesses().then((list) => {
         if (mine !== accountAsk) return;
         businesses = list || [];
+        listed = { status: 'ready' };
         repaint();
-      }).catch(() => { failed = true; if (mine === accountAsk) businesses = []; }),
+      }).catch((e) => {
+        failed = true;
+        if (mine !== accountAsk) return;
+        businesses = [];
+        listed = { status: 'failed', error: { code: e && e.code, message: e && e.message } };
+        repaint();
+      }),
     ]);
     if (mine !== accountAsk) return;
   }
   lists.asked = true;
   lists.complete = !failed;
   repaint();
+}
+
+/** "Try again" after the account's list of businesses failed. */
+export function retryAccount() {
+  listed = { status: 'loading' };
+  repaint();
+  return readAccount();
 }
 
 /* --------------------------------- storage --------------------------------- */
@@ -371,6 +370,7 @@ function watchStorage() {
       globalThis.SBWLocalLegacy.reset();
       trackerSites = [];
       businesses = [];
+      listed = { status: 'loading' };
       lists.asked = false;
       lists.complete = false;
       readAccount();

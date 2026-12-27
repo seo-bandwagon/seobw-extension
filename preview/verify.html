@@ -266,6 +266,14 @@ const CASES = [
     need: ['html[data-theme="light"]', '.seo-hero'] },
   // Headless Chromium reports a LIGHT OS preference, so Auto paints Day there:
   // assert the control state under Auto, and the painted theme only when seeded.
+  // LOCAL without a location to act on: nothing that runs or exports.
+  { q: 'sidepanel.html?state=local-choose',
+    need: ['[data-choose="b1"]', '[data-choose="b5"]', '.sp-dir'], no: ['.sp-trigger', '#spExport:not([hidden])'],
+    text: ['Choose a location to see its citation'] },
+  { q: 'sidepanel.html?state=local-no-business',
+    need: ['#spAddBusiness'], no: ['.sp-trigger'], text: ['No business location is set up for plumbingpros.com.'] },
+  { q: 'sidepanel.html?state=local-no-site', need: ['.sp-dir'], no: ['.sp-trigger'], text: ['NO SITE CHOSEN'] },
+  { q: 'sidepanel.html?state=main-known', need: ['.sp-dir', '.sp-row[data-url]'], text: ['Citation: inconsistent'] },
   { q: 'sidepanel.html?state=lb-outlets&section=outlets',
     need: ['#spAppearance button[data-mode="auto"][aria-pressed="true"]'],
     no: ['#spAppearance button[data-mode="light"][aria-pressed="true"]', '#spAppearance button[data-mode="dark"][aria-pressed="true"]'] },

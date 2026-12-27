@@ -3,7 +3,9 @@
 // The one side panel (src/sidepanel/frame.js) keeps two lines in view:
 // "Working on", the site the person chose, and "Viewing", the page in the
 // tab. This file holds the words, the markup and the small decisions, all
-// pure; frame.js holds the listeners and the DOM.
+// pure; frame.js holds the listeners and the DOM. The one exception is the
+// tab bar's handling (paintTablist, bindTablist): the frame, a module, and
+// sidepanel.js, a classic script, both have a bar and both read this file.
 //
 // Every value from a page, a tab or the account is escaped here.
 //
@@ -144,6 +146,86 @@
     return null;
   }
 
+  const tabsOf = (bar) => [...bar.querySelectorAll('[role="tab"]')];
+
+  /** Marks the tab of `bar` whose `data-<key>` is `current` as selected. */
+  function paintTablist(bar, key, current) {
+    tabsOf(bar).forEach((b) => {
+      const on = b.dataset[key] === current;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  /** Calls `pick(value)` for a click or an arrow key on a tab of `bar`. */
+  function bindTablist(bar, key, pick) {
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('[role="tab"]');
+      if (b) pick(b.dataset[key]);
+    });
+    bar.addEventListener('keydown', (e) => {
+      const from = e.target.closest('[role="tab"]');
+      const to = from && tabAfterKey(tabsOf(bar).map((b) => b.dataset[key]), from.dataset[key], e.key);
+      if (!to) return;
+      e.preventDefault();
+      pick(to);
+      tabsOf(bar).find((b) => b.dataset[key] === to)?.focus();
+    });
+  }
+
+  /**
+   * What LOCAL can show for a tab module's ctx. Only 'ready' has a business
+   * to act on; every other state offers nothing that runs or writes.
+   *   'signed-out', 'loading', 'failed'   the account's list is not here
+   *   'no-site'                           no working site chosen
+   *   'no-business'                       none of the account's is on it
+   *   'choose'                            several are, and none is chosen
+   */
+  function localState({ account, listed, site, location }) {
+    const code = listed.error && listed.error.code;
+    if (account === 'no_key' || account === 'invalid' || code === 'unauthorized' || code === 'no_key') return 'signed-out';
+    if (!account || listed.status === 'loading') return 'loading';
+    if (listed.status === 'failed') return 'failed';
+    if (!site) return 'no-site';
+    if (location.status === 'none') return 'no-business';
+    return location.business ? 'ready' : 'choose';
+  }
+
+  /**
+   * The citation in `list` for `directory` (matchDirectory's answer), null
+   * when there is none, undefined when the list is not loaded. `match` is
+   * matchDirectory: a citation's address says which directory it is on, and
+   * its name counts only when the address does not.
+   */
+  function citationOn(list, directory, match) {
+    if (!list) return undefined;
+    return list.find((c) => {
+      const on = match(c.directory_url);
+      return on ? on.domain === directory.domain
+        : String(c.directory_name || '').toLowerCase() === directory.name.toLowerCase();
+    }) || null;
+  }
+
+  /**
+   * The card for the directory being viewed: its name, and the chosen
+   * business's citation there. `citation`: null for none, undefined while
+   * the citations are not loaded, which must not read as "none".
+   */
+  function directoryCard({ name, citation, business }) {
+    let line = 'Choose a location to see its citation';
+    if (business) {
+      if (citation) line = `Citation: ${citation.status}`;
+      else line = citation === null ? 'No citation saved for this directory'
+        : 'Open CITATIONS to see if one is saved for this directory';
+    }
+    return `<div class="sp-dir">
+      <div class="sp-dir-name">${esc(name)}</div>
+      ${business ? `<div class="sp-dir-line">${esc(business.name)}</div>` : ''}
+      <div class="sp-dir-line">${esc(line)}</div>
+    </div>`;
+  }
+
   /** How old an analysis is, from its `capturedAt`; '' when it has none. */
   function scannedLine(capturedAt, now) {
     const at = Date.parse(capturedAt);
@@ -197,6 +279,7 @@
 
   return {
     header, viewingText, viewingParts, scanLine, settled, tabFor, tabAfterKey,
+    paintTablist, bindTablist, localState, citationOn, directoryCard,
     scannedLine, accountMark, locationText, isCurrent
   };
 });
