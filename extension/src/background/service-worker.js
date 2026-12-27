@@ -442,12 +442,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
-  if (request.action === 'checkDirectory') {
-    const match = matchDirectory(request.url);
-    sendResponse({ match });
-    return true;
-  }
-
   if (request.action === 'extractNap') {
     chrome.scripting.executeScript({
       target: { tabId: request.tabId },

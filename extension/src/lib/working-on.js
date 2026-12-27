@@ -12,7 +12,13 @@
 // One record in chrome.storage.local (`sbwWorkingOn`):
 //   site       the chosen site (a bare domain), or null
 //   pinned     true: no switch is offered
-//   locations  { site: business ID } for sites with several businesses
+//   locations  { site: business ID }: the location chosen for a site, and
+//              under NO_SITE the one chosen while no site is
+//
+// A business belongs to the site its website is on. One with no website, or
+// whose website is a page on a shared host (a directory such as Facebook),
+// belongs to none: it is used only where the person chose it. `isShared(host)`
+// says which hosts those are; the caller passes it in.
 //
 // Dual-export pattern (see src/lib/sync-state.js): attaches to
 // `globalThis.SBWWorkingOn` when loaded as a classic <script> after
@@ -29,10 +35,22 @@
 
   const STORAGE_KEY = 'sbwWorkingOn';
 
-  /** Every site offered, once each: tracked, typed, then the businesses'. */
-  function listOf(src) {
+  // The key in `locations` for "no site". siteOf() never answers it.
+  const NO_SITE = '(no site)';
+
+  /** The site a business belongs to, or ''. */
+  function siteOfBusiness(b, isShared) {
+    const site = settings.siteOf(b.website);
+    return site && isShared && isShared(site) ? '' : site;
+  }
+
+  /**
+   * Every site offered, once each: tracked, typed, then the businesses'. A
+   * shared host is a site only when it is tracked or typed.
+   */
+  function listOf(src, isShared) {
     const all = [].concat(src.trackerSites || [], src.typedSites || [],
-      (src.businesses || []).map((b) => b.website));
+      (src.businesses || []).map((b) => siteOfBusiness(b, isShared)));
     // mergeSites onto an empty list keeps the first of each.
     return settings.mergeSites([], all.map(settings.siteOf).filter(Boolean));
   }
@@ -79,23 +97,37 @@
     return Object.assign(copy(state), { pinned: !!on });
   }
 
+  /** `site` null: the location while no site is chosen. */
   function setLocation(state, site, businessId) {
     const next = copy(state);
-    next.locations[site] = String(businessId); // isState takes text only
+    next.locations[site || NO_SITE] = String(businessId); // isState takes text only
     return next;
   }
 
   /** The businesses whose website is on `site`. */
-  function businessesFor(site, businesses) {
+  function businessesFor(site, businesses, isShared) {
     if (!site) return [];
-    return (businesses || []).filter((b) => settings.siteOf(b.website) === site);
+    return (businesses || []).filter((b) => siteOfBusiness(b, isShared) === site);
   }
 
-  /** The business location that goes with `site`. */
-  function locationFor(state, site, businesses) {
-    const here = businessesFor(site, businesses);
+  /** The businesses that belong to no site. */
+  function withoutSite(businesses, isShared) {
+    return (businesses || []).filter((b) => !siteOfBusiness(b, isShared));
+  }
+
+  /**
+   * The business location that goes with `site` (null: no site). One that
+   * belongs to no site only when it is the stored choice. `before`: the ID
+   * chosen before 1.24.0, which was for no site in particular; it counts for
+   * the site its business is on, while no location is stored for that site.
+   */
+  function locationFor(state, site, businesses, isShared, before) {
+    const here = businessesFor(site, businesses, isShared);
+    const stored = state && state.locations && state.locations[site || NO_SITE];
+    const other = withoutSite(businesses, isShared).find((b) => String(b.id) === stored);
+    if (other) return { business: other, status: 'chosen' };
     if (here.length < 2) return { business: here[0] || null, status: here.length ? 'one' : 'none' };
-    const id = state && state.locations && state.locations[site];
+    const id = stored || String(before);
     const chosen = here.find((b) => String(b.id) === id);
     return chosen ? { business: chosen, status: 'chosen' } : { business: null, status: 'choose' };
   }
@@ -138,6 +170,7 @@
 
   return {
     STORAGE_KEY,
+    NO_SITE,
     listOf,
     resolve,
     offer,
@@ -145,6 +178,7 @@
     pin,
     setLocation,
     businessesFor,
+    withoutSite,
     locationFor,
     isState,
     load,

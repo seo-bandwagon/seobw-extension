@@ -26,7 +26,7 @@ const PAGE = {
 async function open({ sitesAnswer = null, url = 'https://other.example/a', local = {}, key = '', cached = null, businesses = BIZ, citations = [], sites = [], allUrls = true, links = {}, session = {} } = {}) {
   vi.resetModules();
   const data = { ...local };
-  const ev = { message: event(), changed: event(), activated: event(), updated: event(), removed: event() };
+  const ev = { message: event(), changed: event(), activated: event(), updated: event(), removed: event(), committed: event() };
   const io = { failGet: false, failSaved: false, failSet: false, sites: sitesAnswer, cached, sent: [], tab: { id: 7, windowId: 1, url, title: 'A page' } };
   const pick = (k) => (k === null ? { ...data } : Object.fromEntries([].concat(k).filter((n) => n in data).map((n) => [n, data[n]])));
   const write = vi.fn(async (items) => {
@@ -60,6 +60,7 @@ async function open({ sitesAnswer = null, url = 'https://other.example/a', local
       onChanged: ev.changed
     },
     tabs: { query: vi.fn(async () => [io.tab]), sendMessage: vi.fn(async () => PAGE), onActivated: ev.activated, onUpdated: ev.updated, onRemoved: ev.removed },
+    webNavigation: { onCommitted: ev.committed },
     scripting: { executeScript: vi.fn(async () => {}) },
     permissions: { contains: vi.fn(async () => allUrls), request: vi.fn(async () => true) }
   });
@@ -107,6 +108,12 @@ const choose = async (site) => {
   s.dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
 };
+/** The tab's page loads again: Chrome says "loading", then commits it. */
+const reload = async (p) => {
+  p.ev.updated.fire(7, { status: 'loading' }, p.io.tab);
+  p.ev.committed.fire({ tabId: 7, frameId: 0, url: p.io.tab.url });
+  await settle();
+};
 const typed = (...ownSites) => ({ serpSettings: { ownSites } });
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -129,13 +136,15 @@ describe('the page', () => {
   });
 });
 
+const KEPT = "Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on.";
+
 describe('signed out', () => {
   it('has the header and PAGE, reads nothing from the page and stores nothing', async () => {
     const p = await open();
     expect(text('#spContext')).toContain('Working on No site chosen Add your site');
     expect(text('#spContext')).toContain('Viewing other.example/a Other site');
     expect(tab()).toBe('page');
-    expect(text('.pg-scan')).toContain("Scanning keeps this page's analysis in this browser only.");
+    expect(text('.pg-scan')).toContain("Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on.");
     expect(text('#spUser')).toBe('Signed out');
     await p.go('https://third.example/');
     await p.go('https://yelp.com/biz/acme', 8);
@@ -145,6 +154,18 @@ describe('signed out', () => {
     expect(p.io.sent).not.toContain('accountSites');
     expect(p.ask).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('sends no analysis that is waiting', async () => {
+    const waiting = { ...PAGE, url: 'https://other.example/a', sync: { status: 'pending', attempts: 0, nextAt: 0 } };
+    const p = await open({ local: { capture_1: waiting } });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(p.data.capture_1).toEqual(waiting);
+    expect($('.pg-sync').hidden).toBe(true);
+    // The same start sends it once there is a key.
+    const q = await open({ key: KEY, local: { ...VALID, capture_1: waiting } });
+    expect(fetch.mock.calls.map(([u]) => String(u)).filter((u) => u.endsWith('/v1/captures'))).toHaveLength(1);
+    expect(q.data.capture_1.sync.attempts).toBe(1);
   });
 
   it('LOCAL asks for the account; WORK works without one', async () => {
@@ -222,6 +243,31 @@ describe('PAGE', () => {
     expect($('.pg-list')).not.toBeNull();
   });
 
+  it('Scan again is beside the age of a result, and reads the page anew on a click', async () => {
+    const p = await open({ cached: PAGE });
+    expect([...$('.pg-again').children].map((n) => n.textContent)).toEqual(['Scan again', KEPT]);
+    expect($('.pg-again').previousElementSibling.textContent).toContain('Scanned just now');
+    expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+    await click('.pg-again button');
+    // The worker still has the last answer, which is not taken for a new one.
+    expect(p.io.cached).not.toBeNull();
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(1);
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(7, { action: 'analyze' });
+    expect($('.pg-list')).not.toBeNull();
+    await click('.pg-again button');
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('Scan again asks for access as Scan does', async () => {
+    await open({ cached: PAGE, allUrls: false });
+    chrome.tabs.sendMessage.mockRejectedValueOnce(new Error('no receiver'));
+    await click('.pg-again button');
+    expect(text('section .pg-primary')).toBe('Allow access to analyze other tabs');
+    await click('section .pg-primary');
+    expect($('.pg-list')).not.toBeNull();
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
   it('a slow scan of one page never paints over another, or another tab', async () => {
     const p = await open();
     let answer;
@@ -266,7 +312,6 @@ describe("PAGE keeps what it found", () => {
   const asks = (p) => p.io.sent.filter((a) => a === 'getCachedAnalysis').length;
   const local = () => typed('a.com', 'b.com');
   const WORKING = { sbwWorkingOn: { site: 'a.com', pinned: false, locations: {} } };
-  const fire = async (p, info, id = 7) => { p.ev.updated.fire(id, info, { ...p.io.tab, id }); await settle(); };
 
   it('a scan, then Pin: the checks are still there and were not painted again', async () => {
     const p = await open({ local: { ...local(), ...WORKING } });
@@ -320,7 +365,7 @@ describe("PAGE keeps what it found", () => {
     let grant;
     chrome.permissions.request.mockImplementation(() => new Promise((r) => { grant = r; }));
     $('section .pg-primary').click();
-    await fire(p, { status: 'loading' });
+    await reload(p);
     grant(true);
     await settle();
     expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(1);
@@ -353,7 +398,7 @@ describe("PAGE keeps what it found", () => {
     const p = await open();
     await click('.pg-scan button');
     p.io.cached = { ...PAGE, capturedAt: '2026-01-01T00:00:00Z' };
-    await fire(p, { status: 'loading' });
+    await reload(p);
     expect($('.pg-list')).toBeNull();
     expect($('.pg-scan')).not.toBeNull();
     // One taken since the reload (the popup's) is.
@@ -363,12 +408,39 @@ describe("PAGE keeps what it found", () => {
     expect($('.pg-list')).not.toBeNull();
   });
 
+  it('a frame inside the page that loads clears nothing; the page itself does', async () => {
+    const p = await open();
+    await click('.pg-scan button');
+    const checks = $('.pg-list');
+    p.ev.updated.fire(7, { status: 'loading' }, p.io.tab);
+    p.ev.committed.fire({ tabId: 7, frameId: 31, url: 'https://ads.example/' });
+    p.ev.updated.fire(7, { status: 'complete' }, p.io.tab);
+    await settle();
+    expect($('.pg-list')).toBe(checks);
+    await reload(p);
+    expect($('.pg-list')).toBeNull();
+  });
+
+  it('another tab that loads again loses its own result only', async () => {
+    const p = await open({ url: 'https://one.example/' });
+    await click('.pg-scan button');
+    await p.go('https://two.example/', 8);
+    await click('.pg-scan button');
+    p.ev.committed.fire({ tabId: 7, frameId: 0, url: 'https://one.example/' });
+    await settle();
+    expect($('.pg-list')).not.toBeNull();
+    p.io.tab = { ...p.io.tab, id: 7, url: 'https://one.example/' };
+    p.ev.activated.fire({ tabId: 7, windowId: 1 });
+    await settle();
+    expect($('.pg-list')).toBeNull();
+  });
+
   it('a scan the page reloaded under is dropped; so is a closed tab', async () => {
     const p = await open();
     let answer;
     chrome.tabs.sendMessage.mockImplementation(() => new Promise((r) => { answer = r; }));
     await click('.pg-scan button');
-    await fire(p, { status: 'loading' });
+    await reload(p);
     answer(PAGE);
     await settle();
     expect($('.pg-list')).toBeNull();
@@ -409,7 +481,7 @@ describe('an account that cannot be read', () => {
     p.data.dataCollection = false;
     p.ev.changed.fire({ dataCollection: { newValue: false } }, 'local');
     await settle();
-    expect(text('.pg-scan')).toContain('in this browser only.');
+    expect(text('.pg-scan')).toContain('It is sent to your account if you later turn sync on.');
   });
 
   it('the scan line does not wait for the site lists', async () => {
@@ -419,7 +491,7 @@ describe('an account that cannot be read', () => {
     p.data.dataCollection = false;
     p.ev.changed.fire({ dataCollection: { newValue: false } }, 'local');
     await settle();
-    expect(text('.pg-scan')).toContain('in this browser only.');
+    expect(text('.pg-scan')).toContain('It is sent to your account if you later turn sync on.');
   });
 
   it('says what the account button is', async () => {
@@ -443,7 +515,7 @@ describe('Working on', () => {
     const p = await open({ key: KEY, local: { ...VALID, ...typed('typed.com') } });
     await choose('acme.com');
     expect(p.writes()).toEqual([{ site: 'acme.com', pinned: false, locations: {} }]);
-    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, location: { status: 'one', business: BIZ[0] }, business: BIZ[0], siteSettled: true, account: 'connected', listed: { status: 'ready' } });
+    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, withoutSite: [], location: { status: 'one', business: BIZ[0] }, business: BIZ[0], siteSettled: true, account: 'connected', listed: { status: 'ready' } });
   });
 
   it('pinning the only site stores the site', async () => {
@@ -614,6 +686,165 @@ describe('LOCAL and its location', () => {
     expect(p.sets('cfSelectedBusiness')).toEqual([]);
     await click('#spSec-campaigns');
     expect(acted(p)).not.toContain('b3');
+  });
+
+  describe('a business with no website', () => {
+    const VAN = { id: 'b9', name: 'Lone Van', city: 'Kent', state: 'WA' };
+    const PAGE_ONLY = { id: 'b8', name: 'Social Cafe', website: 'https://www.facebook.com/socialcafe' };
+    const WITH = [...ALL, VAN, PAGE_ONLY];
+    const NO_SITE = () => globalThis.SBWWorkingOn.NO_SITE;
+    const row = (id) => `.sp-row[data-id="${id}"]`;
+
+    it('is never used without a click', async () => {
+      for (const over of [
+        { businesses: WITH, local: { ...on('acme.com'), cfSelectedBusiness: 'b9' } },
+        { businesses: WITH, local: { ...on('none.com'), cfSelectedBusiness: 'b9' } },
+        { businesses: WITH, local: { ...VALID, cfSelectedBusiness: 'b9' } },
+        { businesses: [VAN], local: { ...VALID, cfSelectedBusiness: 'b9' } }
+      ]) {
+        const p = await local(over);
+        expect(p.frame.spCtx().business).toBeNull();
+        expect(document.querySelector('[data-choose="b9"]')).toBeNull();
+        for (const s of ['businesses', 'campaigns', 'citations']) await click(`#spSec-${s}`);
+        expect($('#spRun')).toBeNull();
+        expect(acted(p)).toEqual([]);
+        expect(p.writes()).toEqual([]);
+      }
+    });
+
+    it('a click uses it for the site worked on, its row says so, and a campaign runs for it', async () => {
+      const p = await local({ businesses: WITH, local: on('bolt.io') });
+      await click('#spSec-businesses');
+      await click(row('b9'));
+      expect(p.sets('sbwWorkingOn')).toEqual([{ site: 'bolt.io', pinned: false, locations: { 'bolt.io': 'b9' } }]);
+      expect(p.sets('cfSelectedBusiness')).toEqual(['b9']);
+      expect($('#spBizNote').hidden).toBe(true);
+      expect(text('.sp-row.selected')).toContain('Lone Van');
+      expect(text('.sp-row.selected')).toContain('No website');
+      expect($('.sp-row.selected .sp-row-mark').hidden).toBe(false);
+      expect(text(row('b3'))).not.toContain('No website');
+      expect(text('#spContext')).toContain('Lone Van, Kent');
+      p.ct.citations.mockClear();
+      await click('#spSec-campaigns');
+      await click('#spRun');
+      expect(p.ct.trigger.mock.calls).toEqual([['b9']]);
+      await click('#spSec-citations');
+      expect(p.ct.citations.mock.calls).toEqual([['b9']]);
+      expect(hidden('#spExport')).toBe(false);
+      // The site's own business takes over again on a click.
+      await click('#spSec-businesses');
+      await click(row('b3'));
+      expect(p.frame.spCtx().business.id).toBe('b3');
+    });
+
+    it('stays the choice when the panel opens again', async () => {
+      const p = await local({ businesses: WITH, local: on('acme.com') });
+      await click('#spSec-businesses');
+      await click(row('b9'));
+      const q = await local({ businesses: WITH, local: { ...p.data } });
+      expect(acted(q)).toEqual(['b9']);
+      expect(q.writes()).toEqual([]);
+      await choose('bolt.io');
+      expect(q.frame.spCtx().business.id).toBe('b3');
+    });
+
+    it('is chosen for no site when there is none, and is kept too', async () => {
+      const p = await local({ businesses: [VAN, PAGE_ONLY], local: VALID });
+      expect(text('#spBody')).toContain('under BUSINESSES');
+      await click('#spSec-businesses');
+      await click(row('b8'));
+      expect(p.writes()).toEqual([{ site: null, pinned: false, locations: { [NO_SITE()]: 'b8' } }]);
+      await click('#spSec-campaigns');
+      await click('#spRun');
+      expect(p.ct.trigger.mock.calls).toEqual([['b8']]);
+      const q = await local({ businesses: [VAN, PAGE_ONLY], local: { ...p.data } });
+      expect(acted(q)).toEqual(['b8']);
+      expect(text('.sp-dir')).toContain('Social Cafe');
+    });
+
+    it('waits for the site lists before it is used for no site', async () => {
+      let answer;
+      const p = await local({ businesses: [VAN], sitesAnswer: new Promise((r) => { answer = r; }),
+        local: { ...VALID, sbwWorkingOn: { site: null, pinned: false, locations: { [globalThis.SBWWorkingOn?.NO_SITE || '(no site)']: 'b9' } } } });
+      expect(acted(p)).toEqual([]);
+      expect(text('#spContext')).not.toContain('Lone Van');
+      answer({ ok: true, sites: ['tracked.com'] });
+      await settle();
+      expect(p.frame.spCtx()).toMatchObject({ site: 'tracked.com', business: null });
+      expect(acted(p)).toEqual([]);
+    });
+
+    it('a page on a directory does not make that directory a site', async () => {
+      const p = await local({ url: 'https://www.facebook.com/someone-else', businesses: WITH, local: on('bolt.io') });
+      expect([...document.querySelectorAll('#spContext option')].map((o) => o.value)).toEqual(['bolt.io', 'acme.com']);
+      expect(p.frame.spCtx().kind).toBe('directory');
+      expect(text('#spContext')).not.toContain('Your site');
+      // Typed in Options, or tracked, it is one.
+      const q = await local({ url: 'https://www.facebook.com/someone-else', local: { ...on('bolt.io'), ...typed('facebook.com') } });
+      expect(q.frame.spCtx().kind).toBe('own');
+    });
+  });
+
+  describe('the business chosen before 1.24.0', () => {
+    it('is the location of its site until another is chosen, and nothing is written', async () => {
+      const p = await local({ local: { ...on('acme.com'), cfSelectedBusiness: 'b2' } });
+      expect(acted(p)).toEqual(['b2']);
+      expect(text('#spContext')).toContain('Acme South, Kent');
+      expect(p.sets('sbwWorkingOn')).toEqual([]);
+      expect(p.sets('cfSelectedBusiness')).toEqual([]);
+      await click('#spSec-businesses');
+      await click('.sp-row[data-id="b1"]');
+      expect(p.writes().at(-1).locations).toEqual({ 'acme.com': 'b1' });
+      expect(p.frame.spCtx().business.id).toBe('b1');
+    });
+
+    it('gives way to a stored location, and goes with its account', async () => {
+      const p = await local({ local: { ...on('acme.com', { 'acme.com': 'b1' }), cfSelectedBusiness: 'b2' } });
+      expect(acted(p)).toEqual(['b1']);
+      const q = await local({ local: { ...on('acme.com'), cfSelectedBusiness: 'b2' } });
+      q.ev.changed.fire({ apiKey: { newValue: KEY } }, 'sync');
+      await settle();
+      expect(q.frame.spCtx().business).toBeNull();
+    });
+  });
+
+  it('a tab that could not be shown leaves the view in the page, and LOCAL shows again', async () => {
+    const p = await local({ local: on('bolt.io') });
+    await click('#spSec-campaigns');
+    let done;
+    p.ct.trigger.mockImplementation(() => new Promise((r) => { done = r; }));
+    await click('#spRun');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const card = vi.spyOn(globalThis.SBWPanelView, 'directoryCard').mockImplementation(() => { throw new Error('card'); });
+    await p.go('https://www.bbb.org/x');
+    expect(text('#spPanel')).toContain('This tab could not be shown.');
+    expect($('#spBody')).not.toBeNull();
+    card.mockRestore();
+    done({ status: 'completed' });
+    await settle();
+    await p.go('https://www.manta.com/x');
+    expect($('#spPanel #spBody')).not.toBeNull();
+    expect(text('.sp-dir')).toContain('Manta Bolt');
+    expect($('#spRun').disabled).toBe(false);
+  });
+
+  it('exports the citations with no cell that runs as a formula', async () => {
+    await local({ local: on('bolt.io'), citations: [
+      { directory_name: 'Yelp', directory_url: YELP, status: 'active', nap_match_score: '0.85', found_name: '=1+1', found_phone: '(253) 555-0100', last_checked_at: '2026-01-05' },
+      { directory_name: 'A, "B"', directory_url: 'https://b.example/', status: 'missing', created_at: '2026-01-06' }
+    ] });
+    let blob, name;
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b) => { blob = b; return 'blob:x'; }, revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { name = this.download; });
+    await click('#spExport');
+    const csv = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsText(blob); });
+    const lines = csv.replace(/^\uFEFF/, '').trimEnd().split(/\r?\n/);
+    expect(lines[0]).toBe('Directory,URL,Status,NAP score,Found name,Found phone,Last checked');
+    expect(lines[1]).toContain("'=1+1");
+    expect(lines[1].split(',').map((c) => c.replace(/^"|"$/g, ''))).toEqual(['Yelp', YELP, 'active', '85%', "'=1+1", '(253) 555-0100', '2026-01-05']);
+    expect(lines[2]).toMatch(/^"A, "+B"+,/);
+    expect(name).toMatch(/^citations-bolt-\d{4}-\d\d-\d\d\.csv$/);
+    expect(text('#spFootStat')).toBe('Exported 2 citations');
   });
 
   it('says plainly when the site has no business, and when no site is chosen', async () => {

@@ -793,7 +793,6 @@ function handleMessage(msg) {
     case 'fpScrollTo': return { scrollY: msg.y };
     case 'fpHideFixed': return { hidden: 1 };
     case 'fpRestore': return { ok: true };
-    case 'checkDirectory': return { match: matchDirectory(msg.url) };
     case 'extractNap':
       if (PREVIEW_STATE === 'nap-error') return { error: 'No NAP block found on this page.' };
       return PREVIEW_STATE === 'nap-perfect' ? FX.napPerfect : FX.napDrift;

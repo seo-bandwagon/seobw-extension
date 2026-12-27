@@ -58,6 +58,7 @@ let working = null;      // SBWWorkingOn's record
 let typedSites = [];
 let trackerSites = [];
 let businesses = [];
+let chosenBefore = null; // the business chosen before 1.24.0 (localTab.POPUP_KEY)
 let listed = { status: 'loading' }; // the businesses: loading, ready, or failed with its error
 const lists = { asked: false, complete: false };
 let account = null;      // accountState()'s last answer
@@ -65,13 +66,18 @@ let loads = 0;           // the front tab started loading again
 let opportunities = 0;   // the saved list changed
 let keys = 0;            // the account's key changed
 
-const siteList = () => W.listOf({ trackerSites, typedSites, businesses });
+// A website on a directory's host is a page there, not the business's site.
+const isShared = (host) => !!globalThis.matchDirectory(`https://${host}`);
+const siteList = () => W.listOf({ trackerSites, typedSites, businesses }, isShared);
+const locationOf = (site) => W.locationFor(working, site, businesses, isShared, chosenBefore);
 
 /**
  * What a tab module is told: the page being viewed and the working site.
  *   businesses  the account's businesses on that site
+ *   withoutSite its businesses that belong to no site, for the person to choose
  *   location    { status, business }: 'none'; 'one', that one; 'several',
- *               the remembered one, or null while it is still to be chosen
+ *               the remembered one, or null while it is still to be chosen;
+ *               'no-website', one of `withoutSite` that the person chose
  *   business    location.business
  *   siteSettled false while the site is only the first of the lists to answer:
  *               the others may bring more sites, and then none is chosen
@@ -81,8 +87,9 @@ const siteList = () => W.listOf({ trackerSites, typedSites, businesses });
  */
 export function spCtx() {
   const { site, status } = W.resolve(working, siteList());
-  const { business } = W.locationFor(working, site, businesses);
-  const here = W.businessesFor(site, businesses);
+  const { business } = locationOf(site);
+  const here = W.businessesFor(site, businesses, isShared);
+  const several = here.length > 1 ? 'several' : here.length ? 'one' : 'none';
   return {
     tabId: front.tabId,
     url: front.url,
@@ -91,7 +98,8 @@ export function spCtx() {
     site,
     siteSettled: lists.asked || (status !== 'only' && status !== 'none'),
     businesses: here,
-    location: { status: here.length > 1 ? 'several' : here.length ? 'one' : 'none', business },
+    withoutSite: W.withoutSite(businesses, isShared),
+    location: { status: business && !here.includes(business) ? 'no-website' : several, business },
     business,
     account: account && account.state,
     listed,
@@ -105,12 +113,14 @@ let headerMarkup = null;
 function paintHeader(list) {
   const resolved = W.resolve(working, list);
   const { host, path } = V.viewingParts(front.url);
+  // While the lists are on their way, "no site" may only mean "not yet".
+  const named = resolved.site || spCtx().siteSettled;
   const markup = V.header({
     resolved: V.settled(resolved, lists),
     offer: W.offer(working, hostOf(front.url), list),
     pinned: !!(working && working.pinned),
     list,
-    location: V.locationText(W.locationFor(working, resolved.site, businesses)),
+    location: named ? V.locationText(locationOf(resolved.site)) : null,
     viewing: { host, path, kind },
   });
   // Unchanged markup is left alone, so an open site list stays open.
@@ -131,7 +141,7 @@ function paintTabs() {
 function bodyKey() {
   const ctx = spCtx();
   const extra = {
-    businesses: () => [ctx.businesses, ctx.location, ctx.listed, ctx.siteSettled],
+    businesses: () => [ctx.businesses, ctx.withoutSite, ctx.location, ctx.listed, ctx.siteSettled],
     opportunities: () => opportunities,
     key: () => keys,
   };
@@ -168,6 +178,9 @@ async function paintBody(newPage) {
     const p = document.createElement('p');
     p.className = 'sp-soon';
     p.textContent = 'This tab could not be shown. Close the panel and open it again.';
+    // Put away, not thrown away: what still runs in them finds its elements.
+    globalThis.SBWLinks.unmount();
+    globalThis.SBWLocalLegacy.unmount();
     body.replaceChildren(p);
   }
 }
@@ -217,8 +230,9 @@ function watchTabs() {
     if (await readFront()) repaint();
   });
   chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
-    const gone = !!info.url || info.status === 'loading';
-    // Any tab: PAGE remembers the others' results too.
+    // Any tab: PAGE remembers the others' results too. Not on 'loading',
+    // which a frame inside the page causes as well (see onCommitted below).
+    const gone = !!info.url;
     if (gone) pageTab.forget(tabId);
     if (tabId !== front.tabId) return;
     // A title that comes late paints nothing; Save opportunity reads it.
@@ -227,6 +241,15 @@ function watchTabs() {
     if (gone) loads++;
     setFront(tab);
     repaint();
+  });
+  // The page itself (frame 0) loaded again, or another one did.
+  chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
+    if (frameId !== 0) return;
+    pageTab.forget(tabId);
+    if (tabId !== front.tabId) return;
+    loads++;
+    // For another address, tabs.onUpdated brings the tab and paints.
+    if (url === front.url) repaint();
   });
   chrome.tabs.onRemoved.addListener((tabId) => pageTab.closed(tabId));
 }
@@ -388,6 +411,7 @@ function watchStorage() {
       keys++;
       trackerSites = [];
       businesses = [];
+      chosenBefore = null;
       listed = { status: 'loading' };
       lists.asked = false;
       lists.complete = false;
@@ -410,6 +434,15 @@ function watchStorage() {
 
 /* ---------------------------------- start ---------------------------------- */
 
+/** Read only: a location is stored from a click (tab-local.js). */
+async function readChosenBefore() {
+  try {
+    return (await chrome.storage.local.get(localTab.POPUP_KEY))[localTab.POPUP_KEY] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 (async function start() {
   const manifest = chrome.runtime.getManifest();
   $('spVersion').textContent = 'v' + manifest.version;
@@ -421,9 +454,10 @@ function watchStorage() {
   watchTabs();
   watchStorage();
 
-  const [state, settings] = await Promise.all([W.load(), S.load(), readFront()]);
+  const [state, settings, before] = await Promise.all([W.load(), S.load(), readChosenBefore(), readFront()]);
   working = state;
   typedSites = settings.ownSites;
+  chosenBefore = before;
   await repaint();
 
   readAccount();

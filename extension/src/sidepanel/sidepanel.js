@@ -96,17 +96,15 @@ async function checkSignedIn() {
   const stored = await chrome.storage.local.get(['sbwUser', 'sbwKeyStatus']);
   if (stored.sbwKeyStatus === 'invalid') return { signedIn: false };
 
-  if (SBWCitations.isUserCacheFresh(stored.sbwUser)) {
-    return { signedIn: true, user: stored.sbwUser.data };
-  }
+  if (SBWCitations.isUserCacheFresh(stored.sbwUser)) return { signedIn: true };
 
   // 1.10.3: only a refused key signs out; a 429, a 503 or no connection
   // keeps the panel signed in, and the section's own call says what failed.
   const res = await SBW.verifyKey();
-  if (!res.ok) return { signedIn: SBWCitations.signedInAfterVerify(res), user: null };
+  if (!res.ok) return { signedIn: SBWCitations.signedInAfterVerify(res) };
 
   await chrome.storage.local.set({ sbwUser: { data: res.data, at: Date.now() } });
-  return { signedIn: true, user: res.data };
+  return { signedIn: true };
 }
 
 // What each view says signed out (1.10.3: Link Building had the Citations
@@ -248,6 +246,10 @@ function isCurrent(run) { return run === spRunId; }
 // The states in which the account's businesses are known and can be listed.
 const LISTED = ['ready', 'no-site', 'no-business', 'choose'];
 
+// One with no website is never offered here, only named: choosing it is a
+// click on its row.
+const orWithoutSite = () => (spLocal.withoutSite.length ? ' To use a business with no website, choose it under BUSINESSES.' : '');
+
 /**
  * CAMPAIGNS and CITATIONS act on one location. Without one, this says what is
  * missing in their place and answers true. BUSINESSES needs only the list.
@@ -266,9 +268,9 @@ function showNoLocation(body, name) {
     body.innerHTML = spEmpty('⚠', "CAN'T REACH SEO BANDWAGON", SBWCitations.ctErrorMessage(code, message), 'spRetry', 'TRY AGAIN');
     on('spRetry', () => spActions.retry());
   } else if (state === 'no-site') {
-    body.innerHTML = spEmpty('◎', 'NO SITE CHOSEN', 'Choose a site at the top of this panel, under Working on, to see its citations.');
+    body.innerHTML = spEmpty('◎', 'NO SITE CHOSEN', 'Choose a site at the top of this panel, under Working on, to see its citations.' + orWithoutSite());
   } else if (state === 'no-business') {
-    body.innerHTML = spEmpty('⌸', 'NO BUSINESS LOCATION', `No business location is set up for ${site}. Add one in your SEO Bandwagon dashboard to track its citations.`, 'spAddBusiness', 'OPEN DASHBOARD');
+    body.innerHTML = spEmpty('⌸', 'NO BUSINESS LOCATION', `No business location is set up for ${site}. Add one in your SEO Bandwagon dashboard to track its citations.${orWithoutSite()}`, 'spAddBusiness', 'OPEN DASHBOARD');
     on('spAddBusiness', () => openDashboard('/dashboard/citations'));
   } else if (state === 'choose') {
     renderChooser(body);
@@ -294,20 +296,17 @@ function renderChooser(body) {
 }
 
 /**
- * A click on a business. On the working site it becomes the location acted
- * on, through tab-local.js, which stores it and calls use() again; one on
- * another site is only explained.
+ * A click on a business. On the working site, or with no website, it becomes
+ * the location acted on, through tab-local.js, which stores it and calls use()
+ * again; one on another site is only explained.
  */
 function chooseBusiness(id) {
-  const here = (spLocal.businesses || []).find(b => String(b.id) === id);
+  const here = (spLocal.businesses || []).concat(spLocal.withoutSite || []).find(b => String(b.id) === id);
   if (here) { spActions.choose(here); return; }
   const b = spBusinesses.find(x => String(x.id) === id);
-  const site = b && SBWSerpSettings.siteOf(b.website);
   const note = document.getElementById('spBizNote');
   if (!b || !note) return;
-  note.textContent = site
-    ? `${b.name} belongs to ${site}. Choose that site under Working on to use it.`
-    : `${b.name} has no website, so it belongs to no site. Add its website in your dashboard to use it.`;
+  note.textContent = `${b.name} belongs to ${SBWSerpSettings.siteOf(b.website)}. Choose that site under Working on to use it.`;
   note.hidden = false;
 }
 
@@ -334,12 +333,13 @@ async function sectionBusinesses(body, run) {
     return;
   }
 
+  const noWebsite = new Set(spLocal.withoutSite.map(b => String(b.id)));
   body.innerHTML = '<p class="sp-biz-note" id="spBizNote" role="status" hidden></p>' + spBusinesses.map(b => `
     <button type="button" class="sp-row" data-id="${spEsc(b.id)}">
       <span class="sp-idx">${spEsc(spInitials(b.name))}</span>
       <span class="sp-row-body">
         <span class="sp-row-t">${spEsc(b.name)}</span>
-        <span class="sp-row-s">${spEsc([b.city, b.state].filter(Boolean).join(', '))}</span>
+        <span class="sp-row-s">${spEsc([noWebsite.has(String(b.id)) && 'No website', [b.city, b.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</span>
       </span>
       <span class="sp-row-mark" hidden>✓ In use</span>
       <span class="sp-bar" data-bar="${spEsc(b.id)}"></span>
@@ -529,12 +529,10 @@ function dropCitations(businessId) {
   return reloadDropped();
 }
 
-// The popup says so when it files one. A content script has our ID too, but
-// a web page's address.
+// The popup says so when it files one.
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (!message || message.action !== 'citationsChanged') return;
-  const ours = sender.id === chrome.runtime.id && String(sender.url).startsWith(chrome.runtime.getURL(''));
-  if (ours) dropCitations(String(message.businessId));
+  if (SBWSenderKind.isOwnPage(sender, chrome.runtime)) dropCitations(String(message.businessId));
 });
 
 async function sectionCitations(body, run) {
@@ -1053,14 +1051,18 @@ async function exportCsv() {
   if (!biz) return;
   try {
     const citations = await SBW.ct.citations(biz.id);
-    const head = ['Directory', 'URL', 'Status', 'NAP score', 'Found name', 'Found phone', 'Last checked'];
-    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = [head.join(',')].concat(citations.map(c => [
-      c.directory_name, c.directory_url, c.status,
-      SBWCitations.napScore(c) != null ? Math.round(SBWCitations.napScore(c) * 100) + '%' : '',
-      c.found_name || '', c.found_phone || '',
-      c.last_checked_at || c.created_at
-    ].map(esc).join(','))).join('\n');
+    // toCsv keeps a cell that starts with = + - @ from running as a formula:
+    // found_name and found_phone come from directory pages.
+    const csv = SBWCsv.toCsv(citations.map(c => ({
+      ...c,
+      nap: SBWCitations.napScore(c) != null ? Math.round(SBWCitations.napScore(c) * 100) + '%' : '',
+      checked: c.last_checked_at || c.created_at
+    })), [
+      { key: 'directory_name', label: 'Directory' }, { key: 'directory_url', label: 'URL' },
+      { key: 'status', label: 'Status' }, { key: 'nap', label: 'NAP score' },
+      { key: 'found_name', label: 'Found name' }, { key: 'found_phone', label: 'Found phone' },
+      { key: 'checked', label: 'Last checked' }
+    ]);
 
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const a = document.createElement('a');
@@ -1137,8 +1139,8 @@ globalThis.SBWLocalLegacy = {
   },
   /**
    * Which location the citations sections act on, from tab-local.js:
-   * `local` is { state, site, businesses, business, error } (state from
-   * SBWPanelView.localState). The same answer again changes nothing, so a
+   * `local` is { state, site, businesses, withoutSite, business, error }
+   * (state from SBWPanelView.localState). The same answer again changes nothing, so a
    * repaint of the header leaves a running campaign's view alone.
    * `actions`: choose(business), retry(), citationsChanged().
    */

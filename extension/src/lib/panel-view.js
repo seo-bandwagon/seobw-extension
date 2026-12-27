@@ -66,14 +66,18 @@
    * What a scan does with the analysis, for accountState()'s answer
    * (src/lib/sbw-data.js). syncCapture (src/lib/api.js) sends whenever a key
    * is stored and sending is on, checked or rejected key alike, so only an
-   * account with no key or with sending off reads as "this browser only".
-   * `collecting` is read as well as `state`: a rejected key hides that
+   * account with no key or with sending off keeps it here. Not for good: the
+   * capture stays pending, and the next drain (the worker's alarm, or a panel
+   * opened) sends it once there is a key and sending is on, so the line says
+   * so. `collecting` is read as well as `state`: a rejected key hides that
    * sending is off. A refused capture is sent again once a key verifies.
    */
   function scanLine(account) {
     const { state, collecting } = account || {};
     if (state === 'no_key' || state === 'collection_off' || collecting === false) {
-      return "Scanning keeps this page's analysis in this browser only.";
+      const when = state === 'no_key' ? 'connect one with sync on'
+        : state === 'invalid' ? 'reconnect with sync on' : 'turn sync on';
+      return `Scanning keeps this page's analysis in this browser. It is sent to your account if you later ${when}.`;
     }
     if (state === 'connected' || state === 'unverified') return "Scanning saves this page's analysis to your account.";
     if (state === 'invalid') {
@@ -192,9 +196,9 @@
     if (!account || listed.status === 'loading') return 'loading';
     if (listed.status === 'failed') return 'failed';
     if (!siteSettled) return 'loading';
+    if (location.business) return 'ready';
     if (!site) return 'no-site';
-    if (location.status === 'none') return 'no-business';
-    return location.business ? 'ready' : 'choose';
+    return location.status === 'none' ? 'no-business' : 'choose';
   }
 
   /**

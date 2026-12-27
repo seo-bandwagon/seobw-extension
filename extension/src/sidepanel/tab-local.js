@@ -18,12 +18,13 @@ const V = globalThis.SBWPanelView;
 const W = globalThis.SBWWorkingOn;
 const legacy = () => globalThis.SBWLocalLegacy;
 
-// The popup's Citations tab opens on this business.
-const POPUP_KEY = 'cfSelectedBusiness';
+// The popup's Citations tab opens on this business. Before 1.24.0 it was the
+// panel's too; frame.js reads it for people who chose one then.
+export const POPUP_KEY = 'cfSelectedBusiness';
 
 export const watches = ['businesses'];
 
-/** Runs from the person's click on a location of `site`, and only then. */
+/** Runs from the person's click on a location for `site` (or for no site), and only then. */
 function choose(site, business) {
   const id = String(business.id);
   return changeWorkingOn((state) => W.setLocation(state, site, id), { [POPUP_KEY]: id });
@@ -44,9 +45,9 @@ function paintCard(ctx = spCtx()) {
 }
 
 export function render(body, ctx) {
-  const { site, businesses, business, listed } = ctx;
+  const { site, businesses, withoutSite, business, listed } = ctx;
   legacy().mount(body);
-  legacy().use({ state: V.localState(ctx), site, businesses, business, error: listed.error }, {
+  legacy().use({ state: V.localState(ctx), site, businesses, withoutSite, business, error: listed.error }, {
     choose: (b) => choose(site, b),
     retry: retryAccount,
     citationsChanged: () => paintCard(),

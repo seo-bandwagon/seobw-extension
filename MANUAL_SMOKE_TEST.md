@@ -156,16 +156,16 @@ When a new user-facing feature ships, add its check here in the same PR.
   |---|---|
   | Opening the panel | The popup's footer, **Open side panel**; or the browser's own side panel menu |
   | Page checks → and Citations & link building → (from one panel to the other) | Gone: one panel, with the tabs PAGE, LOCAL and WORK |
-  | Page checks: Scan this page | PAGE, only until the page is scanned; reload the page to scan it again |
+  | Page checks: Scan this page | PAGE; once the page is scanned, **Scan again** under the result |
   | Page checks: opening the panel scanned the page | Nothing scans until the click |
   | Page checks: the checks, the tools | PAGE |
   | Page checks: "one of the curated citation directories" | LOCAL, the card at the top on a directory page |
   | Page checks: the account line, Open settings | The account button at the top |
   | Page checks: Allow access to analyze other tabs | PAGE, after a scan the browser refused |
   | Auto / Night / Day, the version | The top of the panel, on every tab |
-  | CITATIONS or LINKS, signed out: NOT CONNECTED, with CONNECT (opens Settings) | LOCAL, the same words and button. The account button at the top opens Settings too. Signed out, WORK has no LINKS; if the key is refused while LINKS is open, it says NOT CONNECTED with CONNECT |
+  | CITATIONS or LINKS, signed out: NOT CONNECTED, with CONNECT (opens Settings) | LOCAL, the same words and button. The account button at the top opens Settings too. Signed out, or once the key is refused, WORK has no LINKS: if it was open, SAVED takes its place |
   | CITATIONS, no businesses: NO BUSINESSES, "Add one in your SEO Bandwagon dashboard" (words only; **OPEN DASHBOARD** was, and is, in the popup's Citations tab) | LOCAL → CITATIONS and CAMPAIGNS: NO BUSINESS LOCATION for the site worked on, with **OPEN DASHBOARD**. LOCAL → BUSINESSES keeps the old words. With no site to work on, CITATIONS and CAMPAIGNS say NO SITE CHOSEN |
-  | CITATIONS: BUSINESSES, choosing a business | LOCAL → BUSINESSES, for a business on the site worked on; or the chooser LOCAL shows when the site has several |
+  | CITATIONS: BUSINESSES, choosing a business | LOCAL → BUSINESSES, for a business on the site worked on, or one with no website (a page on a directory such as Facebook counts as none); or the chooser LOCAL shows when the site has several |
   | CITATIONS: CAMPAIGNS, RUN NEW CAMPAIGN | LOCAL → CAMPAIGNS |
   | CITATIONS: CITATIONS, its filters, opening a listing, Export CSV | LOCAL → CITATIONS |
   | LINKS: OUTLETS (approve, hold, reject, + ADD CURRENT TAB AS OUTLET, Skip scoring) | WORK → LINKS → OUTLETS. LINKS shows once the account has link building records; the first outlet comes from the popup's + Add as outlet, or from Save opportunity with Link-building target, then **Add as outlet** under WORK → SAVED |

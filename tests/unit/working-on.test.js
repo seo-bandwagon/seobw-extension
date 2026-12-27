@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import W from '../../extension/src/lib/working-on.js';
 import S from '../../extension/src/lib/serp-settings.js';
 
+// Which hosts are directories, as frame.js asks the directory matcher.
+const shared = (host) => /(^|\.)(facebook|yelp)\.com$/.test(host);
 const list = ['acme.com', 'bolt.io'];
 const state = (site, more) => Object.assign({ site, pinned: false, locations: {} }, more);
 const biz = [{ id: 'a', website: 'https://acme.com' }, { id: 'b', website: 'https://www.acme.com/tacoma' }, { id: 'c', website: 'https://bolt.io' }];
@@ -26,6 +28,12 @@ describe('the sites offered', () => {
   it('lists tracker sites, typed sites and business websites once each', () =>
     expect(W.listOf({ trackerSites: ['acme.com'], typedSites: ['Bolt.io'], businesses: [{ website: 'https://www.acme.com/contact' }, { website: 'https://cafe.example/' }, {}] }))
       .toEqual(['acme.com', 'bolt.io', 'cafe.example']));
+
+  it('skips a business website on a shared host, never a typed or tracked site', () => {
+    const businesses = [{ website: 'https://www.facebook.com/acme' }, { website: 'm.facebook.com/bolt' }, { website: 'https://cafe.example/' }];
+    expect(W.listOf({ businesses }, shared)).toEqual(['cafe.example']);
+    expect(W.listOf({ trackerSites: ['yelp.com'], typedSites: ['facebook.com'], businesses }, shared)).toEqual(['yelp.com', 'facebook.com', 'cafe.example']);
+  });
 
   it('lists nothing from missing sources', () => expect(W.listOf({})).toEqual([]));
 });
@@ -129,6 +137,56 @@ describe('business locations', () => {
     expect(W.locationFor(s, 'bolt.io', biz)).toEqual({ business: biz[2], status: 'one' });
   });
 
+  describe('a business with no website', () => {
+    const van = { id: 'v', name: 'Van' };
+    const cafe = { id: 'f', website: 'https://facebook.com/cafe' };
+    const all = [...biz, van, cafe];
+    const at = (s, site) => W.locationFor(s, site, all, shared);
+
+    it('is one without an address, or with one on a shared host', () => {
+      expect(W.withoutSite(all, shared)).toEqual([van, cafe]);
+      expect(W.withoutSite(undefined, shared)).toEqual([]);
+      expect(W.businessesFor('facebook.com', all, shared)).toEqual([]);
+      expect(W.businessesFor('facebook.com', all)).toEqual([cafe]);
+    });
+
+    it('is used only once chosen, for a site or for none', () => {
+      expect(at(null, null)).toEqual({ business: null, status: 'none' });
+      expect(at(null, 'none.com')).toEqual({ business: null, status: 'none' });
+      expect(at(null, 'bolt.io')).toEqual({ business: biz[2], status: 'one' });
+      expect(at(W.setLocation(null, 'none.com', 'v'), 'none.com')).toEqual({ business: van, status: 'chosen' });
+      expect(at(W.setLocation(null, 'bolt.io', 'v'), 'bolt.io')).toEqual({ business: van, status: 'chosen' });
+      expect(at(W.setLocation(null, 'acme.com', 'f'), 'acme.com')).toEqual({ business: cafe, status: 'chosen' });
+      expect(at(W.setLocation(null, 'bolt.io', 'c'), 'bolt.io')).toEqual({ business: biz[2], status: 'one' });
+    });
+
+    it('for no site is kept under one key that is no site, and can be loaded', async () => {
+      const s = W.setLocation(null, null, 'v');
+      expect(s).toEqual({ site: null, pinned: false, locations: { [W.NO_SITE]: 'v' } });
+      expect(S.siteOf(W.NO_SITE)).toBe('');
+      expect(at(s, null)).toEqual({ business: van, status: 'chosen' });
+      expect(at(s, 'none.com')).toEqual({ business: null, status: 'none' });
+      stubStorage();
+      await W.save(s);
+      expect(await W.load()).toEqual(s);
+    });
+
+    it('a stored business that has a website of its own is not used for another site, or for none', () => {
+      expect(at(W.setLocation(null, 'none.com', 'c'), 'none.com')).toEqual({ business: null, status: 'none' });
+      expect(at(W.setLocation(null, null, 'c'), null)).toEqual({ business: null, status: 'none' });
+    });
+  });
+
+  it('takes the business chosen before 1.24.0 for its site, only while none is stored', () => {
+    const at = (s, site, before) => W.locationFor(s, site, [...biz, { id: 'v' }], shared, before);
+    expect(at(null, 'acme.com', 'b')).toEqual({ business: biz[1], status: 'chosen' });
+    expect(at(state('acme.com', { locations: { 'acme.com': 'a' } }), 'acme.com', 'b')).toEqual({ business: biz[0], status: 'chosen' });
+    expect(at(null, 'acme.com', 'c')).toEqual({ business: null, status: 'choose' });
+    expect(at(null, 'acme.com', 'v')).toEqual({ business: null, status: 'choose' });
+    expect(at(null, null, 'v')).toEqual({ business: null, status: 'none' });
+    expect(at(null, 'bolt.io', 'b')).toEqual({ business: biz[2], status: 'one' });
+  });
+
   it('forgets a remembered location whose business is gone', () =>
     expect(W.locationFor(state('acme.com', { locations: { 'acme.com': 'zz' } }), 'acme.com', biz))
       .toEqual({ business: null, status: 'choose' }));
@@ -146,6 +204,11 @@ describe('storage', () => {
   it('loads null when nothing is stored', async () => {
     stubStorage();
     expect(await W.load()).toBeNull();
+  });
+
+  it('loads null when the read fails', async () => {
+    vi.stubGlobal('chrome', { storage: { local: { get: vi.fn(async () => { throw new Error('io'); }) } } });
+    await expect(W.load()).resolves.toBeNull();
   });
 
   it.each([

@@ -622,17 +622,20 @@ sidebar redesign's releases.
 - **One panel, two lines at the top** (`src/sidepanel/frame.js`). "Working on"
   is the site the person chose, or their only listed site when there is just
   one. The list is the rank tracker's sites, the sites typed in Settings and
-  the websites of their businesses. "Viewing" is the page in the tab. Visiting
-  a page never changes the site: on another of their sites the panel offers a
-  switch, and Pin stops the offers.
+  the websites of their businesses, except pages on a directory such as
+  Facebook. "Viewing" is the page in the tab. Visiting a page never changes
+  the site: on another of their sites the panel offers a switch, and Pin stops
+  the offers.
 - **PAGE** (`tab-page.js`): the page checks, the tools and one Scan button,
-  signed out too. Only Scan reads the page. The line under it says whether
-  the analysis stays in this browser or goes to the account.
+  signed out too. Only Scan reads the page, and Scan again under a result.
+  The line beside it says whether the analysis goes to the account now, or
+  stays in this browser until an account is connected with sync on.
 - **LOCAL** (`tab-local.js`): citations and campaigns for the business
   location of the site worked on. With several, nothing runs until one is
   chosen, and the choice is kept for each site; the first business in the
-  list is never assumed. On a directory page a card says whether a citation
-  is saved there.
+  list is never assumed. A business with no website is used only once the
+  person clicks it under BUSINESSES. On a directory page a card says whether a
+  citation is saved there.
 - **WORK** (`tab-work.js`): SAVED, AUDITS and, for an account with link
   building records, LINKS.
 - **Save opportunity** (`save-opportunity.js`, `src/lib/opportunities.js`):

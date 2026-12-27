@@ -4,9 +4,9 @@
  * scan of it keeps. Works signed out.
  *
  * A person starts every scan (human in the loop): analyzeTab runs only from
- * the Scan button, or from "Allow access…" after it. Opening the panel, a tab
- * switch, a page load or a storage change shows a result already taken for
- * this address, or the button.
+ * the Scan button (Scan again under a result), or from "Allow access…" after
+ * it. Opening the panel, a tab switch, a page load or a storage change shows a
+ * result already taken for this address, or the button.
  *
  * What a page's scan came to is kept here for as long as the page is open.
  * The worker's cache is only a first answer: it lasts five minutes at most,
@@ -44,7 +44,7 @@ function button(className, label, onClick) {
 
 // The header counts the rows shown (rowTotals, 1.13.8); a measurement (LCP)
 // sits below the checks, marked as one.
-function checksPart(data) {
+function checksPart(body, ctx, data, account) {
   const rows = pageChecks(data);
   const totals = rowTotals(rows);
   const list = el('ul', 'pg-list');
@@ -62,6 +62,7 @@ function checksPart(data) {
   part.append(el('h2', 'pg-eyebrow', `On-page checks · ${totals.passed} of ${totals.of} passed`), list);
   const age = V().scannedLine(data.capturedAt);
   if (age) part.append(el('p', 'pg-line', age));
+  part.append(againPart(body, ctx, account));
   return part;
 }
 
@@ -77,6 +78,16 @@ function scanPart(body, ctx, account) {
   const part = el('div', 'pg-scan');
   part.append(
     button('pg-primary', 'Scan this page', () => scan(body, ctx)),
+    el('p', 'pg-line', V().scanLine(account)),
+  );
+  return part;
+}
+
+/** Under a result: the same click, for a page that has changed since. */
+function againPart(body, ctx, account) {
+  const part = el('div', 'pg-again');
+  part.append(
+    button('sp-ctx-btn', 'Scan again', () => scan(body, ctx, true)),
     el('p', 'pg-line', V().scanLine(account)),
   );
   return part;
@@ -153,7 +164,8 @@ function isShowing(body, ctx) {
 
 /* ----------------------------------- scan ---------------------------------- */
 
-async function scan(body, ctx) {
+/** `fresh`: not the answer the worker still has from the last one. */
+async function scan(body, ctx, fresh = false) {
   const known = recall(ctx);
   if (known && known.state === 'scanning') return;
   const job = { url: ctx.url, state: 'scanning' };
@@ -162,7 +174,7 @@ async function scan(body, ctx) {
 
   let outcome;
   try {
-    const { data } = await analyzeTab({ id: ctx.tabId, url: ctx.url, title: ctx.title });
+    const { data } = await analyzeTab({ id: ctx.tabId, url: ctx.url, title: ctx.title }, { fresh });
     outcome = { url: ctx.url, state: 'done', data };
   } catch (error) {
     const allowed = await globalThis.SBWPerms.hasAllUrls().catch(() => false);
@@ -187,7 +199,7 @@ function refusalPart(body, ctx, entry) {
     button('pg-primary', 'Allow access to analyze other tabs', async () => {
       const granted = await globalThis.SBWPerms.requestAllUrls().catch(() => false);
       // The scan it promises, for the page it was asked on and no other.
-      if (granted && memory.get(ctx.tabId) === entry) scan(body, ctx);
+      if (granted && memory.get(ctx.tabId) === entry) scan(body, ctx, true);
     }),
   );
 }
@@ -197,7 +209,7 @@ function refusalPart(body, ctx, entry) {
 function paint(body, ctx, entry, account) {
   if (!entry) show(body, ctx, messagePart('This page has not been scanned yet.'), scanPart(body, ctx, account));
   else if (entry.state === 'scanning') show(body, ctx, messagePart('Reading the page…'));
-  else if (entry.state === 'done') show(body, ctx, checksPart(entry.data));
+  else if (entry.state === 'done') show(body, ctx, checksPart(body, ctx, entry.data, account));
   else show(body, ctx, refusalPart(body, ctx, entry), scanPart(body, ctx, account));
 }
 
@@ -211,7 +223,7 @@ export async function render(body, ctx, run) {
     return;
   }
   const known = recall(ctx);
-  if (known && known.state !== 'refused') {
+  if (known && known.state === 'scanning') {
     paint(body, ctx, known);
     return;
   }

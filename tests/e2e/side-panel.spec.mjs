@@ -214,6 +214,30 @@ test('PAGE: a scan runs from the click alone, stays through header changes, and 
       await expect(panel.locator('.pg-list')).toBeVisible();
     });
 
+    await test.step('a frame that loads inside the page leaves them', async () => {
+      const checks = await panel.locator('.pg-list').elementHandle();
+      await first.evaluate(() => new Promise((done) => {
+        const frame = document.createElement('iframe');
+        frame.onload = done;
+        frame.src = 'https://bolt.example/inside';
+        document.body.append(frame);
+      }));
+      const inside = first.frames().find((f) => f.url() === 'https://bolt.example/inside');
+      await inside.goto('https://bolt.example/inside-2');
+      await panel.waitForTimeout(500);
+      expect(await checks.evaluate((el) => el.isConnected)).toBe(true);
+    });
+
+    await test.step('Scan again reads the page as it is now, on the click', async () => {
+      const heading = () => panel.locator('.pg-list').innerText();
+      const before = await heading();
+      await first.evaluate(() => { document.title = 'x'; });
+      await expect(panel.locator('.pg-again .pg-line')).toHaveText("Scanning saves this page's analysis to your account.");
+      expect(await heading()).toBe(before);
+      await panel.locator('.pg-again button').click();
+      await expect.poll(heading).not.toBe(before);
+    });
+
     await test.step('a reload of the page clears them, and scans nothing', async () => {
       await first.reload();
       await expect(panel.locator(SCAN)).toBeVisible();
@@ -226,15 +250,23 @@ test('PAGE: a scan runs from the click alone, stays through header changes, and 
 test('PAGE: the line under Scan says where the analysis goes, and that is where it goes', async () => {
   test.setTimeout(120_000);
   const isUpload = (call) => call === 'POST /v1/captures';
-  await test.step('signed out: this browser only', async () => {
-    await withPanel({}, async ({ context, panel, openPanel, api, captures }) => {
+  await test.step('signed out: this browser, until an account is connected', async () => {
+    await withPanel({}, async ({ context, worker, panel, openPanel, api, captures }) => {
       await visit(context, 'https://northside.example/one');
       await openPanel();
-      await expect(panel.locator('.pg-scan .pg-line')).toHaveText("Scanning keeps this page's analysis in this browser only.");
+      await expect(panel.locator('.pg-scan .pg-line')).toHaveText("Scanning keeps this page's analysis in this browser. It is sent to your account if you later connect one with sync on.");
       await panel.locator(SCAN).click();
       await expect.poll(captures).toHaveLength(1);
       await panel.waitForTimeout(500);
       expect(api).toEqual([]);
+
+      // Connected later, the panel's own drain sends it when it next opens.
+      await worker.evaluate(async (apiKey) => {
+        await chrome.storage.sync.set({ apiKey });
+      }, KEY);
+      await panel.reload();
+      await expect.poll(() => api.filter(isUpload)).toHaveLength(1);
+      expect(await captures()).toHaveLength(1);
     });
   });
   await test.step('connected: the account', async () => {

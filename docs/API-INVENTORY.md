@@ -70,7 +70,8 @@ response before Phase 1 depends on a field. Rows are marked accordingly.
 
 Everything the design's data bridge depends on inside this repo **does** exist:
 all six service-worker message actions (`getLocalCaptures`, `getCachedAnalysis`,
-`storeAnalysis`, `updateBadge`, `checkDirectory`, `openSidePanel`) are handled,
+`storeAnalysis`, `updateBadge`, `checkDirectory`, `openSidePanel`) were handled
+(1.24.0 removed `checkDirectory`, which nothing sends any more),
 and all six `ANALYZER_FILES` injection paths resolve.
 
 ## One bug the design's bridge carried in

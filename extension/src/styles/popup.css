@@ -2129,6 +2129,8 @@ button.sp-row .sp-row-t, button.sp-row .sp-row-s { display: block; }
 .pg-name { flex: 1; min-width: 0; }
 .pg-note { min-width: 0; font-family: var(--font-mono); font-size: 10px; color: var(--paper-50); text-align: right; overflow-wrap: anywhere; }
 .pg-scan { display: flex; flex-direction: column; gap: 8px; }
+.pg-again { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; }
+.pg-again button { flex: none; }
 .pg-primary { width: 100%; padding: 11px 8px; font-family: var(--font-heading); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; border: none; border-radius: var(--radius-sm); background: var(--pink); color: var(--navy); cursor: pointer; }
 .pg-primary:hover { background: var(--pink-hover); }
 section .pg-primary { margin-top: 10px; }

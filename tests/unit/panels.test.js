@@ -39,10 +39,10 @@ describe('openPanel', () => {
     expect(await P.openPanel(5, {})).toBe(false);
   });
 
-  it('names the one panel, the manifest\'s default', () => {
+  it('there is one panel, the manifest\'s default', () => {
     const manifest = JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8'));
-    expect(P.PANEL).toBe('src/sidepanel/sidepanel.html');
-    expect(P.PANEL).toBe(manifest.side_panel.default_path);
+    expect(manifest.side_panel.default_path).toBe('src/sidepanel/sidepanel.html');
+    expect(fs.existsSync('extension/' + manifest.side_panel.default_path)).toBe(true);
   });
 });
 

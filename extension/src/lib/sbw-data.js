@@ -8,8 +8,7 @@
  *   src/lib/sub-scores.js     SBWSubScores     the four groups and their totals
  *   src/lib/capture-strip.js  SBWCaptureStrip  what is safe to persist / sync
  *   src/lib/tool-links.js     SBWToolLinks     GSC / PSI / Rich Results / Wayback
- *   src/background/…          getCachedAnalysis · storeAnalysis · updateBadge ·
- *                             checkDirectory
+ *   src/background/…          getCachedAnalysis · storeAnalysis · updateBadge
  *
  * Those are classic scripts that attach to globalThis, so every page loads them
  * with plain <script src> before this module. This file adds no storage key of
@@ -319,9 +318,10 @@ async function saveCapture(data) {
  * Analyze a tab through the extension's own pipeline: cache first, then inject
  * the analyzer and ask for it. Stores the result in the tab cache, paints the
  * toolbar badge and saves the capture, same as the toolbar popup does.
+ * `fresh`: read the page again, whatever the cache holds.
  */
-export async function analyzeTab(tab, { save = true } = {}) {
-  const cached = await chrome.runtime.sendMessage({ action: 'getCachedAnalysis', tabId: tab.id, url: tab.url });
+export async function analyzeTab(tab, { save = true, fresh = false } = {}) {
+  const cached = !fresh && await chrome.runtime.sendMessage({ action: 'getCachedAnalysis', tabId: tab.id, url: tab.url });
   if (cached && cached.hit) return { data: cached.data, cached: true };
 
   // #129: a page Chrome never lets an extension script. The panel stops

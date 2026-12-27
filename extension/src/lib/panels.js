@@ -10,7 +10,7 @@
 //     for a few seconds: measured in Chromium 156.0.8078.4, open() after
 //     awaiting tabs.query() or 1 s opened, after 6 s it was refused ("may
 //     only be called in response to a user gesture").
-//   - Firefox, whose sidebar comes with 2.0.0: "if a user input handler
+//   - Firefox, whose sidebar comes with a later release: "if a user input handler
 //     waits on a promise, then its status as a user input handler is lost"
 //     (MDN, "User actions"; sidebarAction.open is on its list).
 // So openPanel() calls open() in the click's own task, and the caller passes
@@ -28,8 +28,6 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(function () {
   'use strict';
-
-  const PANEL = 'src/sidepanel/sidepanel.html';
 
   /**
    * Opens the side panel for the tab `tabId`. Call it straight from the
@@ -50,5 +48,5 @@
     return Promise.resolve(open).then(() => true, () => false);
   }
 
-  return { PANEL, openPanel };
+  return { openPanel };
 });

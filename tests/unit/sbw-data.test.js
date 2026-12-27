@@ -392,6 +392,16 @@ describe('analyzeTab', () => {
     expect(stub.api.scripting.executeScript).not.toHaveBeenCalled();
   });
 
+  it('fresh:true reads the page whatever the cache holds', async () => {
+    const stub = chromeStub();
+    stub.api.runtime.sendMessage = vi.fn(async (m) =>
+      m.action === 'getCachedAnalysis' ? { hit: true, data: { seoScore: { score: 88 } } } : undefined);
+    stub.api.tabs.sendMessage = vi.fn(async () => ({ url: 'https://example.com' }));
+    globalThis.chrome = stub.api;
+    globalThis.SBW = sbwStub();
+    expect(await D.analyzeTab({ id: 7, url: 'https://example.com' }, { fresh: true })).toEqual({ data: { url: 'https://example.com' }, cached: false });
+  });
+
   it('on a miss it injects, stores, badges and saves the stripped capture', async () => {
     const stub = chromeStub();
     stub.api.tabs.sendMessage = vi.fn(async () => ({ url: 'https://example.com', seoScore: { score: 71, grade: 'C' } }));

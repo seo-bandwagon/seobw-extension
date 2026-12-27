@@ -33,6 +33,16 @@ describe('isContentOrOwnPage', () => {
   });
 });
 
+describe('isOwnPage', () => {
+  it('a page of this extension, in a tab or not, and nothing on the web', () => {
+    expect(K.isOwnPage({ id: 'ourid', url: page }, runtime)).toBe(true);
+    expect(K.isOwnPage({ id: 'ourid', url: page, tab: { id: 1 } }, runtime)).toBe(true);
+    for (const sender of [
+      { id: 'ourid', tab: { id: 1 }, url: 'https://yelp.com/' }, { id: 'ourid', tab: { id: 1 } }, { id: 'other', url: page }, {}, undefined
+    ]) expect(K.isOwnPage(sender, runtime), JSON.stringify(sender)).toBe(false);
+  });
+});
+
 describe('the worker', () => {
   const sw = fs.readFileSync('extension/src/background/service-worker.js', 'utf8');
 

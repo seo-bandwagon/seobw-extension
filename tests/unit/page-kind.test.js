@@ -18,7 +18,15 @@ const k = (u) => K.kindOf(u, deps);
 function hostsIn(file) {
   const src = fs.readFileSync(path.resolve(__dirname, '../../extension/src/lib', file), 'utf8');
   const block = src.match(/GOOGLE_SERP_HOSTS = new Set\(\[([\s\S]*?)\]\)/);
-  return block ? [...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort() : [];
+  return block ? entries(block[1]) : [];
+}
+
+// Quoted entries, commas and whitespace, and nothing else: an entry written
+// another way must not slip past.
+function entries(block) {
+  const rest = block.replace(/'[^'"`\\\n]+'/g, '').replace(/[\s,]/g, '');
+  if (rest) throw new Error(`GOOGLE_SERP_HOSTS holds more than quoted hosts: ${rest}`);
+  return [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
 }
 
 const DATA_HOSTS = hostsIn('sbw-data.js');
@@ -95,6 +103,13 @@ describe('kindOf', () => {
 });
 
 describe('agreement with sbw-data', () => {
+  it('reads host lists of single-quoted entries only', () => {
+    expect(entries("\n  'b.com', 'a.com',\n")).toEqual(['a.com', 'b.com']);
+    for (const odd of ["'a.com', \"b.com\"", "'a.com', 'b' + TLD", "'a.com', ...MORE", "'a.com', // b.com", "'a.com', `b.com`"]) {
+      expect(() => entries(odd), odd).toThrow(/more than quoted hosts/);
+    }
+  });
+
   it('lists the same Google hosts', () => {
     expect(DATA_HOSTS.length).toBeGreaterThan(0);
     expect(KIND_HOSTS).toEqual(DATA_HOSTS);

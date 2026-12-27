@@ -30,7 +30,10 @@ function dom(over) {
 describe('scanLine', () => {
   const SAVES = "Scanning saves this page's analysis to your account.";
   const REJECTED = "Scanning sends this page's analysis to your account, but your key was rejected. Reconnect in Options and it will be saved.";
-  const LOCAL = "Scanning keeps this page's analysis in this browser only.";
+  const KEPT = "Scanning keeps this page's analysis in this browser. It is sent to your account if you later ";
+  const NO_KEY = KEPT + 'connect one with sync on.';
+  const OFF = KEPT + 'turn sync on.';
+  const REFUSED_OFF = KEPT + 'reconnect with sync on.';
   const NOT_KNOWN = "Scanning saves this page's analysis in this browser, and to your account if one is connected with sync on.";
 
   afterEach(() => vi.unstubAllGlobals());
@@ -38,20 +41,22 @@ describe('scanLine', () => {
   // Each state against the shipped code: accountState() names it, and
   // syncCapture() posts the analysis or does not.
   it.each([
-    ['no_key', {}, '', LOCAL, false],
-    ['no_key', { sbwKeyStatus: 'valid' }, '', LOCAL, false],
+    ['no_key', {}, '', NO_KEY, false],
+    ['no_key', { sbwKeyStatus: 'valid' }, '', NO_KEY, false],
     ['connected', { sbwKeyStatus: 'valid' }, 'sbw_k', SAVES, true],
     ['unverified', {}, 'sbw_k', SAVES, true],
     ['invalid', { sbwKeyStatus: 'invalid' }, 'sbw_k', REJECTED, true],
-    ['collection_off', { sbwKeyStatus: 'valid', dataCollection: false }, 'sbw_k', LOCAL, false],
-    ['collection_off', { dataCollection: false }, 'sbw_k', LOCAL, false],
+    ['collection_off', { sbwKeyStatus: 'valid', dataCollection: false }, 'sbw_k', OFF, false],
+    ['collection_off', { dataCollection: false }, 'sbw_k', OFF, false],
     // accountState() puts the rejected key first, though sending is off.
-    ['invalid', { sbwKeyStatus: 'invalid', dataCollection: false }, 'sbw_k', LOCAL, false],
+    ['invalid', { sbwKeyStatus: 'invalid', dataCollection: false }, 'sbw_k', REFUSED_OFF, false],
   ])('%s with %j says what the code does', async (state, local, apiKey, line, sends) => {
-    const data = { ...local, capture_1: { url: 'https://a.com/' } };
+    const waiting = { status: 'pending', attempts: 0, nextAt: 0 }; // as autoSaveLocal stores it
+    const data = { ...local, capture_1: { url: 'https://a.com/', sync: waiting } };
+    let key = apiKey;
     const get = async (k) => (k === null ? { ...data } : Object.fromEntries([].concat(k).filter((n) => n in data).map((n) => [n, data[n]])));
     vi.stubGlobal('chrome', {
-      storage: { local: { get, set: async (o) => Object.assign(data, o) }, sync: { get: (d, cb) => cb({ ...d, apiKey }) } },
+      storage: { local: { get, set: async (o) => Object.assign(data, o) }, sync: { get: (d, cb) => cb({ ...d, apiKey: key }) } },
       runtime: { getManifest: () => ({ version: '1' }) }
     });
     const post = vi.fn(async () => ({ ok: false, status: 401, headers: new Headers(), json: async () => ({}) }));
@@ -62,7 +67,15 @@ describe('scanLine', () => {
     expect(V.scanLine(account)).toBe(line);
     await globalThis.SBW.syncCapture('capture_1');
     expect(post).toHaveBeenCalledTimes(sends ? 1 : 0);
-    if (!sends) return;
+    if (!sends) {
+      // Kept, and still waiting: the next drain with a key and sync on sends it.
+      expect(data.capture_1.sync).toEqual(waiting);
+      key = 'sbw_k';
+      data.dataCollection = true;
+      await globalThis.SBW.drainPendingCaptures();
+      expect(post).toHaveBeenCalledTimes(1);
+      return;
+    }
     // Refused for its key, it goes back in the queue once a key verifies.
     expect(data.capture_1.sync).toEqual({ status: 'skipped', error: 'unauthorized' });
     await globalThis.SBW.requeueAuthSkipped();
@@ -326,6 +339,9 @@ describe('what LOCAL shows', () => {
     ['choose', { location: { status: 'several', business: null } }],
     ['no-business', { location: { status: 'none', business: null } }],
     ['no-site', { site: null, location: { status: 'none', business: null } }],
+    ['ready', { location: { status: 'no-website', business: b } }],
+    ['ready', { site: null, location: { status: 'no-website', business: b } }],
+    ['loading', { site: null, siteSettled: false, location: { status: 'no-website', business: b } }],
     ['signed-out', { account: 'no_key' }],
     ['signed-out', { account: 'invalid' }],
     ['signed-out', { listed: { status: 'failed', error: { code: 'unauthorized' } } }],
