@@ -1,21 +1,19 @@
-// SEO Bandwagon side panel — the LOCAL tab's body for now: citations API
-// (src/lib/api.js SBW.ct.*) and link-building API (SBW.lb.*)
+// SEO Bandwagon side panel — the two views that need a connected account:
+// citations (src/lib/api.js SBW.ct.*), shown by LOCAL, and link building
+// (SBW.lb.*), shown by WORK's LINKS.
 //
 // The panel's frame (frame.js: header, tab bar, tab tracking) owns the page.
-// tab-local.js mounts this view through globalThis.SBWLocalLegacy, at the end
-// of the file, and says which business location it acts on: the one for the
-// site in the header, never another. The view needs a connected account; the
-// frame and PAGE do not.
-//
-// Two modes, toggled above the section nav and persisted in
-// chrome.storage.local.spMode:
-//   citations — sections: businesses · campaigns · citations
-//   links     — sections: outlets · pitches · results
+//   globalThis.SBWLocalLegacy  citations; sections businesses · campaigns ·
+//     citations. tab-local.js mounts it and says which business location it
+//     acts on: the one for the site in the header, never another.
+//   globalThis.SBWLinks        link building; sections outlets · pitches ·
+//     results. tab-work.js mounts it. It belongs to the account, not a site.
+// Each has its own root, section, filter and render count (`sp…` and `lk…`),
+// so a campaign running in one and an open list in the other never meet.
 //
 // SBW.ct.* throws (CtError) on a non-ok response; SBW.lb.* does NOT — every
 // lb.* call is branched on `.ok`/`.code` inline rather than via try/catch.
 
-let spMode = 'citations';  // 'citations' | 'links'
 let spSection = 'citations';
 let spLocal = { state: 'loading' }; // what tab-local.js last said (use(), below)
 let spActions = {};                 // its choose(business) and retry()
@@ -24,19 +22,14 @@ let spBusinesses = [];      // every business of the account
 let spFilter = '';          // active filter chip value
 let spRunId = 0;            // bumped per render so stale async loops bail out
 
-const MODE_SECTIONS = {
-  citations: ['businesses', 'campaigns', 'citations'],
-  links: ['outlets', 'pitches', 'results']
-};
-const MODE_DEFAULT_SECTION = { citations: 'citations', links: 'outlets' };
-const NAV_HTML = {
-  citations: [['businesses', 'BUSINESSES'], ['campaigns', 'CAMPAIGNS'], ['citations', 'CITATIONS']].map(([id, label]) => `
-    <button type="button" role="tab" id="spSec-${id}" data-section="${id}" aria-controls="spBody">${label}</button>`).join(''),
-  links: `
-    <button class="active" data-section="outlets">OUTLETS</button>
-    <button data-section="pitches">PITCHES</button>
-    <button data-section="results">RESULTS</button>`
-};
+const NAV = [['businesses', 'BUSINESSES'], ['campaigns', 'CAMPAIGNS'], ['citations', 'CITATIONS']];
+const LINKS_NAV = [['outlets', 'OUTLETS'], ['pitches', 'PITCHES'], ['results', 'RESULTS']];
+
+/** The tabs of a section bar; each view's body is their panel. */
+function spTabs(sections, prefix, controls) {
+  return sections.map(([id, label]) => `
+    <button type="button" role="tab" id="${prefix}-${id}" data-section="${id}" aria-controls="${controls}">${label}</button>`).join('');
+}
 
 /* ---------- helpers ---------- */
 
@@ -96,8 +89,6 @@ async function openDashboard(path) {
 // src/popup/citations-tab.js's checkSignedIn) — duplicated rather than
 // shared because it's the one piece of UI wiring both surfaces need and
 // this codebase keeps tab/panel wiring independent (see spEsc/esc, etc.).
-// Shared by both modes — a key with only link-building scopes is still
-// "signed in"; forbidden shows up per-section instead (see lbErrorMessage).
 async function checkSignedIn() {
   const settings = await SBW.getApiSettings();
   if (!settings.apiKey) return { signedIn: false };
@@ -118,23 +109,21 @@ async function checkSignedIn() {
   return { signedIn: true, user: res.data };
 }
 
-// What the panel says signed out, per mode (1.10.3: Link Building had the
-// Citations words).
+// What each view says signed out (1.10.3: Link Building had the Citations
+// words).
 const NOT_CONNECTED = {
   citations: 'Open the extension options page and connect your SEO Bandwagon account to see your citation data here.',
   links: 'Open the extension options page and connect your SEO Bandwagon account to review link-building outlets and pitches and see their results here.'
 };
-let spSignedIn = false;
 let spBooted = false;         // signed in, with the sections on screen
 
 function renderNotConnected() {
   spNotConnected = true;
   spBooted = false;
   spRunId++; // a section still loading must not paint over this
-  renderModeNav();
   setExportVisible(false);
   document.getElementById('spFilters').innerHTML = '';
-  document.getElementById('spBody').innerHTML = spEmpty('◎', 'NOT CONNECTED', NOT_CONNECTED[spMode] || NOT_CONNECTED.citations, 'spConnect', 'CONNECT');
+  document.getElementById('spBody').innerHTML = spEmpty('◎', 'NOT CONNECTED', NOT_CONNECTED.citations, 'spConnect', 'CONNECT');
   document.getElementById('spConnect').addEventListener('click', () => {
     chrome.runtime.openOptionsPage();
   });
@@ -173,48 +162,22 @@ async function initSidePanel() {
   spBooted = false;
 
   const auth = await checkSignedIn();
-  const storedMode = await chrome.storage.local.get('spMode');
   if (boot !== spBootId) return;
-  spSignedIn = auth.signedIn;
-  spMode = storedMode.spMode === 'links' ? 'links' : 'citations';
   if (!auth.signedIn) {
-    // Leave #spNav's markup alone: its buttons are only ever replaced, and
-    // the mode toggle keeps working. The mode decides the words, and
-    // switching mode while signed out swaps them (switchMode).
     spBizAsk = null;
     renderNotConnected();
     return;
   }
 
   spBooted = true;
-  renderModeNav();
-  spSection = MODE_DEFAULT_SECTION[spMode];
-  renderSectionNav(spMode);
+  spSection = 'citations';
+  paintSectionTabs();
   spFilter = '';
   loadSection(spSection);
 }
 
-/* ---------- mode toggle ---------- */
+/* ---------- section nav + filters ---------- */
 
-function renderModeNav() {
-  document.querySelectorAll('#spModeNav button').forEach(b => b.classList.toggle('active', b.dataset.mode === spMode));
-}
-// The citations sections are tabs over #spBody; the links ones stay the plain
-// buttons they were.
-function renderSectionNav(mode) {
-  const nav = document.getElementById('spNav');
-  const body = document.getElementById('spBody');
-  nav.innerHTML = NAV_HTML[mode];
-  if (mode === 'citations') {
-    nav.setAttribute('role', 'tablist');
-    body.setAttribute('role', 'tabpanel');
-    paintSectionTabs();
-  } else {
-    nav.removeAttribute('role');
-    body.removeAttribute('role');
-    body.removeAttribute('aria-labelledby');
-  }
-}
 function paintSectionTabs() {
   SBWPanelView.paintTablist(document.getElementById('spNav'), 'section', spSection);
   document.getElementById('spBody').setAttribute('aria-labelledby', `spSec-${spSection}`);
@@ -224,20 +187,6 @@ function setExportVisible(visible) {
   if (btn) btn.hidden = !visible;
 }
 
-async function switchMode(mode) {
-  if (mode === spMode || !MODE_SECTIONS[mode]) return;
-  spMode = mode;
-  await chrome.storage.local.set({ spMode: mode });
-  if (!spSignedIn) { renderNotConnected(); return; }
-  renderModeNav();
-  spSection = MODE_DEFAULT_SECTION[mode];
-  renderSectionNav(mode);
-  spFilter = '';
-  loadSection(spSection);
-}
-
-/* ---------- section nav + filters ---------- */
-
 function pickSectionTab(name) {
   spSection = name;
   spFilter = '';
@@ -246,27 +195,20 @@ function pickSectionTab(name) {
   else if (spBooted) loadSection(name);
 }
 
-function onSectionClick(e) {
-  const btn = e.target.closest('button:not([role="tab"])');
-  if (!btn) return;
-  document.querySelectorAll('#spNav button').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  spSection = btn.dataset.section;
-  spFilter = '';
-  loadSection(spSection);
-}
-
-function renderFilters(chips) {
-  const el = document.getElementById('spFilters');
+/** Filter chips in `el`; `pick(value)` runs on a click on one. */
+function renderChips(el, chips, active, pick) {
   if (!chips || !chips.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<div class="sp-filters">${chips.map(c =>
-    `<button class="sp-chip${spFilter === c.v ? ' active' : ''}" data-v="${spEsc(c.v)}">${spEsc(c.k)}</button>`
+    `<button class="sp-chip${active === c.v ? ' active' : ''}" data-v="${spEsc(c.v)}">${spEsc(c.k)}</button>`
   ).join('')}</div>`;
   el.querySelectorAll('.sp-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      spFilter = chip.dataset.v;
-      loadSection(spSection);
-    });
+    chip.addEventListener('click', () => pick(chip.dataset.v));
+  });
+}
+function renderFilters(chips) {
+  renderChips(document.getElementById('spFilters'), chips, spFilter, (value) => {
+    spFilter = value;
+    loadSection(spSection);
   });
 }
 
@@ -275,10 +217,9 @@ function renderFilters(chips) {
 async function loadSection(name) {
   const body = document.getElementById('spBody');
   const run = ++spRunId;
-  const citationsMode = spMode === 'citations';
-  setExportVisible(citationsMode && !!spBiz);
+  setExportVisible(!!spBiz);
   setCitationsLoad(null);
-  if (citationsMode && showNoLocation(body, name)) return;
+  if (showNoLocation(body, name)) return;
   body.innerHTML = spSkeleton(6);
   if (name === 'citations') setCitationsLoad('loading');
 
@@ -287,9 +228,6 @@ async function loadSection(name) {
       case 'businesses': return await sectionBusinesses(body, run);
       case 'campaigns': return await sectionCampaigns(body, run);
       case 'citations': return await sectionCitations(body, run);
-      case 'outlets': return await sectionOutlets(body, run);
-      case 'pitches': return await sectionPitches(body, run);
-      case 'results': return await sectionResults(body, run);
     }
   } catch (e) {
     if (run !== spRunId) return;
@@ -504,7 +442,7 @@ async function runCampaign(businessId) {
   let needsReauth = false;
   // The working site can change while this runs: what it says is only for
   // the location it ran on, now or when that one's campaigns show next.
-  const isShown = () => spMode === 'citations' && !!spBiz && String(spBiz.id) === businessId;
+  const isShown = () => !!spBiz && String(spBiz.id) === businessId;
   let outcome = '';
   const say = (text) => {
     outcome = text;
@@ -575,7 +513,7 @@ function setCitationsLoad(load) {
 
 /** Loads CITATIONS again if it is on screen and its list was dropped. */
 function reloadDropped() {
-  const onScreen = spBooted && spMode === 'citations' && spSection === 'citations' && spRoot.parentNode !== spHolder;
+  const onScreen = spBooted && spSection === 'citations' && spRoot.parentNode !== spHolder;
   if (onScreen && spBiz && spDropped.has(String(spBiz.id))) return loadSection('citations');
 }
 
@@ -654,6 +592,60 @@ async function sectionCitations(body, run) {
 
 /* ---------- link building: shared bits ---------- */
 
+let lkSection = 'outlets';
+let lkFilter = '';          // active filter chip value
+let lkRunId = 0;            // as spRunId, for this view
+let lkLoaded = false;       // a section was asked for since the last reset
+
+function isCurrentLinks(run) { return run === lkRunId; }
+
+function setLinksFoot(text) {
+  document.getElementById('lkFootStat').textContent = text;
+}
+
+function renderLinkFilters(chips) {
+  renderChips(document.getElementById('lkFilters'), chips, lkFilter, (value) => {
+    lkFilter = value;
+    loadLinks(lkSection);
+  });
+}
+
+function paintLinksTabs() {
+  SBWPanelView.paintTablist(document.getElementById('lkNav'), 'section', lkSection);
+  document.getElementById('lkBody').setAttribute('aria-labelledby', `lkSec-${lkSection}`);
+}
+
+function pickLinksTab(name) {
+  lkSection = name;
+  lkFilter = '';
+  paintLinksTabs();
+  loadLinks(name);
+}
+
+/** The key was refused. The frame hears of it too, and LINKS goes. */
+function linksNotConnected() {
+  lkRunId++;
+  renderLinkFilters([]);
+  document.getElementById('lkBody').innerHTML = spEmpty('◎', 'NOT CONNECTED', NOT_CONNECTED.links, 'lkConnect', 'CONNECT');
+  document.getElementById('lkConnect').addEventListener('click', () => chrome.runtime.openOptionsPage());
+  setLinksFoot('');
+}
+
+async function loadLinks(name) {
+  const body = document.getElementById('lkBody');
+  const run = ++lkRunId;
+  body.innerHTML = spSkeleton(6);
+  const section = { outlets: sectionOutlets, pitches: sectionPitches, results: sectionResults }[name];
+  try {
+    await section(body, run);
+  } catch (e) {
+    if (!isCurrentLinks(run)) return;
+    renderLinkFilters([]);
+    body.innerHTML = spEmpty('⚠', 'SOMETHING BROKE', SBWLinkBuildingUI.lbErrorMessage(e.code, e.message), 'spRetryLb', 'TRY AGAIN');
+    document.getElementById('spRetryLb').addEventListener('click', () => loadLinks(name));
+  }
+}
+
 // prospect/pitch id -> in-flight review/dispatch action, same guard pattern
 // as campaignInFlight above — a re-render (section switch and back) must not
 // re-enable a button while its request is still outstanding.
@@ -703,11 +695,11 @@ const OUTLET_STATUS_CHIPS = [
 ];
 
 async function sectionOutlets(body, run) {
-  if (!spFilter) spFilter = 'qualified';
-  renderFilters(OUTLET_STATUS_CHIPS);
+  if (!lkFilter) lkFilter = 'qualified';
+  renderLinkFilters(OUTLET_STATUS_CHIPS);
 
-  const res = await SBW.lb.prospects(spFilter);
-  if (!isCurrent(run)) return;
+  const res = await SBW.lb.prospects(lkFilter);
+  if (!isCurrentLinks(run)) return;
 
   const addBar = `<div class="lb-add-outlet">
     <button class="lb-add-btn" id="spAddOutlet">+ ADD CURRENT TAB AS OUTLET</button>
@@ -715,24 +707,24 @@ async function sectionOutlets(body, run) {
   </div>`;
 
   if (!res.ok) {
-    if (res.code === 'unauthorized') { initSidePanel(); return; }
+    if (res.code === 'unauthorized') { linksNotConnected(); return; }
     body.innerHTML = addBar + spEmpty('⚠', 'SOMETHING BROKE', SBWLinkBuildingUI.lbErrorMessage(res.code, (res.data && res.data.error)), 'spRetryLb', 'TRY AGAIN');
     document.getElementById('spAddOutlet')?.addEventListener('click', addCurrentTabAsOutlet);
-    document.getElementById('spRetryLb')?.addEventListener('click', () => loadSection('outlets'));
-    setFoot('');
+    document.getElementById('spRetryLb')?.addEventListener('click', () => loadLinks('outlets'));
+    setLinksFoot('');
     return;
   }
 
   const prospects = (res.data && res.data.prospects) || [];
 
   if (!prospects.length) {
-    body.innerHTML = addBar + spEmpty('⌸', 'NO OUTLETS', `Nothing ${spFilter} right now.`);
+    body.innerHTML = addBar + spEmpty('⌸', 'NO OUTLETS', `Nothing ${lkFilter} right now.`);
     document.getElementById('spAddOutlet')?.addEventListener('click', addCurrentTabAsOutlet);
-    setFoot('0 outlets');
+    setLinksFoot('0 outlets');
     return;
   }
 
-  body.innerHTML = addBar + prospects.map(o => outletCard(o, spFilter)).join('');
+  body.innerHTML = addBar + prospects.map(o => outletCard(o, lkFilter)).join('');
 
   document.getElementById('spAddOutlet')?.addEventListener('click', addCurrentTabAsOutlet);
   body.querySelectorAll('.lb-card').forEach(card => {
@@ -742,7 +734,7 @@ async function sectionOutlets(body, run) {
     card.querySelector('[data-act="reject"]')?.addEventListener('click', () => reviewOutlet(id, 'reject'));
   });
 
-  setFoot(`${prospects.length} outlet${prospects.length === 1 ? '' : 's'}`);
+  setLinksFoot(`${prospects.length} outlet${prospects.length === 1 ? '' : 's'}`);
 }
 
 async function reviewOutlet(id, action) {
@@ -754,27 +746,27 @@ async function reviewOutlet(id, action) {
     const input = window.prompt('Reason for rejecting this outlet (3-500 characters):');
     if (input === null) return; // canceled
     reason = input.trim();
-    if (reason.length < 3) { setFoot('Reason must be at least 3 characters'); return; }
-    if (reason.length > 500) { setFoot('Reason must be 500 characters or fewer'); return; }
+    if (reason.length < 3) { setLinksFoot('Reason must be at least 3 characters'); return; }
+    if (reason.length > 500) { setLinksFoot('Reason must be 500 characters or fewer'); return; }
   }
 
   lbInFlight.add(id);
   setCardActionsDisabled(id, true);
   try {
     const res = await SBW.lb.reviewProspects([id], action, reason);
-    if (res.code === 'unauthorized') { initSidePanel(); return; }
+    if (res.code === 'unauthorized') { linksNotConnected(); return; }
     if (res.ok) {
       // The route's WHERE clause only matches rows still in
       // qualified/held — updated:0 means someone else (or another tab)
       // already reviewed it since this list loaded, not success.
       const updated = res.data && res.data.updated;
-      setFoot(updated === 0
+      setLinksFoot(updated === 0
         ? 'Nothing changed (already reviewed?)'
         : (action === 'approve' ? 'Outlet approved' : action === 'hold' ? 'Outlet held' : 'Outlet rejected'));
-      if (spSection === 'outlets') loadSection('outlets');
+      if (lkSection === 'outlets') loadLinks('outlets');
       return;
     }
-    setFoot(SBWLinkBuildingUI.lbErrorMessage(res.code, (res.data && res.data.error) || 'Failed to record review'));
+    setLinksFoot(SBWLinkBuildingUI.lbErrorMessage(res.code, (res.data && res.data.error) || 'Failed to record review'));
   } finally {
     lbInFlight.delete(id);
     setCardActionsDisabled(id, false);
@@ -793,7 +785,7 @@ async function addCurrentTabAsOutlet() {
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs && tabs[0];
-    if (!tab || !tab.url) { setFoot('No active tab URL'); return; }
+    if (!tab || !tab.url) { setLinksFoot('No active tab URL'); return; }
 
     const skipScoring = !!(skip && skip.checked);
     const res = await SBW.lb.addOutlet({
@@ -802,12 +794,12 @@ async function addCurrentTabAsOutlet() {
       status: skipScoring ? 'qualified' : 'candidate'
     });
 
-    if (res.code === 'unauthorized') { initSidePanel(); return; }
+    if (res.code === 'unauthorized') { linksNotConnected(); return; }
 
     const msg = SBWLinkBuildingUI.outletAddMessage(res);
-    if (msg) setFoot(msg);
+    if (msg) setLinksFoot(msg);
 
-    if (res.ok && spSection === 'outlets') loadSection('outlets');
+    if (res.ok && lkSection === 'outlets') loadLinks('outlets');
   } finally {
     if (btn.isConnected) { btn.disabled = false; btn.textContent = prevText; }
   }
@@ -874,17 +866,17 @@ const PITCH_STATUS_CHIPS = [
 ];
 
 async function sectionPitches(body, run) {
-  if (!spFilter) spFilter = 'draft';
-  renderFilters(PITCH_STATUS_CHIPS);
+  if (!lkFilter) lkFilter = 'draft';
+  renderLinkFilters(PITCH_STATUS_CHIPS);
 
-  const res = await SBW.lb.pitches(spFilter);
-  if (!isCurrent(run)) return;
+  const res = await SBW.lb.pitches(lkFilter);
+  if (!isCurrentLinks(run)) return;
 
   if (!res.ok) {
-    if (res.code === 'unauthorized') { initSidePanel(); return; }
+    if (res.code === 'unauthorized') { linksNotConnected(); return; }
     body.innerHTML = spEmpty('⚠', 'SOMETHING BROKE', SBWLinkBuildingUI.lbErrorMessage(res.code, (res.data && res.data.error)), 'spRetryLb', 'TRY AGAIN');
-    document.getElementById('spRetryLb')?.addEventListener('click', () => loadSection('pitches'));
-    setFoot('');
+    document.getElementById('spRetryLb')?.addEventListener('click', () => loadLinks('pitches'));
+    setLinksFoot('');
     return;
   }
 
@@ -894,16 +886,16 @@ async function sectionPitches(body, run) {
   pitches.forEach(p => { spPitchesById[p.id] = p; });
 
   if (!pitches.length) {
-    body.innerHTML = spEmpty('⌸', 'NO PITCHES', `Nothing ${spFilter} right now.`);
-    setFoot('0 pitches');
+    body.innerHTML = spEmpty('⌸', 'NO PITCHES', `Nothing ${lkFilter} right now.`);
+    setLinksFoot('0 pitches');
     return;
   }
 
-  const renderCard = spFilter === 'approved' ? pitchApprovedCard : spFilter === 'sent' ? pitchSentRow : pitchDraftCard;
+  const renderCard = lkFilter === 'approved' ? pitchApprovedCard : lkFilter === 'sent' ? pitchSentRow : pitchDraftCard;
   body.innerHTML = pitches.map(renderCard).join('');
 
   wirePitchActions(body);
-  setFoot(`${pitches.length} pitch${pitches.length === 1 ? '' : 'es'}`);
+  setLinksFoot(`${pitches.length} pitch${pitches.length === 1 ? '' : 'es'}`);
 }
 
 function wirePitchActions(body) {
@@ -954,21 +946,21 @@ async function reviewPitch(id, action) {
     const input = window.prompt('Reason for rejecting this pitch (3-1000 characters):');
     if (input === null) return; // canceled
     reason = input.trim();
-    if (reason.length < 3) { setFoot('Reason must be at least 3 characters'); return; }
-    if (reason.length > 1000) { setFoot('Reason must be 1000 characters or fewer'); return; }
+    if (reason.length < 3) { setLinksFoot('Reason must be at least 3 characters'); return; }
+    if (reason.length > 1000) { setLinksFoot('Reason must be 1000 characters or fewer'); return; }
   }
 
   lbInFlight.add(id);
   setCardActionsDisabled(id, true);
   try {
     const res = await SBW.lb.reviewPitch(id, action, reason ? { reason } : {});
-    if (res.code === 'unauthorized') { initSidePanel(); return; }
+    if (res.code === 'unauthorized') { linksNotConnected(); return; }
     if (res.ok) {
-      setFoot(action === 'approve' ? 'Pitch approved' : 'Pitch rejected');
-      if (spSection === 'pitches') loadSection('pitches');
+      setLinksFoot(action === 'approve' ? 'Pitch approved' : 'Pitch rejected');
+      if (lkSection === 'pitches') loadLinks('pitches');
       return;
     }
-    setFoot(SBWLinkBuildingUI.pitchReviewErrorMessage(res) || 'Failed to record review');
+    setLinksFoot(SBWLinkBuildingUI.pitchReviewErrorMessage(res) || 'Failed to record review');
   } finally {
     lbInFlight.delete(id);
     setCardActionsDisabled(id, false);
@@ -978,7 +970,7 @@ async function reviewPitch(id, action) {
 function openGmailCompose(id) {
   const p = spPitchesById[id];
   const m = p && SBWLinkBuildingUI.pitchCardModel(p);
-  if (!p || !spSenderAddress || !m.email) { setFoot('Missing sender address or contact email'); return; }
+  if (!p || !spSenderAddress || !m.email) { setLinksFoot('Missing sender address or contact email'); return; }
 
   const url = SBWLinkBuildingUI.gmailComposeUrl({
     senderAddress: spSenderAddress,
@@ -996,13 +988,13 @@ async function markPitchSent(id) {
   setCardActionsDisabled(id, true);
   try {
     const res = await SBW.lb.markSent(id);
-    if (res.code === 'unauthorized') { initSidePanel(); return; }
+    if (res.code === 'unauthorized') { linksNotConnected(); return; }
     if (res.ok) {
-      setFoot('Marked sent');
-      if (spSection === 'pitches') loadSection('pitches');
+      setLinksFoot('Marked sent');
+      if (lkSection === 'pitches') loadLinks('pitches');
       return;
     }
-    setFoot(SBWLinkBuildingUI.pitchReviewErrorMessage(res) || 'Failed to mark sent');
+    setLinksFoot(SBWLinkBuildingUI.pitchReviewErrorMessage(res) || 'Failed to mark sent');
   } finally {
     lbInFlight.delete(id);
     setCardActionsDisabled(id, false);
@@ -1012,16 +1004,16 @@ async function markPitchSent(id) {
 /* ---------- results ---------- */
 
 async function sectionResults(body, run) {
-  renderFilters([]);
+  renderLinkFilters([]);
 
   const res = await SBW.lb.results();
-  if (!isCurrent(run)) return;
+  if (!isCurrentLinks(run)) return;
 
   if (!res.ok) {
-    if (res.code === 'unauthorized') { initSidePanel(); return; }
+    if (res.code === 'unauthorized') { linksNotConnected(); return; }
     body.innerHTML = spEmpty('⚠', 'SOMETHING BROKE', SBWLinkBuildingUI.lbErrorMessage(res.code, (res.data && res.data.error)), 'spRetryLb', 'TRY AGAIN');
-    document.getElementById('spRetryLb')?.addEventListener('click', () => loadSection('results'));
-    setFoot('');
+    document.getElementById('spRetryLb')?.addEventListener('click', () => loadLinks('results'));
+    setLinksFoot('');
     return;
   }
 
@@ -1047,7 +1039,7 @@ async function sectionResults(body, run) {
   `;
 
   const prospectsTotal = rows.find(r => r.label === 'Prospects')?.value ?? 0;
-  setFoot(`${prospectsTotal} prospect${prospectsTotal === 1 ? '' : 's'} tracked`);
+  setLinksFoot(`${prospectsTotal} prospect${prospectsTotal === 1 ? '' : 's'} tracked`);
 }
 
 /* ---------- footer ---------- */
@@ -1086,41 +1078,47 @@ async function exportCsv() {
 
 const LOCAL_HTML = `
   <div id="spDirectory"></div>
-  <nav class="sp-mode" id="spModeNav" aria-label="Citations or link building">
-    <button class="active" data-mode="citations">CITATIONS</button>
-    <button data-mode="links">LINKS</button>
-  </nav>
-  <nav class="sp-nav" id="spNav" aria-label="Sections"></nav>
+  <div class="sp-nav" id="spNav" role="tablist" aria-label="Sections">${spTabs(NAV, 'spSec', 'spBody')}</div>
   <div id="spFilters"></div>
-  <div class="sp-scroll" id="spBody" tabindex="-1"><div class="loading">Loading…</div></div>
+  <div class="sp-scroll" id="spBody" role="tabpanel" tabindex="-1"><div class="loading">Loading…</div></div>
   <footer class="sp-foot">
     <span class="sp-foot-stat" id="spFootStat"></span>
     <button class="sp-foot-link" id="spExport">Export CSV</button>
   </footer>`;
 
-// Built once. While another tab shows, the view waits in a hidden holder
-// rather than leaving the document: a campaign can run for minutes, and
-// what follows it finds its elements by ID.
+const LINKS_HTML = `
+  <div class="sp-nav" id="lkNav" role="tablist" aria-label="Link building">${spTabs(LINKS_NAV, 'lkSec', 'lkBody')}</div>
+  <div id="lkFilters"></div>
+  <div class="sp-scroll" id="lkBody" role="tabpanel" tabindex="-1"></div>
+  <footer class="sp-foot">
+    <span class="sp-foot-stat" id="lkFootStat"></span>
+  </footer>`;
+
+// Each view is built once. While something else shows, it waits in a hidden
+// holder rather than leaving the document: a campaign can run for minutes,
+// and what follows it finds its elements by ID.
 let spRoot = null;
 let spLocalKey = null; // use()'s last answer, as text
+let lkRoot = null;
 let spHolder = null;
 
+function buildView(html) {
+  if (!spHolder) {
+    spHolder = document.createElement('div');
+    spHolder.hidden = true;
+    document.body.append(spHolder);
+  }
+  const root = document.createElement('div');
+  root.className = 'sp-local';
+  root.innerHTML = html;
+  spHolder.append(root);
+  return root;
+}
+
 function buildLocal() {
-  spHolder = document.createElement('div');
-  spHolder.hidden = true;
-  document.body.append(spHolder);
-  spRoot = document.createElement('div');
-  spRoot.className = 'sp-local';
-  spRoot.innerHTML = LOCAL_HTML;
-  spHolder.append(spRoot);
-  document.getElementById('spModeNav').addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (btn) switchMode(btn.dataset.mode);
-  });
-  const nav = document.getElementById('spNav');
-  SBWPanelView.bindTablist(nav, 'section', pickSectionTab);
-  nav.addEventListener('click', onSectionClick);
-  renderSectionNav('citations');
+  spRoot = buildView(LOCAL_HTML);
+  SBWPanelView.bindTablist(document.getElementById('spNav'), 'section', pickSectionTab);
+  paintSectionTabs();
   setExportVisible(false);
   document.getElementById('spExport').addEventListener('click', exportCsv);
 }
@@ -1158,7 +1156,6 @@ globalThis.SBWLocalLegacy = {
     }
     if (!spBooted) return; // the start that is under way shows it
     if (out) { initSidePanel(); return; }
-    if (spMode !== 'citations') return;
     // Several locations and none chosen: the chooser comes first.
     if (local.state === 'choose' && spSection === 'businesses') { pickSectionTab('citations'); return; }
     const body = document.getElementById('spBody');
@@ -1195,7 +1192,6 @@ globalThis.SBWLocalLegacy = {
     spDropped.clear();
     spCitesLoad = null;
     spBooted = false;
-    spSignedIn = false;
     spStarted = false;
     spRunId++; // its sections still loading stop here
     if (!spRoot) return;
@@ -1204,3 +1200,37 @@ globalThis.SBWLocalLegacy = {
   }
 };
 
+
+globalThis.SBWLinks = {
+  /**
+   * Shows link building in `body`. `fresh`: the person just opened it, so
+   * its section loads again; otherwise it is as they left it.
+   */
+  mount(body, fresh) {
+    if (!lkRoot) {
+      lkRoot = buildView(LINKS_HTML);
+      SBWPanelView.bindTablist(document.getElementById('lkNav'), 'section', pickLinksTab);
+    }
+    if (lkRoot.parentNode !== body) body.replaceChildren(lkRoot);
+    if (lkLoaded && !fresh) return;
+    lkLoaded = true;
+    paintLinksTabs();
+    loadLinks(lkSection);
+  },
+  /** Puts it away, with any action still running, before `body` changes. */
+  unmount() {
+    if (lkRoot) spHolder.append(lkRoot);
+  },
+  /** The API key changed: nothing of the last account stays. */
+  reset() {
+    lkRunId++; // a section still loading stops here
+    lkLoaded = false;
+    lkSection = 'outlets';
+    lkFilter = '';
+    spSenderAddress = null;
+    spPitchesById = {};
+    if (!lkRoot) return;
+    document.getElementById('lkBody').innerHTML = '';
+    setLinksFoot('');
+  }
+};

@@ -7,6 +7,7 @@ await import('../../extension/src/lib/sync-state.js');
 await import('../../extension/src/lib/consent.js');
 await import('../../extension/src/lib/api.js');
 await import('../../extension/src/lib/page-kind.js');
+await import('../../extension/src/lib/opportunities.js');
 await import('../../extension/src/lib/panel-view.js');
 const V = globalThis.SBWPanelView;
 
@@ -336,4 +337,144 @@ describe('what LOCAL shows', () => {
     ['ready', { account: 'collection_off' }],
     ['ready', { account: 'unverified' }]
   ])('%s for %j', (want, over) => expect(state(over)).toBe(want));
+});
+
+const O = globalThis.SBWOpportunities;
+const parse = (markup) => {
+  const div = document.createElement('div');
+  div.innerHTML = markup;
+  return div;
+};
+const flat = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+const HOSTILE = '"><img src=x onerror=alert(1)>';
+
+describe('saveForm', () => {
+  const form = (over = {}) => parse(V.saveForm({
+    url: 'https://yelp.com/biz/acme#photos', title: 'Acme on Yelp', site: 'acme.com',
+    kinds: ['citation', 'prospect'], note: 'Ask Dana', moved: false, existing: false, ...over
+  }));
+  const boxes = (el) => [...el.querySelectorAll('input[name="kind"]')];
+
+  it('shows the page, the site, every kind with the given ones ticked, and the note', () => {
+    const el = form();
+    expect(flat(el)).toContain('https://yelp.com/biz/acme#photos');
+    expect(flat(el)).toContain('Acme on Yelp');
+    expect(flat(el.querySelector('.so-site'))).toBe('For acme.com');
+    expect(boxes(el).map((b) => b.value)).toEqual(O.KINDS.map((k) => k.id));
+    expect(boxes(el).map((b) => flat(b.closest('label')))).toEqual(O.KINDS.map((k) => k.label));
+    expect(boxes(el).filter((b) => b.checked).map((b) => b.value)).toEqual(['citation', 'prospect']);
+    expect(el.querySelector('#soNote').value).toBe('Ask Dana');
+    expect(el.querySelector('#soNote').maxLength).toBe(O.NOTE_MAX);
+    expect(flat(el.querySelector('#soCount'))).toBe('8 of 500');
+  });
+
+  it('says "No site" without one, and only a moved page is said to have moved', () => {
+    const MOVED = 'You have moved to another page. This saves the page above.';
+    expect(flat(form({ site: null }).querySelector('.so-site'))).toBe('No site');
+    expect(flat(form())).not.toContain(MOVED);
+    expect(form().querySelector('#soMoved').hidden).toBe(true);
+    expect(flat(form({ moved: true }))).toContain(MOVED);
+    expect(form({ moved: true }).querySelector('#soMoved').hidden).toBe(false);
+  });
+
+  it('cannot be saved without a kind, and says why', () => {
+    const save = form({ kinds: [] }).querySelector('#soSave');
+    expect(save.disabled).toBe(true);
+    expect(save.title).toBe('Choose at least one kind.');
+    expect(form().querySelector('#soSave').disabled).toBe(false);
+  });
+
+  it('offers Delete for a saved entry only', () => {
+    expect(form().querySelector('[data-do="delete"]')).toBeNull();
+    expect(form({ existing: true }).querySelector('[data-do="delete"]')).not.toBeNull();
+  });
+
+  it('escapes everything, and keeps a note as typed', () => {
+    const el = form({ url: 'https://a.com/' + HOSTILE, title: HOSTILE, site: HOSTILE, note: `\n</textarea>${HOSTILE}` });
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.querySelector('#soNote').value).toBe(`\n</textarea>${HOSTILE}`);
+  });
+});
+
+describe('savedList', () => {
+  const entry = (id, over = {}) => ({
+    id, url: `https://${id}.example/p`, title: `Page ${id}`, host: `${id}.example`, kinds: ['competitor'],
+    note: '', site: 'acme.com', savedAt: Date.UTC(2026, 0, 5, 12), updatedAt: 0, ...over
+  });
+  const list = (entries, kind = '', more) => parse(V.savedList(entries, kind, more));
+  const ids = (el) => [...el.querySelectorAll('.wk-row')].map((r) => r.dataset.id);
+
+  it('says when there is nothing', () => {
+    const el = list([]);
+    expect(flat(el)).toContain('Nothing saved for this site yet.');
+    expect(el.querySelector('[data-kind]')).toBeNull();
+  });
+
+  it('has a chip per kind with its count, and marks the active one', () => {
+    const el = list([entry('a'), entry('b', { kinds: ['competitor', 'link_target'] })], 'link_target');
+    const chips = [...el.querySelectorAll('[data-kind]')];
+    expect(chips.map((c) => c.dataset.kind)).toEqual([''].concat(O.KINDS.map((k) => k.id)));
+    expect(chips.slice(0, 3).map(flat)).toEqual(['All 2', 'Competitor 2', 'Link-building target 1']);
+    expect(chips.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.kind)).toEqual(['link_target']);
+    expect(ids(el)).toEqual(['b']);
+    expect(flat(list([entry('a')], 'prospect'))).toContain('Nothing saved of this kind yet.');
+  });
+
+  it('lists the newest first, each with its host, kinds, note and date', () => {
+    const el = list([entry('old', { savedAt: 1 }), entry('new', { note: 'Ask Dana' }), entry('bare', { title: '', savedAt: 2 })]);
+    expect(ids(el)).toEqual(['new', 'bare', 'old']);
+    const [first, second] = el.querySelectorAll('.wk-row');
+    for (const part of ['Page new', 'new.example', 'Competitor', 'Ask Dana', '2026']) expect(flat(first)).toContain(part);
+    expect(flat(second.querySelector('.wk-title'))).toBe('bare.example');
+  });
+
+  it('opens web addresses only', () => {
+    const el = list([entry('a'), entry('b', { url: 'javascript:alert(1)' })]);
+    const link = el.querySelector('[data-id="a"] a');
+    expect([link.getAttribute('href'), link.target, link.rel]).toEqual(['https://a.example/p', '_blank', 'noopener noreferrer']);
+    expect(el.querySelector('[data-id="b"] a')).toBeNull();
+  });
+
+  it('offers "Add as outlet" on link targets, where Link Building is shown', () => {
+    const entries = [entry('a'), entry('b', { kinds: ['link_target'] })];
+    expect(list(entries).querySelector('[data-do="outlet"]')).toBeNull();
+    const el = list(entries, '', { outlets: true });
+    expect([...el.querySelectorAll('[data-do="outlet"]')].map((b) => b.closest('.wk-row').dataset.id)).toEqual(['b']);
+  });
+
+  it('escapes everything', () => {
+    const el = list([entry('a', { id: HOSTILE, title: HOSTILE, host: HOSTILE, note: HOSTILE, url: 'https://a.com/' + HOSTILE })]);
+    expect(el.querySelector('img')).toBeNull();
+    expect(ids(el)).toEqual([HOSTILE]);
+  });
+});
+
+describe('auditList', () => {
+  it('has a row per page: its address, detail, change and score', () => {
+    const el = parse(V.auditList([
+      { url: 'https://a.com/x', detail: 'Missing H1 · Jan 5', delta: -3, score: 58 },
+      { url: 'https://b.com/' + HOSTILE, detail: HOSTILE, delta: null, score: 90 }
+    ]));
+    const [first, second] = el.querySelectorAll('.wk-audit');
+    expect(first.querySelector('a').getAttribute('href')).toBe('https://a.com/x');
+    expect(flat(first)).toBe('https://a.com/x Missing H1 · Jan 5 −3 58');
+    expect(second.querySelector('.wk-delta')).toBeNull();
+    expect(el.querySelector('img')).toBeNull();
+    expect(flat(parse(V.auditList([])))).toContain('No audits yet.');
+  });
+});
+
+describe('hasLinks', () => {
+  it('is for an account with any Link Building record', () => {
+    const ok = (data) => ({ ok: true, data });
+    expect(V.hasLinks(ok({ funnel: { prospects_total: 0, sent: '0' }, spend: { totalUsd: 0 }, placements: [], sends: [] }))).toBe(false);
+    expect(V.hasLinks(ok({}))).toBe(false);
+    expect(V.hasLinks(ok({ funnel: { prospects_total: '3' } }))).toBe(true);
+    expect(V.hasLinks(ok({ funnel: {}, placements: [{}] }))).toBe(true);
+  });
+  it('a key without the scope has none; another failure is not an answer', () => {
+    expect(V.hasLinks({ ok: false, code: 'forbidden' })).toBe(false);
+    expect(V.hasLinks({ ok: false, code: 'network' })).toBeNull();
+    expect(V.hasLinks(undefined)).toBeNull();
+  });
 });

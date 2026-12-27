@@ -11,15 +11,18 @@
 //
 // Dual-export pattern (see src/lib/sync-state.js): attaches to
 // `globalThis.SBWPanelView` when loaded as a classic <script> after
-// src/lib/page-kind.js, and exports via CommonJS when loaded by Vitest.
+// src/lib/page-kind.js and src/lib/opportunities.js, and exports via CommonJS
+// when loaded by Vitest.
 
 (function (factory) {
   var kinds = (typeof globalThis !== 'undefined' && globalThis.SBWPageKind) ||
     (typeof require === 'function' ? require('./page-kind.js') : null);
-  var api = factory(kinds);
+  var saved = (typeof globalThis !== 'undefined' && globalThis.SBWOpportunities) ||
+    (typeof require === 'function' ? require('./opportunities.js') : null);
+  var api = factory(kinds, saved);
   if (typeof globalThis !== 'undefined') globalThis.SBWPanelView = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-})(function (kinds) {
+})(function (kinds, saved) {
   'use strict';
 
   // Two lines of the header at 320px wide.
@@ -235,6 +238,122 @@
     </div>`;
   }
 
+  const MOVED = 'You have moved to another page. This saves the page above.';
+  const NO_KIND = 'Choose at least one kind.';
+
+  /**
+   * The Save opportunity form. `existing`: the page has an entry for this
+   * site, which this edits. save-opportunity.js reads the ticked kinds and
+   * the note back from the fields, and fills #soMoved when the tab moves.
+   */
+  function saveForm({ url, title, site, kinds: ticked, note, moved, existing }) {
+    const text = note || '';
+    // A parser drops the first line break in a textarea, so one is added.
+    return `<form class="so" id="soForm" aria-labelledby="soHead">
+      <h2 class="so-head" id="soHead">${existing ? 'Edit saved opportunity' : 'Save opportunity'}</h2>
+      ${title ? `<p class="so-title">${esc(title)}</p>` : ''}
+      <p class="so-url">${esc(url)}</p>
+      <p class="so-moved" id="soMoved" role="status"${moved ? `>${MOVED}` : ' hidden>'}</p>
+      <p class="so-site">${site ? `For <b>${esc(site)}</b>` : 'No site'}</p>
+      <fieldset class="so-kinds"><legend>Kinds</legend>
+        ${saved.KINDS.map((k) => `<label><input type="checkbox" name="kind" value="${k.id}"${ticked.includes(k.id) ? ' checked' : ''}> ${esc(k.label)}</label>`).join('\n        ')}
+      </fieldset>
+      <div class="so-note-head"><label for="soNote">Note</label><span id="soCount">${noteCount(text)}</span></div>
+      <textarea id="soNote" rows="2" maxlength="${saved.NOTE_MAX}" aria-describedby="soCount">\n${esc(text)}</textarea>
+      <p class="so-error" id="soError" role="alert" hidden></p>
+      <div class="so-actions">
+        <button type="submit" class="sp-btn-main" id="soSave"${ticked.length ? '' : ` disabled title="${NO_KIND}"`}>Save</button>
+        <button type="button" class="sp-ctx-btn" data-do="cancel">Cancel</button>
+        ${existing ? '<button type="button" class="sp-ctx-btn" data-do="delete">Delete</button>' : ''}
+      </div>
+    </form>`;
+  }
+
+  /** The note's length against its limit. */
+  function noteCount(note) {
+    return `${note.length} of ${saved.NOTE_MAX}`;
+  }
+
+  /** Entries as SAVED lists and exports them: the newest first. */
+  function newestFirst(entries) {
+    return entries.slice().reverse().sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  }
+
+  function savedDate(time) {
+    const date = new Date(typeof time === 'number' ? time : NaN);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function savedRow(e, outlets) {
+    const labels = saved.KINDS.filter((k) => e.kinds.includes(k.id)).map((k) => k.label).join(', ');
+    return `<li class="wk-row" data-id="${esc(e.id)}">
+        <p class="wk-title">${esc(e.title || e.host)}</p>
+        <p class="wk-line">${esc([e.host, savedDate(e.savedAt)].filter(Boolean).join(' · '))}</p>
+        <p class="wk-line">${esc(labels)}</p>
+        ${e.note ? `<p class="wk-note">${esc(e.note)}</p>` : ''}
+        <div class="wk-actions">
+          ${kinds.isWeb(e.url) ? `<a class="wk-open" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
+          <button type="button" class="sp-ctx-btn" data-do="edit">Edit</button>
+          <button type="button" class="sp-ctx-btn" data-do="delete">Delete</button>
+          ${outlets && e.kinds.includes('link_target') ? '<button type="button" class="sp-ctx-btn" data-do="outlet">Add as outlet</button>' : ''}
+        </div>
+      </li>`;
+  }
+
+  /**
+   * WORK's SAVED: one site's entries, with a chip per kind. `activeKind` is
+   * a kind's id, or '' for all. `outlets`: Link Building is shown, so a link
+   * target can be sent there.
+   */
+  function savedList(entries, activeKind, { outlets = false } = {}) {
+    if (!entries.length) {
+      return `<p class="sp-soon">Nothing saved for this site yet.</p>
+        <p class="sp-soon">Open a page and click Save opportunity to keep it here.</p>`;
+    }
+    const chip = (id, label, count) =>
+      `<button type="button" class="sp-chip${id === activeKind ? ' active' : ''}" data-kind="${id}" aria-pressed="${id === activeKind}">${esc(label)} ${count}</button>`;
+    const shown = newestFirst(activeKind ? saved.byKind(entries, activeKind) : entries);
+    return `<div class="sp-filters" role="group" aria-label="Kinds">
+        ${chip('', 'All', entries.length)}
+        ${saved.KINDS.map((k) => chip(k.id, k.label, saved.byKind(entries, k.id).length)).join('\n        ')}
+      </div>
+      ${shown.length ? `<ul class="wk-list">${shown.map((e) => savedRow(e, outlets)).join('\n      ')}</ul>`
+        : '<p class="sp-soon">Nothing saved of this kind yet.</p>'}`;
+  }
+
+  /**
+   * WORK's AUDITS: the new tab's audit rows (src/newtab/newtab.js), each with
+   * the page's address, `detail` (auditDetail), its change and its score.
+   */
+  function auditList(rows) {
+    if (!rows.length) {
+      return '<p class="sp-soon">No audits yet. Scan a page under PAGE to start the list.</p>';
+    }
+    return `<ul class="wk-list">${rows.map((r) => `
+      <li class="wk-audit">
+        <span class="wk-audit-body">
+          ${kinds.isWeb(r.url)
+            ? `<a class="wk-audit-url" href="${esc(r.url)}" title="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.url)}</a>`
+            : `<span class="wk-audit-url">${esc(r.url)}</span>`}
+          <span class="wk-line">${esc(r.detail)}</span>
+        </span>
+        ${r.delta ? `<span class="wk-delta" data-dir="${r.delta > 0 ? 'up' : 'down'}" title="Change since this page's previous capture">${r.delta > 0 ? '+' : '−'}${Math.abs(r.delta)}</span>` : ''}
+        <span class="wk-score">${esc(r.score)}</span>
+      </li>`).join('')}</ul>`;
+  }
+
+  /**
+   * Does the account have Link Building data, from SBW.lb.results()'s answer?
+   * A key without the scope has none to show; null when it is not known.
+   */
+  function hasLinks(res) {
+    if (!res || !res.ok) return res && res.code === 'forbidden' ? false : null;
+    const { funnel, spend, placements, sends } = res.data || {};
+    const some = (list) => Array.isArray(list) && list.length > 0;
+    return some(placements) || some(sends) || Number(spend && spend.totalUsd) > 0 ||
+      Object.values(funnel || {}).some((n) => Number(n) > 0);
+  }
+
   /** How old an analysis is, from its `capturedAt`; '' when it has none. */
   function scannedLine(capturedAt, now) {
     const at = Date.parse(capturedAt);
@@ -289,6 +408,7 @@
   return {
     header, viewingText, viewingParts, scanLine, settled, tabFor, tabAfterKey,
     paintTablist, bindTablist, localState, citationOn, directoryCard,
-    scannedLine, accountMark, locationText, isCurrent
+    scannedLine, accountMark, locationText, isCurrent,
+    saveForm, noteCount, MOVED, NO_KIND, savedList, newestFirst, auditList, hasLinks
   };
 });

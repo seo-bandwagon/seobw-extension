@@ -200,12 +200,16 @@ const TAB_TITLES = {
   default: 'Northside Dental Co. - Yelp'
 };
 
-// Side panel preview states drive the LINKS mode straight from a query
-// param — pre-seed the persisted mode before sidepanel.js's initSidePanel()
-// reads chrome.storage.local.spMode (see preview/sidepanel.html: the stub
-// must be fully in place before that script runs).
-if (PREVIEW_STATE.startsWith('lb-')) {
-  store.spMode = 'links';
+// WORK: `work-saved` lists two saved opportunities, `work-form` is the same
+// with the Save opportunity form open (preview/sidepanel.html clicks there).
+if (PREVIEW_STATE.startsWith('work-')) {
+  const saved = (id, over) => Object.assign({ id, note: '', site: 'northsidedental.com', updatedAt: 0 }, over);
+  store.sbwOpportunities = [
+    saved('op1', { url: 'https://austinlocalnews.com/health', title: 'Health | Austin Local News', host: 'austinlocalnews.com',
+      kinds: ['link_target', 'publishing'], note: 'Runs a dentist column every spring. Ask Priya who edits it.', savedAt: Date.UTC(2026, 7, 12, 15) }),
+    saved('op2', { url: 'https://cedarparksmiles.com/pricing', title: 'Pricing: Cedar Park Smiles', host: 'cedarparksmiles.com',
+      kinds: ['competitor'], savedAt: Date.UTC(2026, 7, 10, 15) })
+  ];
 }
 
 // The side panel's LOCAL acts on the working site's business, so a site is

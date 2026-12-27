@@ -9,8 +9,14 @@
  *                           safe to repeat. After any await it checks
  *                           SBWPanelView.isCurrent(body, run).
  *   leave()                 optional: called before another tab takes `body`.
- *   watches                 optional: ['businesses', 'opportunities'], what
- *                           else it paints again for.
+ *   watches                 optional: 'businesses' (and whether the site is
+ *                           settled), 'opportunities' (the saved list) and
+ *                           'key' (another account), what else it paints
+ *                           again for.
+ *
+ * Under every tab, Save opportunity and its form (save-opportunity.js). The
+ * form is outside the tab's body, so nothing that repaints the body or the
+ * header touches what is typed in it.
  *
  * The header follows every change; the body does not. A pin or a late list
  * must not cost the person the result they are reading.
@@ -24,6 +30,8 @@ import { bindControl } from '../lib/theme-sync.js';
 import { accountState, hostOf } from '../lib/sbw-data.js';
 import * as pageTab from './tab-page.js';
 import * as localTab from './tab-local.js';
+import * as workTab from './tab-work.js';
+import * as saving from './save-opportunity.js';
 
 const V = globalThis.SBWPanelView;
 const K = globalThis.SBWPageKind;
@@ -32,16 +40,6 @@ const S = globalThis.SBWSerpSettings;
 const $ = (id) => document.getElementById(id);
 
 /* ----------------------------------- tabs ---------------------------------- */
-
-const workTab = {
-  watches: ['opportunities'],
-  render(body) {
-    const p = document.createElement('p');
-    p.className = 'sp-soon';
-    p.textContent = 'Saved opportunities and audits arrive in this panel soon.';
-    body.replaceChildren(p);
-  },
-};
 
 const MODULES = { page: pageTab, local: localTab, work: workTab };
 const TABS = Object.keys(MODULES);
@@ -65,6 +63,7 @@ const lists = { asked: false, complete: false };
 let account = null;      // accountState()'s last answer
 let loads = 0;           // the front tab started loading again
 let opportunities = 0;   // the saved list changed
+let keys = 0;            // the account's key changed
 
 const siteList = () => W.listOf({ trackerSites, typedSites, businesses });
 
@@ -134,6 +133,7 @@ function bodyKey() {
   const extra = {
     businesses: () => [ctx.businesses, ctx.location, ctx.listed, ctx.siteSettled],
     opportunities: () => opportunities,
+    key: () => keys,
   };
   return JSON.stringify([
     current, ctx.tabId, ctx.url, loads, ctx.kind, ctx.site,
@@ -186,6 +186,7 @@ function repaint() {
   paintedPage = page;
   paintHeader(list);
   paintTabs();
+  saving.follow(spCtx());
   return paintBody(!samePage);
 }
 
@@ -219,7 +220,10 @@ function watchTabs() {
     const gone = !!info.url || info.status === 'loading';
     // Any tab: PAGE remembers the others' results too.
     if (gone) pageTab.forget(tabId);
-    if (tabId !== front.tabId || !(gone || info.status === 'complete')) return;
+    if (tabId !== front.tabId) return;
+    // A title that comes late paints nothing; Save opportunity reads it.
+    if (info.title) front.title = info.title;
+    if (!(gone || info.status === 'complete')) return;
     if (gone) loads++;
     setFront(tab);
     repaint();
@@ -231,7 +235,8 @@ function watchTabs() {
 
 const NOT_SAVED = 'That choice could not be saved on this device. Try again.';
 
-function notice(text) {
+/** The one line under the header for an error; '' takes it away. */
+export function notice(text) {
   $('spNotice').textContent = text;
   $('spNotice').hidden = !text;
 }
@@ -373,6 +378,8 @@ function watchStorage() {
     if (area === 'sync' && changes.apiKey) {
       // Another account, or none: its sites are not the last one's.
       globalThis.SBWLocalLegacy.reset();
+      workTab.reset();
+      keys++;
       trackerSites = [];
       businesses = [];
       listed = { status: 'loading' };
@@ -404,6 +411,7 @@ function watchStorage() {
   bindControl($('spAppearance'));
   bindHeader();
   bindTabs();
+  saving.bind();
   watchTabs();
   watchStorage();
 

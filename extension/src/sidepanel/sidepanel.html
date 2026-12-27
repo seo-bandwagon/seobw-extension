@@ -36,6 +36,13 @@
     <div class="loading">Loading…</div>
   </div>
 
+  <!-- Save opportunity, on every tab: SBWPanelView.saveForm, by save-opportunity.js -->
+  <section class="sp-save-form" id="spForm" hidden></section>
+  <footer class="sp-foot sp-save">
+    <span class="sp-foot-stat" id="spSaveStat" role="status"></span>
+    <button type="button" class="sp-btn-main" id="spSave" aria-expanded="false" aria-controls="spForm" disabled>Save opportunity</button>
+  </footer>
+
   <script src="../lib/sync-state.js"></script>
   <script src="../lib/consent.js"></script>
   <script src="../lib/api.js"></script>
@@ -55,6 +62,7 @@
   <script src="../lib/page-kind.js"></script>
   <script src="../lib/working-on.js"></script>
   <script src="../lib/opportunities.js"></script>
+  <script src="../lib/csv.js"></script>
   <script src="../lib/panel-view.js"></script>
   <script src="sidepanel.js"></script>
   <script type="module" src="frame.js"></script>

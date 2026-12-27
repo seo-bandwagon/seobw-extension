@@ -93,6 +93,18 @@ describe('what seobandwagon.com keeps, as seobandwagon.com/privacy says', () => 
   });
 });
 
+describe('saved opportunities', () => {
+  it('says what is kept, where, and how it goes', () => {
+    const row = Y.ON_DEVICE.find((r) => r.id === 'opportunities');
+    expect(row.title).toBe('Saved opportunities');
+    expect(row.text).toMatch(/address, its title[^]*kinds[^]*note/);
+    expect(row.text).toMatch(/in this browser only/);
+    expect(row.text).toMatch(/removing the extension removes them all/);
+    expect(row.text).toMatch(/Delete[^]*Export CSV/);
+    expect(Y.ON_CLICK.find((r) => r.id === 'outlet').text).toMatch(/saved opportunity/);
+  });
+});
+
 describe('what the browser syncs', () => {
   it('is the key and the API address: the only two values the extension writes to storage.sync', () => {
     expect(Y.SYNCED.items).toHaveLength(2);

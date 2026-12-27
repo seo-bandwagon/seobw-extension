@@ -37,6 +37,13 @@
     <div class="loading">Loading…</div>
   </div>
 
+  <!-- Save opportunity, on every tab: SBWPanelView.saveForm, by save-opportunity.js -->
+  <section class="sp-save-form" id="spForm" hidden></section>
+  <footer class="sp-foot sp-save">
+    <span class="sp-foot-stat" id="spSaveStat" role="status"></span>
+    <button type="button" class="sp-btn-main" id="spSave" aria-expanded="false" aria-controls="spForm" disabled>Save opportunity</button>
+  </footer>
+
   <script src="../extension/src/lib/sync-state.js"></script>
   <script src="../extension/src/lib/consent.js"></script>
   <script src="../extension/src/lib/api.js"></script>
@@ -56,6 +63,7 @@
   <script src="../extension/src/lib/page-kind.js"></script>
   <script src="../extension/src/lib/working-on.js"></script>
   <script src="../extension/src/lib/opportunities.js"></script>
+  <script src="../extension/src/lib/csv.js"></script>
   <script src="../extension/src/lib/panel-view.js"></script>
   <script>
     // Module scripts are deferred, so the SBW.* stubs are in place before
@@ -65,15 +73,23 @@
   <script src="../extension/src/sidepanel/sidepanel.js"></script>
   <script type="module" src="../extension/src/sidepanel/frame.js"></script>
   <script>
-    // Drive the requested side-panel section
+    // Drive the requested state with the clicks a person makes, each once
+    // its button is there.
     const SP_TARGET = new URLSearchParams(location.search).get('section');
-    if (SP_TARGET) {
-      setTimeout(() => document.querySelector(`#spNav button[data-section="${SP_TARGET}"]`)?.click(), 700);
-    }
+    const SP_CLICKS = [];
+    if (PREVIEW_STATE.startsWith('lb-') || PREVIEW_STATE.startsWith('work-')) SP_CLICKS.push('#spTab-work');
+    if (PREVIEW_STATE.startsWith('lb-')) SP_CLICKS.push('#wkTab-links', `#lkSec-${SP_TARGET || 'outlets'}`);
+    else if (SP_TARGET) SP_CLICKS.push(`#spSec-${SP_TARGET}`);
     // Pitches default to the draft filter — click into approved for that state.
-    if (PREVIEW_STATE === 'lb-pitches-approved') {
-      setTimeout(() => document.querySelector('#spFilters [data-v="approved"]')?.click(), 900);
-    }
+    if (PREVIEW_STATE === 'lb-pitches-approved') SP_CLICKS.push('#lkFilters [data-v="approved"]');
+    if (PREVIEW_STATE === 'work-form') SP_CLICKS.push('#spSave:enabled', '#soForm [value="prospect"]');
+    const SP_READY = Date.now() + 700; // LOCAL opens on CITATIONS once signed in
+    const SP_TIMER = setInterval(() => {
+      if (Date.now() < SP_READY) return;
+      const next = SP_CLICKS.length && document.querySelector(SP_CLICKS[0]);
+      if (next) { SP_CLICKS.shift(); next.click(); }
+      if (!SP_CLICKS.length) clearInterval(SP_TIMER);
+    }, 100);
   </script>
 </body>
 </html>
