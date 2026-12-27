@@ -58,14 +58,23 @@
   }
 
   /**
-   * What a scan keeps, for a state of accountState() (src/lib/sbw-data.js).
-   * An 'unverified' key (a second device) is sent with like a verified one
-   * (syncCapture in src/lib/api.js), so it reads as the account's.
+   * What a scan does with the analysis, for accountState()'s answer
+   * (src/lib/sbw-data.js). syncCapture (src/lib/api.js) sends whenever a key
+   * is stored and sending is on, checked or rejected key alike, so only an
+   * account with no key or with sending off reads as "this browser only".
+   * `collecting` is read as well as `state`: a rejected key hides that
+   * sending is off. A refused capture is sent again once a key verifies.
    */
   function scanLine(account) {
-    return account === 'connected' || account === 'unverified'
-      ? "Scanning saves this page's analysis to your account."
-      : "Scanning keeps this page's analysis in this browser only.";
+    const { state, collecting } = account || {};
+    if (state === 'no_key' || state === 'collection_off' || collecting === false) {
+      return "Scanning keeps this page's analysis in this browser only.";
+    }
+    if (state === 'connected' || state === 'unverified') return "Scanning saves this page's analysis to your account.";
+    if (state === 'invalid') {
+      return "Scanning sends this page's analysis to your account, but your key was rejected. Reconnect in Options and it will be saved.";
+    }
+    return "Scanning saves this page's analysis in this browser, and to your account if one is connected with sync on.";
   }
 
   /**
@@ -145,23 +154,28 @@
     return `Scanned ${n} ${unit}${n === 1 ? '' : 's'} ago`;
   }
 
-  /** The header's account mark, from accountState(). */
+  const MARKS = {
+    connected: ['Connected', 'Connected. Captures sync.'],
+    unverified: ['Key not checked', 'Your API key is on this device; it is checked the first time it is used.'],
+    invalid: ['Reconnect', 'Your API key was rejected. Reconnect in settings to sync again.'],
+    collection_off: ['Sync off', 'Connected, but capture sync is off in settings.'],
+    no_key: ['Signed out', 'Signed out. Page checks still work, on this device.'],
+    unknown: ['Unknown', 'Your account could not be read on this device. Page checks still work.']
+  };
+
+  /**
+   * The header's account button, from accountState(): its short text, its
+   * tooltip and its name for a screen reader. Plain text, not markup.
+   */
   function accountMark(account) {
     const { state, email } = account || {};
-    switch (state) {
-      case 'connected':
-        return email
-          ? { text: email.slice(0, 2).toUpperCase(), title: `Connected as ${email}. Captures sync.` }
-          : { text: 'Connected', title: 'Connected. Captures sync.' };
-      case 'unverified':
-        return { text: 'Key not checked', title: 'Your API key is on this device; it is checked the first time it is used.' };
-      case 'invalid':
-        return { text: 'Reconnect', title: 'Your API key was rejected. Reconnect in settings to sync again.' };
-      case 'collection_off':
-        return { text: 'Sync off', title: 'Connected, but capture sync is off in settings.' };
-      default:
-        return { text: 'Signed out', title: 'Signed out. Page checks still work, on this device.' };
-    }
+    const named = state === 'connected' && email;
+    const [text, title] = MARKS[state] || MARKS.unknown;
+    return {
+      text: named ? email.slice(0, 2).toUpperCase() : text,
+      title: named ? `Connected as ${email}. Captures sync.` : title,
+      label: `Account: ${named ? `connected as ${email}` : text.toLowerCase()}. Open settings.`
+    };
   }
 
   /**

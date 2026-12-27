@@ -26,7 +26,7 @@ const PAGE = {
 async function open({ url = 'https://other.example/a', local = {}, key = '', cached = null, businesses = BIZ, sites = [], allUrls = true } = {}) {
   vi.resetModules();
   const data = { ...local };
-  const ev = { changed: event(), activated: event(), updated: event() };
+  const ev = { changed: event(), activated: event(), updated: event(), removed: event() };
   const io = { failGet: false, failSet: false, cached, sent: [], tab: { id: 7, windowId: 1, url, title: 'A page' } };
   const pick = (k) => (k === null ? { ...data } : Object.fromEntries([].concat(k).filter((n) => n in data).map((n) => [n, data[n]])));
   const write = vi.fn(async (items) => {
@@ -54,7 +54,7 @@ async function open({ url = 'https://other.example/a', local = {}, key = '', cac
       sync: { get: (d, cb) => cb({ ...d, apiKey: io.key }) },
       onChanged: ev.changed
     },
-    tabs: { query: vi.fn(async () => [io.tab]), sendMessage: vi.fn(async () => PAGE), onActivated: ev.activated, onUpdated: ev.updated },
+    tabs: { query: vi.fn(async () => [io.tab]), sendMessage: vi.fn(async () => PAGE), onActivated: ev.activated, onUpdated: ev.updated, onRemoved: ev.removed },
     scripting: { executeScript: vi.fn(async () => {}) },
     permissions: { contains: vi.fn(async () => allUrls), request: vi.fn(async () => true) }
   });
@@ -243,6 +243,163 @@ describe('PAGE', () => {
   });
 });
 
+describe("PAGE keeps what it found", () => {
+  const asks = (p) => p.io.sent.filter((a) => a === 'getCachedAnalysis').length;
+  const local = () => typed('a.com', 'b.com');
+  const WORKING = { sbwWorkingOn: { site: 'a.com', pinned: false, locations: {} } };
+  const fire = async (p, info, id = 7) => { p.ev.updated.fire(id, info, { ...p.io.tab, id }); await settle(); };
+
+  it('a scan, then Pin: the checks are still there and were not painted again', async () => {
+    const p = await open({ local: { ...local(), ...WORKING } });
+    await click('.pg-scan button');
+    const checks = $('.pg-list');
+    expect(checks).not.toBeNull();
+    const asked = asks(p);
+    await click('[data-act="pin"]');
+    expect($('[data-act="pin"]').getAttribute('aria-pressed')).toBe('true');
+    p.ev.changed.fire({ sbwOpportunities: { newValue: [] } }, 'local');
+    p.data.serpSettings = { ownSites: ['a.com', 'b.com', 'c.com'] };
+    p.ev.changed.fire({ serpSettings: { newValue: p.data.serpSettings } }, 'local');
+    await settle();
+    expect($('.pg-list')).toBe(checks);
+    expect(asks(p)).toBe(asked);
+    // The body does paint again for another site: from memory, not the worker,
+    // whose cache is long gone.
+    await choose('b.com');
+    expect($('.pg-list')).not.toBeNull();
+  });
+
+  it('a saved analysis outlives the cache it came from', async () => {
+    const p = await open({ local: { ...local(), ...WORKING }, cached: PAGE });
+    p.io.cached = null;
+    await choose('b.com');
+    expect($('.pg-list')).not.toBeNull();
+  });
+
+  it('a refusal survives header changes, and its grant still scans', async () => {
+    const p = await open({ allUrls: false, local: { ...local(), ...WORKING } });
+    chrome.tabs.sendMessage.mockRejectedValueOnce(new Error('no receiver'));
+    await click('.pg-scan button');
+    let grant;
+    chrome.permissions.request.mockImplementation(() => new Promise((r) => { grant = r; }));
+    $('section .pg-primary').click();
+    await click('[data-act="pin"]');
+    expect(text('section .pg-primary')).toBe('Allow access to analyze other tabs');
+    await choose('b.com');
+    expect(text('section .pg-primary')).toBe('Allow access to analyze other tabs');
+    grant(true);
+    await settle();
+    expect($('.pg-list')).not.toBeNull();
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
+    expect(p.io.tab.id).toBe(7);
+  });
+
+  it('a grant for a page that has since reloaded reads nothing', async () => {
+    const p = await open({ allUrls: false });
+    chrome.tabs.sendMessage.mockRejectedValueOnce(new Error('no receiver'));
+    await click('.pg-scan button');
+    let grant;
+    chrome.permissions.request.mockImplementation(() => new Promise((r) => { grant = r; }));
+    $('section .pg-primary').click();
+    await fire(p, { status: 'loading' });
+    grant(true);
+    await settle();
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('two tabs scanning at once each keep their own state', async () => {
+    const p = await open({ url: 'https://one.example/' });
+    const answers = {};
+    chrome.tabs.sendMessage.mockImplementation((id) => new Promise((r) => { answers[id] = r; }));
+    await click('.pg-scan button');
+    await p.go('https://two.example/', 8);
+    await click('.pg-scan button');
+    p.io.tab = { ...p.io.tab, id: 7, url: 'https://one.example/' };
+    p.ev.activated.fire({ tabId: 7, windowId: 1 });
+    await settle();
+    expect(text('#spPanel')).toContain('Reading the page…');
+    expect($('.pg-scan')).toBeNull();
+    answers[8](PAGE);
+    await settle();
+    expect(text('#spPanel')).toContain('Reading the page…');
+    answers[7]({ error: 'not-html', kind: 'a PDF' });
+    await settle();
+    expect(text('#spPanel')).toContain('This tab shows a PDF');
+    await p.go('https://two.example/', 8);
+    expect($('.pg-list')).not.toBeNull();
+    expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('a reload clears the result, and a late copy of it from the worker is not taken', async () => {
+    const p = await open();
+    await click('.pg-scan button');
+    p.io.cached = { ...PAGE, capturedAt: '2026-01-01T00:00:00Z' };
+    await fire(p, { status: 'loading' });
+    expect($('.pg-list')).toBeNull();
+    expect($('.pg-scan')).not.toBeNull();
+    // One taken since the reload (the popup's) is.
+    p.io.cached = { ...PAGE, capturedAt: new Date(Date.now() + 1000).toISOString() };
+    await click('#spTab-work');
+    await click('#spTab-page');
+    expect($('.pg-list')).not.toBeNull();
+  });
+
+  it('a scan the page reloaded under is dropped; so is a closed tab', async () => {
+    const p = await open();
+    let answer;
+    chrome.tabs.sendMessage.mockImplementation(() => new Promise((r) => { answer = r; }));
+    await click('.pg-scan button');
+    await fire(p, { status: 'loading' });
+    answer(PAGE);
+    await settle();
+    expect($('.pg-list')).toBeNull();
+
+    chrome.tabs.sendMessage.mockImplementation(async () => PAGE);
+    await click('.pg-scan button');
+    expect($('.pg-list')).not.toBeNull();
+    p.ev.removed.fire(7);
+    await click('#spTab-work');
+    await click('#spTab-page');
+    expect($('.pg-list')).toBeNull();
+  });
+});
+
+describe('an account that cannot be read', () => {
+  it('leaves no loading line', async () => {
+    const p = await open({ key: KEY, local: VALID });
+    chrome.storage.local.get.mockImplementation(async (k) => { if (Array.isArray(k)) throw new Error('io'); return {}; });
+    p.ev.changed.fire({ apiKey: { newValue: KEY } }, 'sync');
+    await settle();
+    expect(text('#spContext')).toContain('No site chosen');
+    expect(text('#spContext')).not.toContain('Loading');
+    expect($('#spUser').getAttribute('aria-label')).toBe('Account: unknown. Open settings.');
+  });
+
+  it('leaves none when the site lists cannot be read either', async () => {
+    const p = await open({ key: KEY, local: VALID, businesses: [] });
+    chrome.runtime.sendMessage.mockImplementation(async () => { throw new Error('no worker'); });
+    p.ask.mockImplementation(async () => { throw new Error('down'); });
+    p.ev.changed.fire({ apiKey: { newValue: KEY } }, 'sync');
+    await settle();
+    expect(text('#spContext')).toContain('No site chosen Add your site');
+  });
+
+  it('the scan line follows the switch that sends', async () => {
+    const p = await open({ key: KEY, local: VALID });
+    expect(text('.pg-scan')).toContain('to your account.');
+    p.data.dataCollection = false;
+    p.ev.changed.fire({ dataCollection: { newValue: false } }, 'local');
+    await settle();
+    expect(text('.pg-scan')).toContain('in this browser only.');
+  });
+
+  it('says what the account button is', async () => {
+    await open({ key: KEY, local: { ...VALID, sbwUser: { data: { email: '"<b>x@y.com' }, at: Date.now() } } });
+    expect($('#spUser').getAttribute('aria-label')).toBe('Account: connected as "<b>x@y.com. Open settings.');
+    expect($('#spUser b')).toBeNull();
+  });
+});
+
 describe('Working on', () => {
   it('lists the account, the typed and the business sites, with one request for the businesses', async () => {
     const p = await open({ url: 'https://yelp.com/biz/acme', key: KEY, local: { ...VALID, ...typed('typed.com') }, sites: ['tracked.com'] });
@@ -256,7 +413,7 @@ describe('Working on', () => {
     const p = await open({ key: KEY, local: { ...VALID, ...typed('typed.com') } });
     await choose('acme.com');
     expect(p.writes()).toEqual([{ site: 'acme.com', pinned: false, locations: {} }]);
-    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', business: BIZ[0] });
+    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, location: { status: 'one', business: BIZ[0] }, business: BIZ[0] });
   });
 
   it('pinning the only site stores the site', async () => {
@@ -293,6 +450,31 @@ describe('Working on', () => {
     await choose('b.com');
     expect(p.writes()).toEqual([]);
     expect($('#spNotice').hidden).toBe(false);
+  });
+
+  it('reads the record once before a write, so locations are never lost', async () => {
+    const stored = { site: 'a.com', pinned: false, locations: { 'a.com': '1' } };
+    const p = await open({ local: { ...typed('a.com', 'b.com'), sbwWorkingOn: stored } });
+    const get = chrome.storage.local.get.getMockImplementation();
+    let reads = 0;
+    chrome.storage.local.get.mockImplementation(async (k) => {
+      if (k === 'sbwWorkingOn' && ++reads > 1) throw new Error('io');
+      return get(k);
+    });
+    await choose('b.com');
+    expect(p.writes()).toEqual([{ site: 'b.com', pinned: false, locations: { 'a.com': '1' } }]);
+  });
+
+  it('gives the tabs the locations of a site with several businesses', async () => {
+    const two = [BIZ[0], { id: 'b2', name: 'Acme North', website: 'https://www.acme.com/north' }];
+    const p = await open({ key: KEY, local: VALID, businesses: two });
+    expect(p.frame.spCtx()).toMatchObject({ site: 'acme.com', businesses: two, business: null, location: { status: 'several', business: null } });
+    const run = $('#spPanel').dataset.run;
+    expect(await p.frame.changeWorkingOn((s) => globalThis.SBWWorkingOn.setLocation(s, 'acme.com', 'b2'))).toBe(true);
+    await settle();
+    expect(p.frame.spCtx()).toMatchObject({ business: two[1], location: { status: 'several', business: two[1] } });
+    expect(text('#spContext')).toContain('Acme North');
+    expect($('#spPanel').dataset.run).toBe(run); // PAGE does not show it
   });
 
   it('does not call a site missing when a list could not be read', async () => {

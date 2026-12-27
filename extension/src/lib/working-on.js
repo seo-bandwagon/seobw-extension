@@ -143,6 +143,7 @@
     setLocation,
     businessesFor,
     locationFor,
+    isState,
     load,
     save
   };

@@ -8,9 +8,13 @@
  * switch, a page load or a storage change shows a result already taken for
  * this address, or the button.
  *
- * render(body, ctx, run) is called by frame.js on every repaint. After each
- * await it checks that `run` is still current (SBWPanelView.isCurrent), so a
- * late answer for one page never paints over another.
+ * What a page's scan came to is kept here for as long as the page is open.
+ * The worker's cache is only a first answer: it lasts five minutes at most,
+ * goes when the worker does, and never holds a refusal.
+ *
+ * render(body, ctx, run) is called by frame.js when what the body depends on
+ * changed. After each await it checks that `run` is still current
+ * (SBWPanelView.isCurrent), so a late answer never paints over another page.
  */
 
 import {
@@ -108,38 +112,71 @@ function show(body, ctx, ...parts) {
 }
 
 async function accountNow() {
-  try { return (await accountState()).state; } catch { return 'unknown'; }
+  try { return await accountState(); } catch { return { state: 'unknown' }; }
+}
+
+/* ---------------------------------- memory --------------------------------- */
+
+// tab ID -> what is known of the page open there:
+//   { url, state: 'scanning' }
+//   { url, state: 'done', data }
+//   { url, state: 'refused', error, allowed }
+const memory = new Map();
+// tab ID -> when its page last went. The worker drops its copy on the same
+// event, perhaps after we have asked for it.
+const left = new Map();
+
+const recall = (ctx) => {
+  const entry = memory.get(ctx.tabId);
+  return entry && entry.url === ctx.url ? entry : null;
+};
+
+/** The tab's page went: another address, a reload. */
+export function forget(tabId) {
+  memory.delete(tabId);
+  left.set(tabId, Date.now());
+}
+
+/** The tab closed. */
+export function closed(tabId) {
+  memory.delete(tabId);
+  left.delete(tabId);
+}
+
+const isStale = (ctx, data) => Date.parse(data.capturedAt) < (left.get(ctx.tabId) || 0);
+
+/** Is this page, on this tab of the panel, what `body` shows now? */
+function isShowing(body, ctx) {
+  const root = body.firstElementChild;
+  return !!root && root.dataset.page === keyOf(ctx);
 }
 
 /* ----------------------------------- scan ---------------------------------- */
 
-// The scan in progress. A repaint of the same page picks it up again.
-let scanning = null; // { key, promise }
+async function scan(body, ctx) {
+  const known = recall(ctx);
+  if (known && known.state === 'scanning') return;
+  const job = { url: ctx.url, state: 'scanning' };
+  memory.set(ctx.tabId, job);
+  if (isShowing(body, ctx)) paint(body, ctx, job);
 
-function scan(body, ctx) {
-  const promise = analyzeTab({ id: ctx.tabId, url: ctx.url, title: ctx.title });
-  const job = { key: keyOf(ctx), promise };
-  scanning = job;
-  const done = () => { if (scanning === job) scanning = null; };
-  promise.then(done, done);
-  return follow(body, ctx, Number(body.dataset.run), job);
-}
-
-async function follow(body, ctx, run, job) {
-  show(body, ctx, messagePart('Reading the page…'));
+  let outcome;
   try {
-    const { data } = await job.promise;
-    if (V().isCurrent(body, run)) show(body, ctx, checksPart(data));
-  } catch (e) {
-    const [account, allowed] = await Promise.all([
-      accountNow(),
-      globalThis.SBWPerms.hasAllUrls().catch(() => false),
-    ]);
-    if (V().isCurrent(body, run)) show(body, ctx, refusal(body, ctx, e, allowed), scanPart(body, ctx, account));
+    const { data } = await analyzeTab({ id: ctx.tabId, url: ctx.url, title: ctx.title });
+    outcome = { url: ctx.url, state: 'done', data };
+  } catch (error) {
+    const allowed = await globalThis.SBWPerms.hasAllUrls().catch(() => false);
+    outcome = { url: ctx.url, state: 'refused', error, allowed };
   }
+  // The page went while it was read: the outcome is not the open page's.
+  if (memory.get(ctx.tabId) !== job) return;
+  memory.set(ctx.tabId, outcome);
+  const account = await accountNow();
+  if (memory.get(ctx.tabId) === outcome && isShowing(body, ctx)) paint(body, ctx, outcome, account);
 }
 
-function refusal(body, ctx, error, allowed) {
+function refusalPart(body, ctx, entry) {
+  const { error, allowed } = entry;
   if (error && error.problem) return messagePart(error.problem.body);
   if (allowed) return messagePart(`${globalThis.SBWBrowser.name} blocked analysis on this page. Reload it, then scan again.`);
   // S53: a side panel has no access of its own. It can read the tab where
@@ -148,14 +185,21 @@ function refusal(body, ctx, error, allowed) {
   return messagePart(
     'The extension can only read a tab after you click its toolbar icon there, or after you allow it to analyze other tabs. Nothing is read until you click Scan.',
     button('pg-primary', 'Allow access to analyze other tabs', async () => {
-      const run = Number(body.dataset.run);
       const granted = await globalThis.SBWPerms.requestAllUrls().catch(() => false);
-      if (granted && V().isCurrent(body, run)) scan(body, ctx);
+      // The scan it promises, for the page it was asked on and no other.
+      if (granted && memory.get(ctx.tabId) === entry) scan(body, ctx);
     }),
   );
 }
 
 /* ---------------------------------- render --------------------------------- */
+
+function paint(body, ctx, entry, account) {
+  if (!entry) show(body, ctx, messagePart('This page has not been scanned yet.'), scanPart(body, ctx, account));
+  else if (entry.state === 'scanning') show(body, ctx, messagePart('Reading the page…'));
+  else if (entry.state === 'done') show(body, ctx, checksPart(entry.data));
+  else show(body, ctx, refusalPart(body, ctx, entry), scanPart(body, ctx, account));
+}
 
 export async function render(body, ctx, run) {
   if (ctx.kind === 'none') {
@@ -166,23 +210,24 @@ export async function render(body, ctx, run) {
     show(body, ctx, messagePart('Google results pages are not analyzed. Open a result to check its page.'));
     return;
   }
-  if (scanning && scanning.key === keyOf(ctx)) {
-    await follow(body, ctx, run, scanning);
+  const known = recall(ctx);
+  if (known && known.state !== 'refused') {
+    paint(body, ctx, known);
     return;
   }
   // The same page keeps what it shows until the answer is here.
-  const shown = body.firstElementChild && body.firstElementChild.dataset.page;
-  if (shown !== keyOf(ctx)) show(body, ctx, messagePart('Looking for a saved analysis…'));
+  if (!isShowing(body, ctx)) show(body, ctx, messagePart('Looking for a saved analysis…'));
 
   const [cached, account] = await Promise.all([
-    chrome.runtime.sendMessage({ action: 'getCachedAnalysis', tabId: ctx.tabId, url: ctx.url }).catch(() => null),
+    known ? null : chrome.runtime.sendMessage({ action: 'getCachedAnalysis', tabId: ctx.tabId, url: ctx.url }).catch(() => null),
     accountNow(),
   ]);
   if (!V().isCurrent(body, run)) return;
-  // Scan was clicked while the answer was on its way: it has the tab now.
-  if (scanning && scanning.key === keyOf(ctx)) return;
-  if (cached && cached.hit) show(body, ctx, checksPart(cached.data));
-  else show(body, ctx, messagePart('This page has not been scanned yet.'), scanPart(body, ctx, account));
+  // A scan may have started, or ended, while the answer was on its way.
+  if (!recall(ctx) && cached && cached.hit && !isStale(ctx, cached.data)) {
+    memory.set(ctx.tabId, { url: ctx.url, state: 'done', data: cached.data });
+  }
+  paint(body, ctx, recall(ctx), account);
 }
 
 /* ---------------------------------- sync ----------------------------------- */
@@ -194,9 +239,9 @@ let syncText = '';
  * after the first paint. Silent unless it did something.
  */
 export async function drain(body) {
-  const account = await accountNow();
+  const { state } = await accountNow();
   // An unverified key (a second device) is checked by this very drain.
-  if (account !== 'connected' && account !== 'unverified') return;
+  if (state !== 'connected' && state !== 'unverified') return;
   syncText = drainLine(await drainPending({ max: 20 })) || '';
   const line = body.querySelector('.pg-sync');
   if (!line || !syncText) return;

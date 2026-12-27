@@ -4,11 +4,16 @@
  * header ("Working on", the site the person chose; "Viewing", the page in
  * the tab), the tab bar, and which tab shows. A tab's content is a module:
  *
- *   render(body, ctx, run)  paints the tab into `body`. Called on every
- *                           repaint, so it is cheap and safe to repeat.
- *                           After any await it checks
+ *   render(body, ctx, run)  paints the tab into `body`. Called when what
+ *                           the body depends on changed (bodyKey), so it is
+ *                           safe to repeat. After any await it checks
  *                           SBWPanelView.isCurrent(body, run).
  *   leave()                 optional: called before another tab takes `body`.
+ *   watches                 optional: ['businesses', 'opportunities'], what
+ *                           else it paints again for.
+ *
+ * The header follows every change; the body does not. A pin or a late list
+ * must not cost the person the result they are reading.
  *
  * Start-up order: the frame, the front tab, PAGE, and then the account.
  * Nothing here needs an account, and nothing is stored about a page the
@@ -32,9 +37,11 @@ const $ = (id) => document.getElementById(id);
 const localTab = {
   render: (body) => globalThis.SBWLocalLegacy.mount(body),
   leave: () => globalThis.SBWLocalLegacy.unmount(),
+  watches: ['businesses'],
 };
 
 const workTab = {
+  watches: ['opportunities'],
   render(body) {
     const p = document.createElement('p');
     p.className = 'sp-soon';
@@ -61,19 +68,32 @@ let typedSites = [];
 let trackerSites = [];
 let businesses = [];
 const lists = { asked: false, complete: false };
+let account = null;      // accountState()'s last answer
+let loads = 0;           // the front tab started loading again
+let opportunities = 0;   // the saved list changed
 
 const siteList = () => W.listOf({ trackerSites, typedSites, businesses });
 
-/** What a tab module is told: the page being viewed and the working site. */
+/**
+ * What a tab module is told: the page being viewed and the working site.
+ *   businesses  the account's businesses on that site
+ *   location    { status, business }: 'none'; 'one', that one; 'several',
+ *               the remembered one, or null while it is still to be chosen
+ *   business    location.business
+ */
 export function spCtx() {
   const site = W.resolve(working, siteList()).site;
+  const { business } = W.locationFor(working, site, businesses);
+  const here = W.businessesFor(site, businesses);
   return {
     tabId: front.tabId,
     url: front.url,
     title: front.title,
     kind,
     site,
-    business: W.locationFor(working, site, businesses).business,
+    businesses: here,
+    location: { status: here.length > 1 ? 'several' : here.length ? 'one' : 'none', business },
+    business,
   };
 }
 
@@ -111,7 +131,26 @@ function paintTabs() {
   $('spPanel').setAttribute('aria-labelledby', `spTab-${current}`);
 }
 
+// Everything a tab's body depends on; the same key means nothing to paint.
+function bodyKey() {
+  const ctx = spCtx();
+  const extra = {
+    businesses: () => [ctx.businesses, ctx.location],
+    opportunities: () => opportunities,
+  };
+  return JSON.stringify([
+    current, ctx.tabId, ctx.url, loads, ctx.kind, ctx.site,
+    account && [account.state, account.collecting],
+    (MODULES[current].watches || []).map((name) => extra[name]()),
+  ]);
+}
+
+let paintedBody = null;
+
 async function paintBody(newPage) {
+  const key = bodyKey();
+  if (key === paintedBody) return;
+  paintedBody = key;
   const body = $('spPanel');
   const mine = ++run;
   body.dataset.run = String(mine);
@@ -128,6 +167,7 @@ async function paintBody(newPage) {
   } catch (e) {
     console.error('[SBW] side panel tab failed', e);
     if (!V.isCurrent(body, mine)) return;
+    paintedBody = null; // the next change tries again
     const p = document.createElement('p');
     p.className = 'sp-soon';
     p.textContent = 'This tab could not be shown. Close the panel and open it again.';
@@ -179,10 +219,15 @@ function watchTabs() {
     if (await readFront()) repaint();
   });
   chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
-    if (tabId !== front.tabId || !(info.url || info.status === 'complete')) return;
+    const gone = !!info.url || info.status === 'loading';
+    // Any tab: PAGE remembers the others' results too.
+    if (gone) pageTab.forget(tabId);
+    if (tabId !== front.tabId || !(gone || info.status === 'complete')) return;
+    if (gone) loads++;
     setFront(tab);
     repaint();
   });
+  chrome.tabs.onRemoved.addListener((tabId) => pageTab.closed(tabId));
 }
 
 /* ------------------------------ the working site --------------------------- */
@@ -195,19 +240,25 @@ function notice(text) {
 }
 
 /**
- * The stored record, read again before a write. load() answers null for
- * nothing stored and for a failed read alike; the second must never be
- * written over, so the read that can throw comes first.
+ * The stored record, read again before a write; null when there is none.
+ * W.load() answers null for a failed read too, which must never be written
+ * over: this one throws.
  */
 async function storedWorking() {
-  await chrome.storage.local.get(W.STORAGE_KEY);
-  return W.load();
+  const got = await chrome.storage.local.get(W.STORAGE_KEY);
+  const state = got && got[W.STORAGE_KEY];
+  return W.isState(state) ? state : null;
 }
 
 let writing = Promise.resolve();
 
-/** One write at a time, each on what is stored by then. */
-function change(update) {
+/**
+ * The one writer of `sbwWorkingOn`, for a click and nothing else. `update`
+ * gets the stored record (or null) and returns the next. One write at a
+ * time, each on what is stored by then. Answers whether it was saved; a
+ * failure is said in the header.
+ */
+export function changeWorkingOn(update) {
   writing = writing.then(async () => {
     let saved = null;
     try {
@@ -218,17 +269,18 @@ function change(update) {
     notice(saved ? '' : NOT_SAVED);
     headerMarkup = null; // the site list may show a choice that did not save
     repaint();
+    return !!saved;
   });
   return writing;
 }
 
-const chooseSite = (site) => change((state) => W.choose(state, site));
+const chooseSite = (site) => changeWorkingOn((state) => W.choose(state, site));
 
 function togglePin(on) {
   // The only site there is counts as in use without being stored; a pin
   // stores it.
   const { site } = W.resolve(working, siteList());
-  return change((state) => W.pin(state && state.site ? state : W.choose(state, site), on));
+  return changeWorkingOn((state) => W.pin(state && state.site ? state : W.choose(state, site), on));
 }
 
 function bindHeader() {
@@ -250,8 +302,7 @@ function bindTabs() {
     picked = true;
     if (tab === current) return;
     current = tab;
-    paintTabs();
-    paintBody(false);
+    repaint();
   };
   $('spTabs').addEventListener('click', (e) => {
     const b = e.target.closest('[role="tab"]');
@@ -269,10 +320,11 @@ function bindTabs() {
 /* --------------------------------- account --------------------------------- */
 
 async function paintAccount() {
-  const account = await accountState();
+  try { account = await accountState(); } catch { account = { state: 'unknown' }; }
   const mark = V.accountMark(account);
   $('spUser').textContent = mark.text;
   $('spUser').title = mark.title;
+  $('spUser').setAttribute('aria-label', mark.label);
   $('spUser').hidden = false;
   return account;
 }
@@ -284,26 +336,25 @@ async function readAccount() {
   const mine = ++accountAsk;
   const { state } = await paintAccount();
   if (mine !== accountAsk) return;
-  let failed = false;
-  if (state === 'no_key' || state === 'invalid') {
+  let failed = state === 'unknown';
+  if (failed || state === 'no_key' || state === 'invalid') {
     trackerSites = [];
     businesses = [];
   } else {
-    // Each repaints as it answers, so a slow one holds nothing up. A failed
-    // one keeps what is known.
+    // Each repaints as it answers, so a slow one holds nothing up.
     await Promise.all([
       chrome.runtime.sendMessage({ action: 'accountSites' }).then((r) => {
         if (mine !== accountAsk) return;
         if (r && Array.isArray(r.sites)) trackerSites = r.sites;
         if (!r || !r.ok) failed = true;
         repaint();
-      }),
+      }).catch(() => { failed = true; if (mine === accountAsk) trackerSites = []; }),
       globalThis.SBWLocalLegacy.businesses().then((list) => {
         if (mine !== accountAsk) return;
         businesses = list || [];
         repaint();
-      }),
-    ].map((p) => p.catch(() => { failed = true; })));
+      }).catch(() => { failed = true; if (mine === accountAsk) businesses = []; }),
+    ]);
     if (mine !== accountAsk) return;
   }
   lists.asked = true;
@@ -330,10 +381,10 @@ function watchStorage() {
     else if (changes.sbwUser) paintAccount();
 
     if (changes[W.STORAGE_KEY]) {
-      const state = await W.load();
-      // null for a record that is there is a failed read: keep the display.
-      if (state || !changes[W.STORAGE_KEY].newValue) working = state;
+      const state = changes[W.STORAGE_KEY].newValue;
+      working = W.isState(state) ? state : null;
     }
+    if (changes.sbwOpportunities) opportunities++;
     if (changes[S.STORAGE_KEY]) typedSites = (await S.load()).ownSites;
     if (changes[W.STORAGE_KEY] || changes[S.STORAGE_KEY] || changes.sbwOpportunities) repaint();
   });

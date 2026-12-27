@@ -1,7 +1,11 @@
 // src/lib/panel-view.js: what the one side panel's frame says and decides,
 // without a page or a browser.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import * as D from '../../extension/src/lib/sbw-data.js';
 
+await import('../../extension/src/lib/sync-state.js');
+await import('../../extension/src/lib/consent.js');
+await import('../../extension/src/lib/api.js');
 await import('../../extension/src/lib/page-kind.js');
 await import('../../extension/src/lib/panel-view.js');
 const V = globalThis.SBWPanelView;
@@ -23,19 +27,50 @@ function dom(over) {
 }
 
 describe('scanLine', () => {
-  const ACCOUNT = "Scanning saves this page's analysis to your account.";
+  const SAVES = "Scanning saves this page's analysis to your account.";
+  const REJECTED = "Scanning sends this page's analysis to your account, but your key was rejected. Reconnect in Options and it will be saved.";
   const LOCAL = "Scanning keeps this page's analysis in this browser only.";
+  const NOT_KNOWN = "Scanning saves this page's analysis in this browser, and to your account if one is connected with sync on.";
 
-  // The state names are accountState()'s, in src/lib/sbw-data.js.
-  it('says what a scan keeps', () => {
-    expect(V.scanLine('connected')).toBe(ACCOUNT);
-    for (const a of ['no_key', 'invalid', 'collection_off', 'unknown', undefined]) expect(V.scanLine(a), String(a)).toBe(LOCAL);
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Each state against the shipped code: accountState() names it, and
+  // syncCapture() posts the analysis or does not.
+  it.each([
+    ['no_key', {}, '', LOCAL, false],
+    ['no_key', { sbwKeyStatus: 'valid' }, '', LOCAL, false],
+    ['connected', { sbwKeyStatus: 'valid' }, 'sbw_k', SAVES, true],
+    ['unverified', {}, 'sbw_k', SAVES, true],
+    ['invalid', { sbwKeyStatus: 'invalid' }, 'sbw_k', REJECTED, true],
+    ['collection_off', { sbwKeyStatus: 'valid', dataCollection: false }, 'sbw_k', LOCAL, false],
+    ['collection_off', { dataCollection: false }, 'sbw_k', LOCAL, false],
+    // accountState() puts the rejected key first, though sending is off.
+    ['invalid', { sbwKeyStatus: 'invalid', dataCollection: false }, 'sbw_k', LOCAL, false],
+  ])('%s with %j says what the code does', async (state, local, apiKey, line, sends) => {
+    const data = { ...local, capture_1: { url: 'https://a.com/' } };
+    const get = async (k) => (k === null ? { ...data } : Object.fromEntries([].concat(k).filter((n) => n in data).map((n) => [n, data[n]])));
+    vi.stubGlobal('chrome', {
+      storage: { local: { get, set: async (o) => Object.assign(data, o) }, sync: { get: (d, cb) => cb({ ...d, apiKey }) } },
+      runtime: { getManifest: () => ({ version: '1' }) }
+    });
+    const post = vi.fn(async () => ({ ok: false, status: 401, headers: new Headers(), json: async () => ({}) }));
+    vi.stubGlobal('fetch', post);
+
+    const account = await D.accountState();
+    expect(account.state).toBe(state);
+    expect(V.scanLine(account)).toBe(line);
+    await globalThis.SBW.syncCapture('capture_1');
+    expect(post).toHaveBeenCalledTimes(sends ? 1 : 0);
+    if (!sends) return;
+    // Refused for its key, it goes back in the queue once a key verifies.
+    expect(data.capture_1.sync).toEqual({ status: 'skipped', error: 'unauthorized' });
+    await globalThis.SBW.requeueAuthSkipped();
+    expect(data.capture_1.sync.status).toBe('pending');
   });
 
-  // syncCapture (src/lib/api.js) sends with any stored key while sending is
-  // on, so "this browser only" would be untrue here.
-  it('never says "this browser only" for a key that has yet to be checked', () => {
-    expect(V.scanLine('unverified')).toBe(ACCOUNT);
+  it('claims neither when the account could not be read', () => {
+    expect(V.scanLine({ state: 'unknown' })).toBe(NOT_KNOWN);
+    expect(V.scanLine(undefined)).toBe(NOT_KNOWN);
   });
 });
 
@@ -187,12 +222,14 @@ describe('the small words', () => {
   });
 
   it('says where the account stands', () => {
-    expect(V.accountMark({ state: 'connected', email: 'dana@x.com' })).toEqual({ text: 'DA', title: 'Connected as dana@x.com. Captures sync.' });
+    expect(V.accountMark({ state: 'connected', email: 'dana@x.com' })).toEqual({ text: 'DA', title: 'Connected as dana@x.com. Captures sync.', label: 'Account: connected as dana@x.com. Open settings.' });
     expect(V.accountMark({ state: 'connected', email: null }).text).toBe('Connected');
     expect(V.accountMark({ state: 'collection_off' }).text).toBe('Sync off');
     expect(V.accountMark({ state: 'invalid' }).text).toBe('Reconnect');
     expect(V.accountMark({ state: 'no_key' }).text).toBe('Signed out');
-    expect(V.accountMark(null).text).toBe('Signed out');
+    expect(V.accountMark({ state: 'no_key' }).label).toBe('Account: signed out. Open settings.');
+    expect(V.accountMark({ state: 'unknown' }).text).toBe('Unknown');
+    expect(V.accountMark(null).text).toBe('Unknown');
   });
 
   it('names a remembered location, never one still to be chosen', () => {
