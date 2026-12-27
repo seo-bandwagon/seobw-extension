@@ -277,8 +277,10 @@ async function loadSection(name) {
   const run = ++spRunId;
   const citationsMode = spMode === 'citations';
   setExportVisible(citationsMode && !!spBiz);
+  setCitationsLoad(null);
   if (citationsMode && showNoLocation(body, name)) return;
   body.innerHTML = spSkeleton(6);
+  if (name === 'citations') setCitationsLoad('loading');
 
   try {
     switch (name) {
@@ -291,6 +293,7 @@ async function loadSection(name) {
     }
   } catch (e) {
     if (run !== spRunId) return;
+    if (name === 'citations') setCitationsLoad('failed');
     if (e.code === 'unauthorized') { initSidePanel(); return; }
     renderFilters([]);
     body.innerHTML = spEmpty('⚠', 'SOMETHING BROKE', SBWCitations.ctErrorMessage(e.code, e.message), 'spRetry2', 'TRY AGAIN');
@@ -375,7 +378,11 @@ function chooseBusiness(id) {
 /** Marks the row of the location acted on; a note about another one goes. */
 function markSelected(body) {
   body.querySelectorAll('.sp-row').forEach(row => {
-    row.classList.toggle('selected', !!spBiz && row.dataset.id === String(spBiz.id));
+    const on = !!spBiz && row.dataset.id === String(spBiz.id);
+    row.classList.toggle('selected', on);
+    if (on) row.setAttribute('aria-current', 'true');
+    else row.removeAttribute('aria-current');
+    row.querySelector('.sp-row-mark').hidden = !on;
   });
   document.getElementById('spBizNote').hidden = true;
 }
@@ -390,15 +397,16 @@ async function sectionBusinesses(body, run) {
   }
 
   body.innerHTML = '<p class="sp-biz-note" id="spBizNote" role="status" hidden></p>' + spBusinesses.map(b => `
-    <div class="sp-row" data-id="${spEsc(b.id)}">
-      <div class="sp-idx">${spEsc(spInitials(b.name))}</div>
-      <div class="sp-row-body">
-        <div class="sp-row-t">${spEsc(b.name)}</div>
-        <div class="sp-row-s">${spEsc([b.city, b.state].filter(Boolean).join(', '))}</div>
-      </div>
-      <div class="sp-bar" data-bar="${spEsc(b.id)}"></div>
+    <button type="button" class="sp-row" data-id="${spEsc(b.id)}">
+      <span class="sp-idx">${spEsc(spInitials(b.name))}</span>
+      <span class="sp-row-body">
+        <span class="sp-row-t">${spEsc(b.name)}</span>
+        <span class="sp-row-s">${spEsc([b.city, b.state].filter(Boolean).join(', '))}</span>
+      </span>
+      <span class="sp-row-mark" hidden>✓ In use</span>
+      <span class="sp-bar" data-bar="${spEsc(b.id)}"></span>
       <span class="badge-mono" data-badge="${spEsc(b.id)}">—</span>
-    </div>`).join('');
+    </button>`).join('');
 
   body.querySelectorAll('.sp-row').forEach(row => {
     row.addEventListener('click', () => chooseBusiness(row.dataset.id));
@@ -537,9 +545,11 @@ async function runCampaign(businessId) {
     return;
   }
 
-  // It changed the citations: the ones loaded before it are not kept.
-  spCitations.delete(businessId);
-  spActions.citationsChanged?.();
+  // It changed the citations. When their list is what shows, it loads again
+  // and its count must not replace the outcome.
+  dropCitations(businessId)?.then(() => {
+    if (isShown() && spSection === 'citations') setFoot(outcome);
+  });
 
   // Refresh stats/list only if the user hasn't switched businesses or
   // sections while the campaign (or the poll) was running. This re-render
@@ -554,14 +564,51 @@ async function runCampaign(businessId) {
 // Business ID -> its citations as this section last loaded them. The card on
 // a directory page reads them here and asks for nothing itself.
 const spCitations = new Map();
+// Businesses whose citations changed since they were last asked for.
+const spDropped = new Set();
+let spCitesLoad = null; // the open CITATIONS section: 'loading', 'failed', else null
+
+function setCitationsLoad(load) {
+  spCitesLoad = load;
+  spActions.citationsChanged?.();
+}
+
+/** Loads CITATIONS again if it is on screen and its list was dropped. */
+function reloadDropped() {
+  const onScreen = spBooted && spMode === 'citations' && spSection === 'citations' && spRoot.parentNode !== spHolder;
+  if (onScreen && spBiz && spDropped.has(String(spBiz.id))) return loadSection('citations');
+}
+
+/**
+ * A business's citations changed: the loaded list is no longer true. Asked
+ * for again only where the person has it open; elsewhere when they next do.
+ */
+function dropCitations(businessId) {
+  if (!spRoot) return; // nothing loaded yet
+  spCitations.delete(businessId);
+  spDropped.add(businessId);
+  spActions.citationsChanged?.();
+  return reloadDropped();
+}
+
+// The popup says so when it files one. A content script has our ID too, but
+// a web page's address.
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (!message || message.action !== 'citationsChanged') return;
+  const ours = sender.id === chrome.runtime.id && String(sender.url).startsWith(chrome.runtime.getURL(''));
+  if (ours) dropCitations(String(message.businessId));
+});
 
 async function sectionCitations(body, run) {
   const biz = spBiz;
+  const id = String(biz.id);
+  spDropped.delete(id);
 
   const all = await SBW.ct.citations(biz.id);
   if (!isCurrent(run)) return;
-  spCitations.set(String(biz.id), all);
-  spActions.citationsChanged?.();
+  // Dropped again while this was on its way: it may be from before that.
+  if (!spDropped.has(id)) spCitations.set(id, all);
+  setCitationsLoad(null);
   const counts = all.reduce((acc, c) => { acc[c.status] = (acc[c.status] || 0) + 1; return acc; }, {});
 
   renderFilters([
@@ -1099,7 +1146,7 @@ globalThis.SBWLocalLegacy = {
    */
   use(local, actions) {
     const key = JSON.stringify(local);
-    if (key === spLocalKey) return;
+    if (key === spLocalKey) { reloadDropped(); return; }
     spLocalKey = key;
     spLocal = local;
     spActions = actions;
@@ -1126,8 +1173,15 @@ globalThis.SBWLocalLegacy = {
     loadSection(spSection);
     if (hadFocus) body.focus({ preventScroll: true });
   },
-  /** The citations loaded for a business, or undefined. */
-  citations: (businessId) => spCitations.get(String(businessId)),
+  /**
+   * The citations loaded for a business (`list`, undefined when they are
+   * not), and `load`: 'loading' or 'failed' for the open CITATIONS section,
+   * null when another one is open.
+   */
+  citations: (businessId) => ({
+    list: spCitations.get(String(businessId)),
+    load: spBooted || spNotConnected ? spCitesLoad : 'loading'
+  }),
   /** The account's citation businesses, one request shared with the view. */
   businesses: askBusinesses,
   /** The API key changed: forget the last account's answers. */
@@ -1138,6 +1192,8 @@ globalThis.SBWLocalLegacy = {
     spLocal = { state: 'loading' };
     spLocalKey = null;
     spCitations.clear();
+    spDropped.clear();
+    spCitesLoad = null;
     spBooted = false;
     spSignedIn = false;
     spStarted = false;

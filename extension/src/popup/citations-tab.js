@@ -654,8 +654,10 @@ async function runReport(napResultArg, screenshotDownloadedArg) {
 
   if (!payload) { cfSetStatus('Run Check NAP first', 'error'); return; }
 
+  const businessId = cfBiz.id;
   try {
-    await SBW.ct.createCitation(cfBiz.id, payload);
+    await SBW.ct.createCitation(businessId, payload);
+    tellCitationsChanged(businessId);
     const pct = payload.nap_match_score != null ? Math.round(payload.nap_match_score * 100) : null;
     cfResult = {
       kind: 'alert', tone: 'success',
@@ -669,6 +671,14 @@ async function runReport(napResultArg, screenshotDownloadedArg) {
     if (e.code === 'unauthorized') { await refreshCitations(); return; }
     cfSetStatus(SBWCitations.ctErrorMessage(e.code, e.message), 'error');
   }
+}
+
+// An open side panel may hold this business's citations from before
+// (src/sidepanel/sidepanel.js listens). Nobody listening is the usual case.
+async function tellCitationsChanged(businessId) {
+  try {
+    await chrome.runtime.sendMessage({ action: 'citationsChanged', businessId: String(businessId) });
+  } catch { /* no panel open */ }
 }
 
 function hostOf(url) {

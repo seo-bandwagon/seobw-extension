@@ -177,16 +177,18 @@
   /**
    * What LOCAL can show for a tab module's ctx. Only 'ready' has a business
    * to act on; every other state offers nothing that runs or writes.
-   *   'signed-out', 'loading', 'failed'   the account's list is not here
+   *   'signed-out', 'loading', 'failed'   the account's list is not here, or
+   *                                       the site may still change (siteSettled)
    *   'no-site'                           no working site chosen
    *   'no-business'                       none of the account's is on it
    *   'choose'                            several are, and none is chosen
    */
-  function localState({ account, listed, site, location }) {
+  function localState({ account, listed, siteSettled, site, location }) {
     const code = listed.error && listed.error.code;
     if (account === 'no_key' || account === 'invalid' || code === 'unauthorized' || code === 'no_key') return 'signed-out';
     if (!account || listed.status === 'loading') return 'loading';
     if (listed.status === 'failed') return 'failed';
+    if (!siteSettled) return 'loading';
     if (!site) return 'no-site';
     if (location.status === 'none') return 'no-business';
     return location.business ? 'ready' : 'choose';
@@ -208,21 +210,28 @@
   }
 
   /**
-   * The card for the directory being viewed: its name, and the chosen
-   * business's citation there. `citation`: null for none, undefined while
-   * the citations are not loaded, which must not read as "none".
+   * The card for the directory being viewed. `state` is localState()'s: when
+   * 'ready', the business and its citation there; otherwise the next step, or
+   * the name alone where the panel says below what is missing.
+   * `citation`: null for none, undefined when the citations are not loaded,
+   * which must not read as "none"; `load` then says how the open CITATIONS
+   * section is doing: 'loading', 'failed', or null when it is not open.
    */
-  function directoryCard({ name, citation, business }) {
-    let line = 'Choose a location to see its citation';
-    if (business) {
+  function directoryCard({ name, state, citation, business, load }) {
+    let line = '';
+    if (state === 'choose') line = 'Choose a location to see its citation';
+    else if (state === 'no-site') line = 'Choose a site under Working on to see its citation';
+    else if (state === 'ready') {
       if (citation) line = `Citation: ${citation.status}`;
-      else line = citation === null ? 'No citation saved for this directory'
-        : 'Open CITATIONS to see if one is saved for this directory';
+      else if (citation === null) line = 'No citation saved for this directory';
+      else if (load === 'loading') line = 'Loading citations…';
+      else if (load === 'failed') line = 'Citations could not be loaded.';
+      else line = 'Open CITATIONS to see if one is saved for this directory';
     }
     return `<div class="sp-dir">
       <div class="sp-dir-name">${esc(name)}</div>
-      ${business ? `<div class="sp-dir-line">${esc(business.name)}</div>` : ''}
-      <div class="sp-dir-line">${esc(line)}</div>
+      ${state === 'ready' ? `<div class="sp-dir-line">${esc(business.name)}</div>` : ''}
+      ${line ? `<div class="sp-dir-line">${esc(line)}</div>` : ''}
     </div>`;
   }
 

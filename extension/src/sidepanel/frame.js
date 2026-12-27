@@ -74,12 +74,14 @@ const siteList = () => W.listOf({ trackerSites, typedSites, businesses });
  *   location    { status, business }: 'none'; 'one', that one; 'several',
  *               the remembered one, or null while it is still to be chosen
  *   business    location.business
+ *   siteSettled false while the site is only the first of the lists to answer:
+ *               the others may bring more sites, and then none is chosen
  *   account     accountState()'s state, or null while it is being read
  *   listed      { status: 'loading' | 'ready' | 'failed', error } for the
  *               account's list of businesses
  */
 export function spCtx() {
-  const site = W.resolve(working, siteList()).site;
+  const { site, status } = W.resolve(working, siteList());
   const { business } = W.locationFor(working, site, businesses);
   const here = W.businessesFor(site, businesses);
   return {
@@ -88,6 +90,7 @@ export function spCtx() {
     title: front.title,
     kind,
     site,
+    siteSettled: lists.asked || (status !== 'only' && status !== 'none'),
     businesses: here,
     location: { status: here.length > 1 ? 'several' : here.length ? 'one' : 'none', business },
     business,
@@ -129,7 +132,7 @@ function paintTabs() {
 function bodyKey() {
   const ctx = spCtx();
   const extra = {
-    businesses: () => [ctx.businesses, ctx.location, ctx.listed],
+    businesses: () => [ctx.businesses, ctx.location, ctx.listed, ctx.siteSettled],
     opportunities: () => opportunities,
   };
   return JSON.stringify([
@@ -320,6 +323,8 @@ async function readAccount() {
   const { state } = await paintAccount();
   if (mine !== accountAsk) return;
   let failed = state === 'unknown';
+  // From nothing (a start, a key accepted again): no list has answered yet.
+  if (listed.status === 'loading') lists.asked = lists.complete = false;
   if (failed || state === 'no_key' || state === 'invalid') {
     trackerSites = [];
     businesses = [];

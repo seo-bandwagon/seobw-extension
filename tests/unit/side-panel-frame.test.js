@@ -23,11 +23,11 @@ const PAGE = {
   capturedAt: new Date().toISOString(), meta: { title: { text: 'x', length: 40 } }, content: {}, headings: {}, links: {}, images: {}, technical: {}
 };
 
-async function open({ url = 'https://other.example/a', local = {}, key = '', cached = null, businesses = BIZ, citations = [], sites = [], allUrls = true } = {}) {
+async function open({ sitesAnswer = null, url = 'https://other.example/a', local = {}, key = '', cached = null, businesses = BIZ, citations = [], sites = [], allUrls = true } = {}) {
   vi.resetModules();
   const data = { ...local };
-  const ev = { changed: event(), activated: event(), updated: event(), removed: event() };
-  const io = { failGet: false, failSet: false, cached, sent: [], tab: { id: 7, windowId: 1, url, title: 'A page' } };
+  const ev = { message: event(), changed: event(), activated: event(), updated: event(), removed: event() };
+  const io = { failGet: false, failSet: false, sites: sitesAnswer, cached, sent: [], tab: { id: 7, windowId: 1, url, title: 'A page' } };
   const pick = (k) => (k === null ? { ...data } : Object.fromEntries([].concat(k).filter((n) => n in data).map((n) => [n, data[n]])));
   const write = vi.fn(async (items) => {
     if (io.failSet) throw new Error('QUOTA_BYTES');
@@ -37,12 +37,13 @@ async function open({ url = 'https://other.example/a', local = {}, key = '', cac
   });
   vi.stubGlobal('chrome', {
     runtime: {
+      id: 'ourid', getURL: (p) => 'chrome-extension://ourid/' + p, onMessage: ev.message,
       getManifest: () => ({ version: '9.9.9' }),
       openOptionsPage: vi.fn(),
       sendMessage: vi.fn(async (m) => {
         io.sent.push(m.action);
         if (m.action === 'getCachedAnalysis') return io.cached ? { hit: true, data: io.cached } : { hit: false };
-        if (m.action === 'accountSites') return { ok: true, sites };
+        if (m.action === 'accountSites') return io.sites ? io.sites : { ok: true, sites };
         return undefined;
       })
     },
@@ -421,7 +422,7 @@ describe('Working on', () => {
     const p = await open({ key: KEY, local: { ...VALID, ...typed('typed.com') } });
     await choose('acme.com');
     expect(p.writes()).toEqual([{ site: 'acme.com', pinned: false, locations: {} }]);
-    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, location: { status: 'one', business: BIZ[0] }, business: BIZ[0], account: 'connected', listed: { status: 'ready' } });
+    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, location: { status: 'one', business: BIZ[0] }, business: BIZ[0], siteSettled: true, account: 'connected', listed: { status: 'ready' } });
   });
 
   it('pinning the only site stores the site', async () => {
@@ -704,8 +705,143 @@ describe('LOCAL and its location', () => {
       expect($('.sp-dir')).toBeNull();
       await open({ url: YELP });
       expect(text('#spBody')).toContain('NOT CONNECTED');
-      expect($('.sp-dir')).toBeNull();
+      expect(text('.sp-dir')).toBe('Yelp');
     });
+    it('asks for a site, and says no more than the name without a business', async () => {
+      await local({ local: VALID });
+      expect(text('.sp-dir')).toBe('Yelp Choose a site under Working on to see its citation');
+      await local({ local: on('none.com') });
+      expect(text('.sp-dir')).toBe('Yelp');
+    });
+    it('says that CITATIONS is loading, or failed, and to open it only from elsewhere', async () => {
+      const p = await local();
+      let answer;
+      p.ct.citations.mockImplementation(() => new Promise((ok, no) => { answer = { ok, no }; }));
+      await click('[data-choose="b1"]');
+      expect(text('.sp-dir')).toBe('Yelp Acme North Loading citations…');
+      answer.no(Object.assign(new Error('x'), { code: 'unavailable' }));
+      await settle();
+      expect(text('.sp-dir')).toBe('Yelp Acme North Citations could not be loaded.');
+      await click('#spSec-campaigns');
+      expect(text('.sp-dir')).toContain('Open CITATIONS to see');
+    });
+  });
+
+  describe('a citation filed in the popup', () => {
+    const OURS = { id: 'ourid', url: 'chrome-extension://ourid/src/popup/popup.html' };
+    const FILED = [{ id: 'c1', directory_name: 'Yelp', directory_url: YELP, status: 'active' }];
+    const filed = async (p, businessId = 'b3', sender = OURS) => {
+      p.ct.citations.mockImplementation(async () => FILED);
+      p.ev.message.fire({ action: 'citationsChanged', businessId }, sender, () => { throw new Error('answered'); });
+      await settle();
+    };
+    const calls = (p) => p.ct.citations.mock.calls.length;
+
+    it('reloads the open list, and the card follows', async () => {
+      const p = await local({ local: on('bolt.io') });
+      expect(text('.sp-dir')).toContain('No citation saved');
+      await filed(p);
+      expect(calls(p)).toBe(2);
+      expect(text('.sp-dir')).toBe('Yelp Bolt Citation: active');
+    });
+    it('asks for nothing from another sub-tab, and stops saying there is none', async () => {
+      const p = await local({ local: on('bolt.io') });
+      await click('#spSec-campaigns');
+      await filed(p);
+      expect(calls(p)).toBe(1);
+      expect(text('.sp-dir')).toContain('Open CITATIONS to see');
+    });
+    it('asks for nothing while another tab shows; coming back loads the list', async () => {
+      const p = await local({ local: on('bolt.io') });
+      await click('#spTab-page');
+      await filed(p);
+      expect(calls(p)).toBe(1);
+      await click('#spTab-local');
+      expect(calls(p)).toBe(2);
+      expect(text('.sp-dir')).toContain('Citation: active');
+      await click('#spTab-page');
+      await click('#spTab-local');
+      expect(calls(p)).toBe(2);
+    });
+    it('does not keep a list that was on its way when it was filed', async () => {
+      const p = await local({ local: on('bolt.io') });
+      let old;
+      p.ct.citations.mockImplementation(() => new Promise((r) => { old = r; }));
+      await click('#spSec-campaigns');
+      await click('#spSec-citations');
+      await click('#spTab-page');
+      await filed(p);
+      old([]);
+      await settle();
+      expect(globalThis.SBWLocalLegacy.citations('b3').list).toBeUndefined();
+      await click('#spTab-local');
+      expect(text('.sp-dir')).toContain('Citation: active');
+    });
+    it('for another business, or from anyone but our own pages, changes nothing', async () => {
+      const p = await local({ local: on('bolt.io') });
+      await filed(p, 'b1');
+      await filed(p, 'b3', { id: 'another', url: OURS.url });
+      await filed(p, 'b3', { id: 'ourid', url: 'https://yelp.com/', tab: { id: 7 } });
+      expect(calls(p)).toBe(1);
+      expect(text('.sp-dir')).toContain('No citation saved');
+    });
+  });
+
+  it('a campaign that ends while CITATIONS shows reloads the list, and still says how it ended', async () => {
+    const p = await local({ local: on('bolt.io') });
+    let done;
+    p.ct.trigger.mockImplementation(() => new Promise((r) => { done = r; }));
+    await click('#spSec-campaigns');
+    await click('#spRun');
+    await click('#spSec-citations');
+    const before = p.ct.citations.mock.calls.length;
+    done({ status: 'completed' });
+    await settle();
+    expect(p.ct.citations).toHaveBeenCalledTimes(before + 1);
+    expect(text('#spFootStat')).toBe('Campaign complete');
+  });
+
+  it('a run button drawn for one business sends nothing once another is acted on', async () => {
+    const p = await local({ local: on('acme.com', { 'acme.com': 'b1' }) });
+    await click('#spSec-campaigns');
+    const drawnForNorth = $('#spRun');
+    await p.frame.changeWorkingOn((s) => globalThis.SBWWorkingOn.setLocation(s, 'acme.com', 'b2'));
+    await settle();
+    expect($('#spRun')).not.toBe(drawnForNorth);
+    drawnForNorth.click();
+    await settle();
+    expect(p.ct.trigger).not.toHaveBeenCalled();
+    await click('#spRun');
+    expect(p.ct.trigger.mock.calls).toEqual([['b2']]);
+  });
+
+  it('acts on no site until every list has answered', async () => {
+    let answer;
+    const p = await local({ local: VALID, businesses: [BOLT], sitesAnswer: new Promise((r) => { answer = r; }) });
+    expect(p.frame.spCtx()).toMatchObject({ site: 'bolt.io', siteSettled: false });
+    expect(text('#spBody')).toBe('Loading…');
+    await click('#spSec-campaigns');
+    expect($('#spRun')).toBeNull();
+    answer({ ok: true, sites: ['tracked.com'] });
+    await settle();
+    expect(text('#spBody')).toContain('NO SITE CHOSEN');
+    expect(acted(p)).toEqual([]);
+  });
+
+  it('BUSINESSES rows are buttons, the one in use marked in words too', async () => {
+    await local({ local: on('acme.com', { 'acme.com': 'b1' }) });
+    await click('#spSec-businesses');
+    const rows = [...document.querySelectorAll('#spBody .sp-row')];
+    expect(rows.map((r) => r.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON']);
+    const marked = () => rows.filter((r) => r.getAttribute('aria-current') === 'true').map((r) => r.dataset.id);
+    const worded = () => rows.filter((r) => !r.querySelector('.sp-row-mark').hidden).map((r) => r.dataset.id);
+    expect(marked()).toEqual(['b1']);
+    expect(worded()).toEqual(['b1']);
+    rows[2].focus();
+    await click('.sp-row[data-id="b2"]');
+    expect(marked()).toEqual(['b2']);
+    expect(worded()).toEqual(['b2']);
+    expect(document.activeElement).toBe(rows[2]);
   });
 
   it('a key that is rejected signs LOCAL out', async () => {
@@ -715,6 +851,6 @@ describe('LOCAL and its location', () => {
     await settle();
     expect(text('#spBody')).toContain('NOT CONNECTED');
     expect(hidden('#spExport')).toBe(true);
-    expect($('.sp-dir')).toBeNull();
+    expect(text('.sp-dir')).toBe('Yelp');
   });
 });

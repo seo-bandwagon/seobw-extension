@@ -33,14 +33,14 @@ function paintCard(ctx = spCtx()) {
   const slot = document.getElementById('spDirectory');
   const directory = ctx.kind === 'directory' ? globalThis.matchDirectory(ctx.url) : null;
   const state = V.localState(ctx);
-  if (!directory || ['signed-out', 'loading', 'failed'].includes(state)) {
+  if (!directory) {
     slot.replaceChildren();
     return;
   }
   const business = state === 'ready' ? ctx.business : null;
-  const citation = business
-    ? V.citationOn(legacy().citations(business.id), directory, globalThis.matchDirectory) : null;
-  slot.innerHTML = V.directoryCard({ name: directory.name, citation, business });
+  const { list, load } = business ? legacy().citations(business.id) : {};
+  const citation = business ? V.citationOn(list, directory, globalThis.matchDirectory) : null;
+  slot.innerHTML = V.directoryCard({ name: directory.name, state, citation, business, load });
 }
 
 export function render(body, ctx) {

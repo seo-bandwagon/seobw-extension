@@ -249,7 +249,7 @@ describe('the small words', () => {
 describe('the directory card', () => {
   const card = (over) => {
     const div = document.createElement('div');
-    div.innerHTML = V.directoryCard({ name: 'Yelp', citation: null, business: { name: 'Acme' }, ...over });
+    div.innerHTML = V.directoryCard({ name: 'Yelp', state: 'ready', citation: null, business: { name: 'Acme' }, ...over });
     return div;
   };
   const NONE_SAVED = 'No citation saved for this directory';
@@ -267,7 +267,7 @@ describe('the directory card', () => {
     expect(d.textContent).toContain(NONE_SAVED);
   });
   it('asks for a location first, and shows no status without one', () => {
-    const d = card({ business: null, citation: { status: 'active' } });
+    const d = card({ state: 'choose', business: null, citation: { status: 'active' } });
     expect(d.textContent).toContain(CHOOSE);
     expect(d.textContent).not.toContain('active');
     expect(d.textContent).not.toContain(NONE_SAVED);
@@ -276,6 +276,19 @@ describe('the directory card', () => {
     const d = card({ citation: undefined });
     expect(d.textContent).toContain('Open CITATIONS to see if one is saved for this directory');
     expect(d.textContent).not.toContain(NONE_SAVED);
+  });
+  it('asks for a site when none is chosen', () =>
+    expect(card({ state: 'no-site', business: null }).textContent.replace(/\s+/g, ' ').trim()).toBe('Yelp Choose a site under Working on to see its citation'));
+  it.each(['no-business', 'signed-out', 'loading', 'failed'])('is only the name when %s', (state) => {
+    const d = card({ state, business: null });
+    expect(d.textContent.trim()).toBe('Yelp');
+    expect(d.querySelector('.sp-dir-line')).toBeNull();
+  });
+  it('says how the open CITATIONS is doing, not to open it', () => {
+    expect(card({ citation: undefined, load: 'loading' }).textContent).toContain('Loading citations…');
+    expect(card({ citation: undefined, load: 'failed' }).textContent).toContain('Citations could not be loaded.');
+    for (const load of ['loading', 'failed']) expect(card({ citation: undefined, load }).textContent).not.toContain('Open CITATIONS');
+    expect(card({ citation: { status: 'active' }, load: 'loading' }).textContent).toContain('active');
   });
   it('has no control', () => expect(card().querySelector('button, a, input')).toBeNull());
   it('escapes every value', () => {
@@ -304,7 +317,7 @@ describe('the citation for a directory', () => {
 describe('what LOCAL shows', () => {
   const b = { id: 'b1' };
   const state = (over) => V.localState({
-    account: 'connected', listed: { status: 'ready' }, site: 'acme.com', location: { status: 'one', business: b }, ...over
+    account: 'connected', listed: { status: 'ready' }, siteSettled: true, site: 'acme.com', location: { status: 'one', business: b }, ...over
   });
   it.each([
     ['ready', {}],
@@ -315,6 +328,7 @@ describe('what LOCAL shows', () => {
     ['signed-out', { account: 'no_key' }],
     ['signed-out', { account: 'invalid' }],
     ['signed-out', { listed: { status: 'failed', error: { code: 'unauthorized' } } }],
+    ['loading', { siteSettled: false }],
     ['loading', { account: null }],
     ['loading', { listed: { status: 'loading' } }],
     ['failed', { listed: { status: 'failed', error: { code: 'network' } } }],
