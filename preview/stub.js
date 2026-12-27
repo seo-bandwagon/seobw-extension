@@ -187,6 +187,8 @@ const TAB_URLS = {
   // GOOGLE_SERP_HOSTS + a /search path exactly, or the notice never renders
   // and the popup falls through to the normal analyzer bootstrap instead.
   'serp-page': 'https://www.google.com/search?q=plumbers+near+austin',
+  // The side panel's PAGE tab before a scan: nothing cached for the tab.
+  'not-scanned': 'https://northsidedental.com/austin/family-dentistry',
   default: 'https://www.yelp.com/biz/northside-dental-austin'
 };
 const TAB_TITLES = {
@@ -194,6 +196,7 @@ const TAB_TITLES = {
   'indexability-chain': 'Family Dentistry in North Austin | Northside Dental Co.',
   'domain-history': 'Family Dentistry in North Austin | Northside Dental Co.',
   'serp-page': 'plumbers near austin - Google Search',
+  'not-scanned': 'Family Dentistry in North Austin | Northside Dental Co.',
   default: 'Northside Dental Co. - Yelp'
 };
 
@@ -772,7 +775,9 @@ function handleMessage(msg) {
     case 'extractNap':
       if (PREVIEW_STATE === 'nap-error') return { error: 'No NAP block found on this page.' };
       return PREVIEW_STATE === 'nap-perfect' ? FX.napPerfect : FX.napDrift;
-    case 'getCachedAnalysis': return { hit: true, data: SEO_FIXTURE };
+    case 'getCachedAnalysis': return PREVIEW_STATE === 'not-scanned' ? { hit: false } : { hit: true, data: SEO_FIXTURE };
+    // The side panel's "Working on" list: the account's tracked sites.
+    case 'accountSites': return { ok: true, sites: ['northsidedental.com', 'plumbingpros.com'] };
     case 'storeAnalysis': return { ok: true };
     // src/content/analyzer.js's collectLinks() reply, consumed by
     // src/popup/link-check.js's idle state ("Check N links").

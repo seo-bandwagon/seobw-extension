@@ -271,6 +271,17 @@ const CASES = [
     no: ['#spAppearance button[data-mode="light"][aria-pressed="true"]', '#spAppearance button[data-mode="dark"][aria-pressed="true"]'] },
   { q: 'sidepanel.html?state=lb-outlets&section=outlets&theme=dark',
     need: ['html[data-theme="dark"]', '#spAppearance button[data-mode="dark"][aria-pressed="true"]'] },
+  // The one side panel's frame: both header lines, three tabs, and PAGE
+  // before a scan, with what a scan keeps under its button.
+  { q: 'sidepanel.html?state=not-scanned',
+    need: ['#spTab-page[aria-selected="true"]', '#spContext select', '.pg-scan button', '.pg-tags a'],
+    no: ['.pg-list', '#spNav'],
+    text: ['Working on', 'Viewing', 'northsidedental.com/austin/family-dentistry', 'Your site', "Scanning saves this page's analysis to your account."] },
+  { q: 'sidepanel.html?state=domain-history',
+    need: ['.pg-list li', '.pg-dot'], no: ['.pg-scan'], text: ['of 14 passed'] },
+  { q: 'sidepanel.html?state=serp-page',
+    need: ['#spTab-page[aria-selected="true"]'], no: ['.pg-scan', '.pg-list'],
+    text: ['Google results', 'Google results pages are not analyzed'] },
   // The themed page-checks panel (src/panel/). Its checks are computed in the
   // page from the same analyzer fixture the popup renders, so they must be
   // present with no account at all; the account line is the only part that

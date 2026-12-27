@@ -1,0 +1,188 @@
+// SEO Bandwagon — what the side panel's frame says and decides
+//
+// The one side panel (src/sidepanel/frame.js) keeps two lines in view:
+// "Working on", the site the person chose, and "Viewing", the page in the
+// tab. This file holds the words, the markup and the small decisions, all
+// pure; frame.js holds the listeners and the DOM.
+//
+// Every value from a page, a tab or the account is escaped here.
+//
+// Dual-export pattern (see src/lib/sync-state.js): attaches to
+// `globalThis.SBWPanelView` when loaded as a classic <script> after
+// src/lib/page-kind.js, and exports via CommonJS when loaded by Vitest.
+
+(function (factory) {
+  var kinds = (typeof globalThis !== 'undefined' && globalThis.SBWPageKind) ||
+    (typeof require === 'function' ? require('./page-kind.js') : null);
+  var api = factory(kinds);
+  if (typeof globalThis !== 'undefined') globalThis.SBWPanelView = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(function (kinds) {
+  'use strict';
+
+  // Two lines of the header at 320px wide.
+  const VIEWING_MAX = 56;
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /** `text` in at most `max` characters, the middle left out. */
+  function shorten(text, max) {
+    if (text.length <= max) return text;
+    if (max < 1) return '';
+    const head = Math.ceil((max - 1) / 2);
+    const tail = max - 1 - head;
+    return text.slice(0, head) + '…' + text.slice(text.length - tail);
+  }
+
+  /** The host and path of a web address; both '' for any other. */
+  function viewingParts(url) {
+    if (!kinds.isWeb(url)) return { host: '', path: '' };
+    try {
+      const u = new URL(url);
+      return { host: u.host, path: u.pathname };
+    } catch (e) {
+      return { host: '', path: '' };
+    }
+  }
+
+  function joined({ host, path }) {
+    return host + (path === '/' ? '' : path);
+  }
+
+  /** The address as "Viewing" shows it, never longer than `max`. */
+  function viewingText(url, max) {
+    return shorten(joined(viewingParts(url)), max);
+  }
+
+  /**
+   * What a scan keeps, for a state of accountState() (src/lib/sbw-data.js).
+   * An 'unverified' key (a second device) is sent with like a verified one
+   * (syncCapture in src/lib/api.js), so it reads as the account's.
+   */
+  function scanLine(account) {
+    return account === 'connected' || account === 'unverified'
+      ? "Scanning saves this page's analysis to your account."
+      : "Scanning keeps this page's analysis in this browser only.";
+  }
+
+  /**
+   * SBWWorkingOn.resolve()'s answer while the lists are on their way. `asked`:
+   * every list has answered or failed; `complete`: none failed. A chosen site
+   * is called missing only against complete lists.
+   */
+  function settled(resolved, { asked, complete }) {
+    if (resolved.status === 'unlisted' && !complete) return { site: resolved.site, status: 'chosen' };
+    if (resolved.status === 'none' && !asked) return { site: null, status: 'loading' };
+    return resolved;
+  }
+
+  function siteControl(resolved, list) {
+    const site = resolved.site;
+    const choices = site && !list.includes(site) ? [site].concat(list) : list;
+    if (choices.length > 1) {
+      const ask = site ? '' : '<option value="" selected disabled>Choose a site</option>';
+      return `<select class="sp-ctx-site" data-act="choose" aria-label="Site you are working on">${ask}${choices.map((s) =>
+        `<option value="${esc(s)}"${s === site ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
+    }
+    const text = site || (resolved.status === 'loading' ? 'Loading your sites…' : 'No site chosen');
+    return `<span class="sp-ctx-site">${esc(text)}</span>`;
+  }
+
+  /** The header's two lines, with their controls (`data-act`). */
+  function header({ resolved, offer, pinned, list, location, viewing }) {
+    const empty = !list.length && (resolved.status === 'none' || resolved.status === 'unlisted');
+    const address = joined(viewing);
+    const label = kinds.LABELS[viewing.kind] || '';
+    return `<div class="sp-ctx-row">
+      <span class="sp-ctx-k">Working on</span>
+      <div class="sp-ctx-v">
+        ${siteControl(resolved, list)}
+        ${location ? `<span class="sp-ctx-note">${esc(location)}</span>` : ''}
+        ${resolved.status === 'unlisted' ? '<span class="sp-ctx-note">not in your sites</span>' : ''}
+        ${resolved.site ? `<button type="button" class="sp-ctx-btn" data-act="pin" aria-pressed="${!!pinned}" title="Pinned: the panel stops offering to switch sites">Pin</button>` : ''}
+        ${empty ? '<button type="button" class="sp-ctx-btn" data-act="add">Add your site</button>' : ''}
+        ${offer ? `<button type="button" class="sp-ctx-btn" data-act="switch" data-site="${esc(offer)}">Switch to ${esc(offer)}</button>` : ''}
+      </div>
+    </div>
+    <div class="sp-ctx-row">
+      <span class="sp-ctx-k">Viewing</span>
+      <div class="sp-ctx-v">
+        ${address ? `<span class="sp-ctx-url" title="${esc(address)}">${esc(shorten(address, VIEWING_MAX))}</span>` : ''}
+        <span class="sp-ctx-kind">${esc(label)}</span>
+      </div>
+    </div>`;
+  }
+
+  /**
+   * SBWPageKind.nextTab, except that a tab the person clicked also stays
+   * when the kind changed under the same page (their site list arrived).
+   */
+  function tabFor({ prevKind, kind, current, tabs, picked, samePage }) {
+    if (picked && samePage) return current;
+    return kinds.nextTab({ prevKind, kind, current, tabs });
+  }
+
+  /** The tab a key on the tab bar moves to, or null for another key. */
+  function tabAfterKey(tabs, current, key) {
+    const i = tabs.indexOf(current);
+    if (key === 'ArrowRight') return tabs[(i + 1) % tabs.length];
+    if (key === 'ArrowLeft') return tabs[(i - 1 + tabs.length) % tabs.length];
+    if (key === 'Home') return tabs[0];
+    if (key === 'End') return tabs[tabs.length - 1];
+    return null;
+  }
+
+  /** How old an analysis is, from its `capturedAt`; '' when it has none. */
+  function scannedLine(capturedAt, now) {
+    const at = Date.parse(capturedAt);
+    if (Number.isNaN(at)) return '';
+    const minutes = Math.floor(((typeof now === 'number' ? now : Date.now()) - at) / 60000);
+    if (minutes < 1) return 'Scanned just now';
+    const [n, unit] = minutes < 60 ? [minutes, 'minute'] : [Math.floor(minutes / 60), 'hour'];
+    return `Scanned ${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  }
+
+  /** The header's account mark, from accountState(). */
+  function accountMark(account) {
+    const { state, email } = account || {};
+    switch (state) {
+      case 'connected':
+        return email
+          ? { text: email.slice(0, 2).toUpperCase(), title: `Connected as ${email}. Captures sync.` }
+          : { text: 'Connected', title: 'Connected. Captures sync.' };
+      case 'unverified':
+        return { text: 'Key not checked', title: 'Your API key is on this device; it is checked the first time it is used.' };
+      case 'invalid':
+        return { text: 'Reconnect', title: 'Your API key was rejected. Reconnect in settings to sync again.' };
+      case 'collection_off':
+        return { text: 'Sync off', title: 'Connected, but capture sync is off in settings.' };
+      default:
+        return { text: 'Signed out', title: 'Signed out. Page checks still work, on this device.' };
+    }
+  }
+
+  /**
+   * The remembered location beside the site, from SBWWorkingOn.locationFor.
+   * Null when the site has one business, or several and none chosen yet.
+   */
+  function locationText(found) {
+    const b = found && found.status === 'chosen' && found.business;
+    return b ? [b.name, b.city].filter(Boolean).join(', ') : null;
+  }
+
+  /**
+   * Is `run` still the panel's current repaint? frame.js writes the number
+   * on the body; a tab module checks it after every await.
+   */
+  function isCurrent(body, run) {
+    return body.dataset.run === String(run);
+  }
+
+  return {
+    header, viewingText, viewingParts, scanLine, settled, tabFor, tabAfterKey,
+    scannedLine, accountMark, locationText, isCurrent
+  };
+});

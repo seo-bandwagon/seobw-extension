@@ -1,0 +1,210 @@
+// src/lib/panel-view.js: what the one side panel's frame says and decides,
+// without a page or a browser.
+import { describe, it, expect } from 'vitest';
+
+await import('../../extension/src/lib/page-kind.js');
+await import('../../extension/src/lib/panel-view.js');
+const V = globalThis.SBWPanelView;
+
+const TABS = ['page', 'local', 'work'];
+const NONE = { host: '', path: '', kind: 'none' };
+
+function header(over = {}) {
+  return V.header({
+    resolved: { site: 'acme.com', status: 'chosen' }, offer: null, pinned: false,
+    list: ['acme.com', 'bolt.io'], location: null,
+    viewing: { host: 'yelp.com', path: '/biz/acme', kind: 'directory' }, ...over
+  });
+}
+function dom(over) {
+  const div = document.createElement('div');
+  div.innerHTML = header(over);
+  return div;
+}
+
+describe('scanLine', () => {
+  const ACCOUNT = "Scanning saves this page's analysis to your account.";
+  const LOCAL = "Scanning keeps this page's analysis in this browser only.";
+
+  // The state names are accountState()'s, in src/lib/sbw-data.js.
+  it('says what a scan keeps', () => {
+    expect(V.scanLine('connected')).toBe(ACCOUNT);
+    for (const a of ['no_key', 'invalid', 'collection_off', 'unknown', undefined]) expect(V.scanLine(a), String(a)).toBe(LOCAL);
+  });
+
+  // syncCapture (src/lib/api.js) sends with any stored key while sending is
+  // on, so "this browser only" would be untrue here.
+  it('never says "this browser only" for a key that has yet to be checked', () => {
+    expect(V.scanLine('unverified')).toBe(ACCOUNT);
+  });
+});
+
+describe('viewingText', () => {
+  it('is the host and path, without scheme, query or fragment', () => {
+    expect(V.viewingText('https://yelp.com/biz/acme?ref=1#reviews', 60)).toBe('yelp.com/biz/acme');
+    expect(V.viewingText('http://localhost:8080/a/', 60)).toBe('localhost:8080/a/');
+  });
+  it('leaves out a name and password in the address', () =>
+    expect(V.viewingText('https://user:secret@acme.com/x', 60)).toBe('acme.com/x'));
+  it('is the host alone on a home page', () => expect(V.viewingText('https://acme.com/', 60)).toBe('acme.com'));
+
+  it('is shortened in the middle, never past max', () => {
+    const url = 'https://acme-plumbing.com/services/tacoma/water-heater-repair';
+    const whole = 'acme-plumbing.com/services/tacoma/water-heater-repair';
+    expect(V.viewingText(url, whole.length)).toBe(whole);
+    for (let max = 0; max < whole.length; max++) {
+      const text = V.viewingText(url, max);
+      expect(text.length, String(max)).toBe(max);
+      expect(text.split('…').length - 1, String(max)).toBe(max ? 1 : 0);
+    }
+    expect(V.viewingText(url, 21)).toBe('acme-plumb…ter-repair');
+  });
+
+  it('is empty for an address that is not a web page', () => {
+    for (const u of ['chrome://newtab/', 'about:blank', 'file:///tmp/a.html', '', undefined, 'https://']) expect(V.viewingText(u, 60), String(u)).toBe('');
+  });
+});
+
+describe('the header', () => {
+  it('always shows both lines', () => {
+    const h = V.header({ resolved: { site: null, status: 'none' }, offer: null, pinned: false, list: [], location: null, viewing: NONE });
+    expect(h).toContain('Working on'); expect(h).toContain('Viewing'); expect(h).toContain('Add your site');
+    expect(h).toContain('No site chosen'); expect(h).toContain('Nothing to read here');
+    expect(h).not.toContain('data-act="pin"');
+  });
+
+  it('offers a switch only when given one', () => {
+    expect(header()).not.toContain('Switch to');
+    const b = dom({ offer: 'bolt.io' }).querySelector('[data-act="switch"]');
+    expect(b.textContent).toBe('Switch to bolt.io');
+    expect(b.dataset.site).toBe('bolt.io');
+  });
+
+  it('marks a site that left the list, and still offers the others', () => {
+    expect(header()).not.toContain('not in your sites');
+    const d = dom({ resolved: { site: 'gone.com', status: 'unlisted' }, list: ['acme.com'] });
+    expect(d.textContent).toContain('not in your sites');
+    expect([...d.querySelectorAll('option')].map((o) => o.value)).toEqual(['gone.com', 'acme.com']);
+    expect(d.querySelector('select').value).toBe('gone.com');
+  });
+
+  it('has a chooser only with something to choose', () => {
+    expect(dom({ list: ['acme.com'] }).querySelector('select')).toBeNull();
+    expect(dom({ list: ['acme.com'] }).textContent).toContain('acme.com');
+    expect(dom().querySelector('select').value).toBe('acme.com');
+    const asks = dom({ resolved: { site: null, status: 'choose' } }).querySelector('select');
+    expect(asks.selectedOptions[0].textContent).toBe('Choose a site');
+    expect(asks.value).toBe('');
+  });
+
+  it('shows whether it is pinned', () => {
+    expect(dom({ pinned: true }).querySelector('[data-act="pin"]').getAttribute('aria-pressed')).toBe('true');
+    expect(dom().querySelector('[data-act="pin"]').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('asks for no site while the lists are still on their way', () => {
+    const h = header({ resolved: { site: null, status: 'loading' }, list: [] });
+    expect(h).toContain('Loading your sites');
+    expect(h).not.toContain('Add your site');
+    expect(header({ list: [] })).not.toContain('Add your site');
+    expect(header({ resolved: { site: 'gone.com', status: 'unlisted' }, list: [] })).toContain('Add your site');
+  });
+
+  it('names the kind of page and the chosen location', () => {
+    const d = dom({ location: 'Acme Tacoma' });
+    expect(d.textContent).toContain('yelp.com/biz/acme');
+    expect(d.textContent).toContain('Directory');
+    expect(d.textContent).toContain('Acme Tacoma');
+  });
+
+  it('escapes a title or host with markup in it', () => {
+    const bad = '"><img onerror=alert(1)>';
+    for (const over of [
+      { resolved: { site: bad, status: 'chosen' }, list: [bad] },
+      { resolved: { site: bad, status: 'unlisted' } },
+      { list: [bad, 'acme.com'] }, { offer: bad }, { location: bad },
+      { viewing: { host: bad, path: bad, kind: 'other' } }, { viewing: { host: 'a.com', path: '/', kind: bad } }
+    ]) {
+      expect(header(over)).not.toContain('<img');
+      expect(dom(over).querySelector('img')).toBeNull();
+    }
+  });
+});
+
+describe('a site while the lists are still loading', () => {
+  const gone = { site: 'gone.com', status: 'unlisted' };
+  const none = { site: null, status: 'none' };
+  it('is not called missing until every list has answered', () => {
+    expect(V.settled(gone, { asked: false, complete: false }).status).toBe('chosen');
+    expect(V.settled(gone, { asked: true, complete: false }).status).toBe('chosen');
+    expect(V.settled(gone, { asked: true, complete: true })).toEqual(gone);
+  });
+  it('is asked for once they have been asked, failed or not', () => {
+    expect(V.settled(none, { asked: false, complete: false }).status).toBe('loading');
+    expect(V.settled(none, { asked: true, complete: false })).toEqual(none);
+  });
+  it('leaves the rest alone', () => {
+    const only = { site: 'a.com', status: 'only' };
+    expect(V.settled(only, { asked: false, complete: false })).toEqual(only);
+  });
+});
+
+describe('the tab to show', () => {
+  const next = (over) => V.tabFor({ prevKind: 'other', kind: 'other', current: 'work', tabs: TABS, picked: false, samePage: false, ...over });
+  it('follows the kind of page', () => {
+    expect(next({ kind: 'directory' })).toBe('local');
+    expect(next({ kind: 'google' })).toBe('page');
+    expect(next({ kind: 'none' })).toBe('work');
+  });
+  it('stays between two pages of one kind', () => expect(next()).toBe('work'));
+  it('stays where the person clicked when only the site list changed', () => {
+    expect(next({ kind: 'own', picked: true, samePage: true })).toBe('work');
+    expect(next({ kind: 'own', picked: true, samePage: false })).toBe('page');
+    expect(next({ kind: 'own', picked: false, samePage: true })).toBe('page');
+  });
+});
+
+describe('arrow keys on the tab bar', () => {
+  it('move and wrap', () => {
+    expect(V.tabAfterKey(TABS, 'page', 'ArrowRight')).toBe('local');
+    expect(V.tabAfterKey(TABS, 'work', 'ArrowRight')).toBe('page');
+    expect(V.tabAfterKey(TABS, 'page', 'ArrowLeft')).toBe('work');
+    expect(V.tabAfterKey(TABS, 'local', 'Home')).toBe('page');
+    expect(V.tabAfterKey(TABS, 'local', 'End')).toBe('work');
+    expect(V.tabAfterKey(TABS, 'local', 'a')).toBeNull();
+  });
+});
+
+describe('the small words', () => {
+  it('says how old an analysis is', () => {
+    const now = Date.parse('2026-12-26T12:00:00Z');
+    expect(V.scannedLine('2026-12-26T11:59:30Z', now)).toBe('Scanned just now');
+    expect(V.scannedLine('2026-12-26T11:59:00Z', now)).toBe('Scanned 1 minute ago');
+    expect(V.scannedLine('2026-12-26T11:56:00Z', now)).toBe('Scanned 4 minutes ago');
+    expect(V.scannedLine('2026-12-26T09:30:00Z', now)).toBe('Scanned 2 hours ago');
+    expect(V.scannedLine(undefined, now)).toBe('');
+    expect(V.scannedLine('soon', now)).toBe('');
+  });
+
+  it('says where the account stands', () => {
+    expect(V.accountMark({ state: 'connected', email: 'dana@x.com' })).toEqual({ text: 'DA', title: 'Connected as dana@x.com. Captures sync.' });
+    expect(V.accountMark({ state: 'connected', email: null }).text).toBe('Connected');
+    expect(V.accountMark({ state: 'collection_off' }).text).toBe('Sync off');
+    expect(V.accountMark({ state: 'invalid' }).text).toBe('Reconnect');
+    expect(V.accountMark({ state: 'no_key' }).text).toBe('Signed out');
+    expect(V.accountMark(null).text).toBe('Signed out');
+  });
+
+  it('names a remembered location, never one still to be chosen', () => {
+    expect(V.locationText({ status: 'chosen', business: { name: 'Acme', city: 'Tacoma' } })).toBe('Acme, Tacoma');
+    expect(V.locationText({ status: 'choose', business: null })).toBeNull();
+    expect(V.locationText({ status: 'one', business: { name: 'Acme' } })).toBeNull();
+  });
+
+  it('knows a late answer from the current one', () => {
+    const body = document.createElement('div');
+    body.dataset.run = '4';
+    expect(V.isCurrent(body, 4)).toBe(true);
+    expect(V.isCurrent(body, 3)).toBe(false);
+  });
+});

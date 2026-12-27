@@ -32,6 +32,9 @@
   <h2>Popup · SEO Analysis</h2>
   <div class="grid" id="g3"></div>
 
+  <h2>Side panel · PAGE</h2>
+  <div class="grid" id="g4p"></div>
+
   <h2>Side panel · Citations mode</h2>
   <div class="grid" id="g4"></div>
 
@@ -86,6 +89,16 @@
           <iframe src="popup.html?state=${state}" width="500" height="550" loading="lazy"></iframe>
         </div>`).join('');
     }
+
+    document.getElementById('g4p').innerHTML = [
+      ['not-scanned', 'Your site, not scanned yet'],
+      ['domain-history', 'Your site, with a saved analysis'],
+      ['serp-page', 'A Google results page']
+    ].map(([state, label]) => `
+      <div class="cell">
+        <div class="cap"><b>${state}</b><span>${label}</span></div>
+        <iframe src="sidepanel.html?state=${state}" width="360" height="620" loading="lazy"></iframe>
+      </div>`).join('');
 
     document.getElementById('g4').innerHTML = [
       ['businesses', 'Businesses — cards with NAP rails'],

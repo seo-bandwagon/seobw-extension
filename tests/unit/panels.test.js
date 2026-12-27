@@ -48,8 +48,8 @@ describe('openPanel', () => {
 
 describe('the pages', () => {
   const read = (p) => fs.readFileSync(p, 'utf8');
-  it('both panels and the popup load it before their own code', () => {
-    for (const [page, own] of [['extension/src/panel/panel.html', 'panel.js'], ['extension/src/sidepanel/sidepanel.html', 'sidepanel.js'], ['extension/src/popup/popup.html', 'popup.js']]) {
+  it('the pages that open the panel load it before their own code', () => {
+    for (const [page, own] of [['extension/src/panel/panel.html', 'panel.js'], ['extension/src/popup/popup.html', 'popup.js']]) {
       const html = read(page);
       expect(html.indexOf('src="../lib/panels.js"'), page).toBeGreaterThan(-1);
       expect(html.indexOf('src="../lib/panels.js"'), page).toBeLessThan(html.indexOf(`src="${own}"`));
@@ -65,13 +65,6 @@ describe('the pages', () => {
     });
     walk('extension');
     expect(hits).toEqual([]);
-  });
-
-  it("Citations' Page checks button opens it in the click, with the tab it already holds", () => {
-    const sp = read('extension/src/sidepanel/sidepanel.js');
-    const handler = /getElementById\('spPageChecks'\)\.addEventListener\('click', \(\) => \{([\s\S]*?)\n\}\);/.exec(sp)[1];
-    expect(handler).toContain("SBWPanels.openPanel(spTabId)");
-    expect(handler).not.toMatch(/\bawait\b|tabs\.query/);
   });
 
   it('the popup has the button in its footer, outside what an analysis renders', () => {

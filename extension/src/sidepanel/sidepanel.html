@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
+  <title>SEO Bandwagon</title>
   <link rel="stylesheet" href="../styles/fonts.css">
   <script src="../lib/browser.js"></script>
   <script src="../lib/problem-report.js"></script>
@@ -13,7 +14,7 @@
     <div class="sp-mark">SB</div>
     <div class="sp-word">SEO BANDWAGON</div>
     <span class="version-tag" id="spVersion"></span>
-    <span class="sp-user" id="spUser"></span>
+    <button type="button" class="sp-user" id="spUser" hidden></button>
     <div class="sp-appearance" id="spAppearance" role="group" aria-label="Appearance" title="Night / Day for the extension's own pages. Auto follows your system setting.">
       <button type="button" data-mode="auto" aria-pressed="true">Auto</button>
       <button type="button" data-mode="dark" aria-pressed="false">Night</button>
@@ -21,26 +22,19 @@
     </div>
   </header>
 
-  <nav class="sp-mode" id="spModeNav">
-    <button class="active" data-mode="citations">CITATIONS</button>
-    <button data-mode="links">LINKS</button>
-  </nav>
+  <!-- "Working on" and "Viewing": SBWPanelView.header, painted by frame.js -->
+  <section class="sp-ctx" id="spContext" aria-label="Site and page"></section>
+  <p class="sp-notice" id="spNotice" role="alert" hidden></p>
 
-  <nav class="sp-nav" id="spNav">
-    <button class="active" data-section="businesses">BUSINESSES</button>
-    <button data-section="campaigns">CAMPAIGNS</button>
-    <button data-section="citations">CITATIONS</button>
-  </nav>
+  <div class="sp-nav sp-tabs" id="spTabs" role="tablist" aria-label="Panel tabs">
+    <button type="button" class="active" role="tab" id="spTab-page" data-tab="page" aria-controls="spPanel" aria-selected="true" tabindex="0">PAGE</button>
+    <button type="button" role="tab" id="spTab-local" data-tab="local" aria-controls="spPanel" aria-selected="false" tabindex="-1">LOCAL</button>
+    <button type="button" role="tab" id="spTab-work" data-tab="work" aria-controls="spPanel" aria-selected="false" tabindex="-1">WORK</button>
+  </div>
 
-  <div id="spFilters"></div>
-  <div class="sp-scroll" id="spBody">
+  <div class="sp-scroll sp-panel" id="spPanel" role="tabpanel" aria-labelledby="spTab-page" tabindex="0">
     <div class="loading">Loading…</div>
   </div>
-  <footer class="sp-foot">
-    <span class="sp-foot-stat" id="spFootStat"></span>
-    <button class="sp-foot-link" id="spPageChecks">Page checks →</button>
-    <button class="sp-foot-link" id="spExport">Export CSV</button>
-  </footer>
 
   <script src="../lib/sync-state.js"></script>
   <script src="../lib/consent.js"></script>
@@ -50,7 +44,19 @@
   <script src="../lib/link-building-ui.js"></script>
   <script src="../lib/nap-compare.js"></script>
   <script src="../lib/directory-matcher.js"></script>
-  <script src="../lib/panels.js"></script>
+  <script src="../lib/structured-data.js"></script>
+  <script src="../lib/capture-strip.js"></script>
+  <script src="../lib/tool-links.js"></script>
+  <script src="../../lib/content-analysis.js"></script>
+  <script src="../lib/sub-scores.js"></script>
+  <script src="../lib/analysis-errors.js"></script>
+  <script src="../lib/perms.js"></script>
+  <script src="../lib/serp-settings.js"></script>
+  <script src="../lib/page-kind.js"></script>
+  <script src="../lib/working-on.js"></script>
+  <script src="../lib/opportunities.js"></script>
+  <script src="../lib/panel-view.js"></script>
   <script src="sidepanel.js"></script>
+  <script type="module" src="frame.js"></script>
 </body>
 </html>

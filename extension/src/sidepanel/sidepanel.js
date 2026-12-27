@@ -1,5 +1,9 @@
-// SEO Bandwagon side panel — citations API (src/lib/api.js SBW.ct.*) and
-// link-building API (SBW.lb.*)
+// SEO Bandwagon side panel — the LOCAL tab's body for now: citations API
+// (src/lib/api.js SBW.ct.*) and link-building API (SBW.lb.*)
+//
+// The panel's frame (frame.js: header, tab bar, tab tracking) owns the page.
+// It mounts this view through globalThis.SBWLocalLegacy, at the end of the
+// file. The view needs a connected account; the frame and PAGE do not.
 //
 // Two modes, toggled above the section nav and persisted in
 // chrome.storage.local.spMode:
@@ -117,6 +121,8 @@ const NOT_CONNECTED = {
 let spSignedIn = false;
 
 function renderNotConnected() {
+  spNotConnected = true;
+  spRunId++; // a section still loading must not paint over this
   renderModeNav();
   document.getElementById('spFilters').innerHTML = '';
   document.getElementById('spBody').innerHTML = spEmpty('◎', 'NOT CONNECTED', NOT_CONNECTED[spMode] || NOT_CONNECTED.citations, 'spConnect', 'CONNECT');
@@ -126,38 +132,54 @@ function renderNotConnected() {
   setFoot('');
 }
 
+/* ---------- businesses, asked for once ---------- */
+
+// The frame's site list and this view read the same answer. A failure and an
+// empty list are not kept, so "Try again" and a new business are seen.
+let spBizAsk = null;
+
+function askBusinesses() {
+  if (!spBizAsk) {
+    const ask = SBW.ct.businesses();
+    const forget = () => { if (spBizAsk === ask) spBizAsk = null; };
+    spBizAsk = ask;
+    ask.then((list) => { if (!list || !list.length) forget(); }, forget);
+  }
+  return spBizAsk;
+}
+
+async function loadBusinesses() {
+  const list = await askBusinesses();
+  const stored = await chrome.storage.local.get(SP_STORE_KEY);
+  return { list, biz: list.find(b => b.id === stored[SP_STORE_KEY]) || list[0] || null };
+}
+
 /* ---------- boot ---------- */
 
+let spBootId = 0;             // bumped per start, so an older one stops
+let spStarted = false;
+let spNotConnected = false;   // NOT CONNECTED is on screen
+
 async function initSidePanel() {
+  const boot = ++spBootId;
+  spStarted = true;
+  spNotConnected = false;
   const body = document.getElementById('spBody');
 
-  const vEl = document.getElementById('spVersion');
-  if (vEl) {
-    const m = chrome.runtime.getManifest();
-    vEl.textContent = 'v' + m.version;
-    vEl.title = m.version_name || ('Version ' + m.version);
-  }
-
   const auth = await checkSignedIn();
+  const storedMode = await chrome.storage.local.get('spMode');
+  if (boot !== spBootId) return;
   spSignedIn = auth.signedIn;
+  spMode = storedMode.spMode === 'links' ? 'links' : 'citations';
   if (!auth.signedIn) {
-    // Leave #spModeNav's static markup alone (same as #spNav below) — its
-    // buttons are only ever toggled/replaced, never rebuilt from scratch, so
-    // clearing them here would leave the mode toggle permanently empty if
-    // the user reconnects without a full page reload. The mode decides the
-    // words, and switching mode while signed out swaps them (switchMode).
-    const storedMode = await chrome.storage.local.get('spMode');
-    spMode = storedMode.spMode === 'links' ? 'links' : 'citations';
+    // Leave #spNav's markup alone: its buttons are only ever replaced, and
+    // the mode toggle keeps working. The mode decides the words, and
+    // switching mode while signed out swaps them (switchMode).
+    spBizAsk = null;
     renderNotConnected();
     return;
   }
 
-  if (globalThis.SBWTheme) SBWTheme.bindControl(document.getElementById('spAppearance'));
-  document.getElementById('spUser').textContent = auth.user ? spInitials(auth.user.name || auth.user.email) : '';
-  document.getElementById('spUser').title = auth.user?.email || '';
-
-  const storedMode = await chrome.storage.local.get('spMode');
-  spMode = storedMode.spMode === 'links' ? 'links' : 'citations';
   renderModeNav();
   renderSectionNav(spMode);
   setExportVisible(spMode === 'citations');
@@ -166,15 +188,16 @@ async function initSidePanel() {
 
   if (spMode === 'citations') {
     try {
-      spBusinesses = await SBW.ct.businesses();
+      const got = await loadBusinesses();
+      if (boot !== spBootId) return;
+      spBusinesses = got.list;
+      spBiz = got.biz;
     } catch (e) {
+      if (boot !== spBootId) return;
       body.innerHTML = spEmpty('⚠', "CAN'T REACH SEO BANDWAGON", SBWCitations.ctErrorMessage(e.code, e.message), 'spRetry', 'TRY AGAIN');
       document.getElementById('spRetry').addEventListener('click', initSidePanel);
       return;
     }
-
-    const stored = await chrome.storage.local.get(SP_STORE_KEY);
-    spBiz = spBusinesses.find(b => b.id === stored[SP_STORE_KEY]) || spBusinesses[0] || null;
   }
 
   loadSection(spSection);
@@ -193,12 +216,6 @@ function setExportVisible(visible) {
   if (btn) btn.hidden = !visible;
 }
 
-document.getElementById('spModeNav').addEventListener('click', (e) => {
-  const btn = e.target.closest('button');
-  if (!btn) return;
-  switchMode(btn.dataset.mode);
-});
-
 async function switchMode(mode) {
   if (mode === spMode || !MODE_SECTIONS[mode]) return;
   spMode = mode;
@@ -215,9 +232,9 @@ async function switchMode(mode) {
   // the first time citations mode is opened.
   if (mode === 'citations' && !spBusinesses.length) {
     try {
-      spBusinesses = await SBW.ct.businesses();
-      const stored = await chrome.storage.local.get(SP_STORE_KEY);
-      spBiz = spBusinesses.find(b => b.id === stored[SP_STORE_KEY]) || spBusinesses[0] || null;
+      const got = await loadBusinesses();
+      spBusinesses = got.list;
+      spBiz = got.biz;
     } catch (e) {
       if (e.code === 'unauthorized') { initSidePanel(); return; }
       renderFilters([]);
@@ -232,7 +249,7 @@ async function switchMode(mode) {
 
 /* ---------- section nav + filters ---------- */
 
-document.getElementById('spNav').addEventListener('click', (e) => {
+function onSectionClick(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
   document.querySelectorAll('#spNav button').forEach(b => b.classList.remove('active'));
@@ -240,7 +257,7 @@ document.getElementById('spNav').addEventListener('click', (e) => {
   spSection = btn.dataset.section;
   spFilter = '';
   loadSection(spSection);
-});
+}
 
 function renderFilters(chips) {
   const el = document.getElementById('spFilters');
@@ -908,32 +925,7 @@ function setFoot(text) {
   document.getElementById('spFootStat').textContent = text;
 }
 
-// "Page checks": opens the side panel for the tab in front.
-// 1.13.10: SBWPanels.openPanel (src/lib/panels.js) calls sidePanel.open()
-// with no await before it, so the click is still a user action when it
-// opens. The tab in front is kept here as it changes, since a tabs.query()
-// inside the click would be an await.
-// Only this window's activations count; one that arrives before the first
-// query answers is kept until the window is known.
-let spTabId = null;
-let spWindowId = null;
-let spEarly = null;
-chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-  if (!tab) return;
-  spWindowId = tab.windowId;
-  spTabId = spEarly && spEarly.windowId === tab.windowId ? spEarly.tabId : tab.id;
-}).catch(() => {});
-chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
-  if (spWindowId === null) spEarly = { tabId, windowId };
-  else if (windowId === spWindowId) spTabId = tabId;
-});
-document.getElementById('spPageChecks').addEventListener('click', () => {
-  SBWPanels.openPanel(spTabId).then((ok) => {
-    if (!ok) console.warn('[SBW] could not open the page-checks panel');
-  });
-});
-
-document.getElementById('spExport').addEventListener('click', async () => {
+async function exportCsv() {
   if (!spBiz) { setFoot('Pick a business first'); return; }
   try {
     const citations = await SBW.ct.citations(spBiz.id);
@@ -956,6 +948,70 @@ document.getElementById('spExport').addEventListener('click', async () => {
   } catch (e) {
     setFoot('Export failed: ' + SBWCitations.ctErrorMessage(e.code, e.message));
   }
-});
+}
 
-initSidePanel();
+/* ---------- what the frame calls ---------- */
+
+const LOCAL_HTML = `
+  <nav class="sp-mode" id="spModeNav" aria-label="Citations or link building">
+    <button class="active" data-mode="citations">CITATIONS</button>
+    <button data-mode="links">LINKS</button>
+  </nav>
+  <nav class="sp-nav" id="spNav" aria-label="Sections">${NAV_HTML.citations}</nav>
+  <div id="spFilters"></div>
+  <div class="sp-scroll" id="spBody"><div class="loading">Loading…</div></div>
+  <footer class="sp-foot">
+    <span class="sp-foot-stat" id="spFootStat"></span>
+    <button class="sp-foot-link" id="spExport">Export CSV</button>
+  </footer>`;
+
+// Built once. While another tab shows, the view waits in a hidden holder
+// rather than leaving the document: a campaign can run for minutes, and
+// what follows it finds its elements by ID.
+let spRoot = null;
+let spHolder = null;
+
+function buildLocal() {
+  spHolder = document.createElement('div');
+  spHolder.hidden = true;
+  document.body.append(spHolder);
+  spRoot = document.createElement('div');
+  spRoot.className = 'sp-local';
+  spRoot.innerHTML = LOCAL_HTML;
+  spHolder.append(spRoot);
+  document.getElementById('spModeNav').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn) switchMode(btn.dataset.mode);
+  });
+  document.getElementById('spNav').addEventListener('click', onSectionClick);
+  document.getElementById('spExport').addEventListener('click', exportCsv);
+}
+
+globalThis.SBWLocalLegacy = {
+  /** Shows the view in `body`; nothing happens when it is there already. */
+  mount(body) {
+    if (!spRoot) buildLocal();
+    if (spRoot.parentNode === body) return;
+    body.replaceChildren(spRoot);
+    if (!spStarted || spNotConnected) initSidePanel();
+  },
+  /** Puts it away, still running, before `body` shows something else. */
+  unmount() {
+    if (spRoot) spHolder.append(spRoot);
+  },
+  /** The account's citation businesses, one request shared with the view. */
+  businesses: askBusinesses,
+  /** The API key changed: forget the last account's answers. */
+  reset() {
+    spBizAsk = null;
+    spBusinesses = [];
+    spBiz = null;
+    spSignedIn = false;
+    spStarted = false;
+    spRunId++; // its sections still loading stop here
+    if (!spRoot) return;
+    document.getElementById('spBody').innerHTML = '<div class="loading">Loading…</div>';
+    if (spRoot.parentNode !== spHolder) initSidePanel();
+  }
+};
+
