@@ -54,7 +54,7 @@
   }
 
   // 1.13.8: the one list of tools, for the right-click menu, the popup's
-  // TOOLS row and the page-checks panel. Until 1.13.8 they were three lists
+  // TOOLS row and the side panel's PAGE tab. Until 1.13.8 they were three lists
   // (8, 7 and 5 tools). `label` is the short name the rows show, `title` the
   // menu's wording; a `selection` tool needs selected text, so only the menu
   // offers it. `menuId` keeps a menu item's id from before 1.13.8.

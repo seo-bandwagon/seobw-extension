@@ -187,6 +187,8 @@ const TAB_URLS = {
   // GOOGLE_SERP_HOSTS + a /search path exactly, or the notice never renders
   // and the popup falls through to the normal analyzer bootstrap instead.
   'serp-page': 'https://www.google.com/search?q=plumbers+near+austin',
+  // The side panel's PAGE tab before a scan: nothing cached for the tab.
+  'not-scanned': 'https://northsidedental.com/austin/family-dentistry',
   default: 'https://www.yelp.com/biz/northside-dental-austin'
 };
 const TAB_TITLES = {
@@ -194,15 +196,38 @@ const TAB_TITLES = {
   'indexability-chain': 'Family Dentistry in North Austin | Northside Dental Co.',
   'domain-history': 'Family Dentistry in North Austin | Northside Dental Co.',
   'serp-page': 'plumbers near austin - Google Search',
+  'not-scanned': 'Family Dentistry in North Austin | Northside Dental Co.',
   default: 'Northside Dental Co. - Yelp'
 };
 
-// Side panel preview states drive the LINKS mode straight from a query
-// param — pre-seed the persisted mode before sidepanel.js's initSidePanel()
-// reads chrome.storage.local.spMode (see preview/sidepanel.html: the stub
-// must be fully in place before that script runs).
-if (PREVIEW_STATE.startsWith('lb-')) {
-  store.spMode = 'links';
+// WORK: `work-saved` lists two saved opportunities, with a third saved for
+// no site; `work-form` is the same with the Save opportunity form open
+// (preview/sidepanel.html clicks there).
+if (PREVIEW_STATE.startsWith('work-')) {
+  const saved = (id, over) => Object.assign({ id, note: '', site: 'northsidedental.com', updatedAt: 0 }, over);
+  store.sbwOpportunities = [
+    saved('op1', { url: 'https://austinlocalnews.com/health', title: 'Health | Austin Local News', host: 'austinlocalnews.com',
+      kinds: ['link_target', 'publishing'], note: 'Runs a dentist column every spring. Ask Priya who edits it.', savedAt: Date.UTC(2026, 7, 12, 15) }),
+    saved('op2', { url: 'https://cedarparksmiles.com/pricing', title: 'Pricing: Cedar Park Smiles', host: 'cedarparksmiles.com',
+      kinds: ['competitor'], savedAt: Date.UTC(2026, 7, 10, 15) }),
+    saved('op3', { url: 'https://texashomeservicesreport.com/', title: 'Texas Home Services Report', host: 'texashomeservicesreport.com',
+      kinds: ['reference'], site: null, savedAt: Date.UTC(2026, 7, 9, 15) })
+  ];
+}
+
+// The side panel's LOCAL acts on the working site's business, so a site is
+// chosen, except in `local-no-site`. `local-choose` gives that site a second
+// location; `local-no-business` is on a site no business has.
+if (PREVIEW_STATE !== 'local-no-site') {
+  store.sbwWorkingOn = {
+    site: PREVIEW_STATE === 'local-no-business' ? 'plumbingpros.com' : 'northsidedental.com',
+    pinned: false, locations: {}
+  };
+}
+if (PREVIEW_STATE === 'local-choose') {
+  FX.businesses.push({ id: 'b5', name: 'Northside Dental Co.', address_line1: '88 Slaughter Ln', address_line2: null,
+    city: 'Austin', state: 'TX', zip_code: '78748', country: 'US',
+    phone: '(512) 555-0177', website: 'https://northsidedental.com/south', category: 'Dentist' });
 }
 
 // Task 7, item G: `review-strip` pre-seeds sbwReview at the threshold —
@@ -603,11 +628,15 @@ window.chrome = {
       },
       set(items, cb) { if (cb) cb(); }
     },
-    // Real Chrome always provides this; src/panel/panel.js repaints its
-    // account line from it when the options page changes a key.
+    // Real Chrome always provides this; the side panel (frame.js) repaints
+    // from it when the options page changes a key.
     onChanged: { addListener() {} }
   },
   tabs: {
+    // The side panel follows the front tab; here it never changes.
+    onActivated: { addListener() {} },
+    onUpdated: { addListener() {} },
+    onRemoved: { addListener() {} },
     query(_, cb) {
       const url = TAB_URLS[PREVIEW_STATE] || TAB_URLS.default;
       const title = TAB_TITLES[PREVIEW_STATE] || TAB_TITLES.default;
@@ -651,11 +680,7 @@ window.chrome = {
     // would eventually fire webNavigation.onCompleted and re-fetch the
     // chain, but nothing in this offline harness ever navigates, so this is
     // a no-op the click handler's own status message covers for.
-    reload(tabId, cb) { if (cb) cb(); },
-    // src/panel/panel.js re-paints on a tab switch or a finished reload.
-    // Nothing in this offline harness navigates, so these never fire.
-    onActivated: { addListener() {} },
-    onUpdated: { addListener() {} }
+    reload(tabId, cb) { if (cb) cb(); }
   },
   scripting: { executeScript: () => Promise.resolve([]) },
   sidePanel: { open() {}, setPanelBehavior() {}, setOptions() { return Promise.resolve(); } },
@@ -768,11 +793,12 @@ function handleMessage(msg) {
     case 'fpScrollTo': return { scrollY: msg.y };
     case 'fpHideFixed': return { hidden: 1 };
     case 'fpRestore': return { ok: true };
-    case 'checkDirectory': return { match: matchDirectory(msg.url) };
     case 'extractNap':
       if (PREVIEW_STATE === 'nap-error') return { error: 'No NAP block found on this page.' };
       return PREVIEW_STATE === 'nap-perfect' ? FX.napPerfect : FX.napDrift;
-    case 'getCachedAnalysis': return { hit: true, data: SEO_FIXTURE };
+    case 'getCachedAnalysis': return PREVIEW_STATE === 'not-scanned' ? { hit: false } : { hit: true, data: SEO_FIXTURE };
+    // The side panel's "Working on" list: the account's tracked sites.
+    case 'accountSites': return { ok: true, sites: ['northsidedental.com', 'plumbingpros.com'] };
     case 'storeAnalysis': return { ok: true };
     // src/content/analyzer.js's collectLinks() reply, consumed by
     // src/popup/link-check.js's idle state ("Check N links").

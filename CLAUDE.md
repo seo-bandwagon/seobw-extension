@@ -23,6 +23,9 @@ for working in the repo.
   saved route answers in `tests/fixtures/serp-metrics`,
   `serp-keywords.spec.mjs`, keyword data on Google against the saved
   answers in `tests/fixtures/keyword-metrics`, and
+  `panels.spec.mjs`, the popup's Open side panel opening the real one, and
+  `side-panel.spec.mjs`, the panel's header, tabs and Save opportunity with
+  the account stubbed, and
   `serp-analyze.spec.mjs`, Analyze on Google read offscreen from pages on a
   local server, and `google-guard.spec.mjs`, the rules that keep the worker
   and "View as" off Google, read back from Chrome's own matcher, and
@@ -94,10 +97,10 @@ changelog section. Full rules: ROADMAP.md → "Versioning policy", README.md →
 - Firefox (1.13.10) runs the worker as a background page with no
   `importScripts`: its manifest's `background.scripts` is read from the
   worker's `importScripts` calls, so keep every library the worker needs in
-  those calls. Either panel opens only through `openPanel()`
+  those calls. The side panel opens only through `openPanel()`
   (`src/lib/panels.js`), straight from the click, never after an `await`.
 - `extension/src/styles/popup.css` is one sheet shared by every page (popup,
-  options, both side panels, history).
+  options, the side panel, history).
 - Report a problem (1.15.3): every extension page loads
   `src/lib/problem-report.js` right after `browser.js`, and the worker imports
   it second; a new page does the same. No content script loads it, so a

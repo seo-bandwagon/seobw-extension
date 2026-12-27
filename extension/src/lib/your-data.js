@@ -71,6 +71,11 @@
       text: 'The names and regexes you save in the Query filters menu on Search Console are kept in this browser only.'
     },
     {
+      id: 'opportunities',
+      title: 'Saved opportunities',
+      text: 'When you click Save opportunity in the side panel, the page’s web address, its title and host, the kinds you tick, your note, the site you are working on and the time are kept in this browser only, up to 1,000 pages. Pages you only visit are not kept. In the side panel under Work, Delete removes one and Export CSV saves the list shown to a file; removing the extension removes them all.'
+    },
+    {
       id: 'errors',
       title: 'Errors the extension hits',
       text: 'The last 3 errors the extension itself hit are kept in this browser, with web addresses, email addresses and your account key removed, so a problem report can include them. Settings shows them under Report a problem, and Forget these errors removes them.'
@@ -133,7 +138,7 @@
     {
       id: 'outlet',
       title: 'Adding an outlet',
-      text: 'When you click + Add as outlet, in the popup or the Link Building panel: the tab’s address and title, as a link-building prospect.',
+      text: 'When you click + Add as outlet, in the popup or the side panel’s Links section: the tab’s address and title, as a link-building prospect. When you click Add as outlet on a saved opportunity: its address and title.',
       to: 'seobandwagon.com, into your account'
     },
     {

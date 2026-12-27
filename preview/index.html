@@ -32,10 +32,13 @@
   <h2>Popup · SEO Analysis</h2>
   <div class="grid" id="g3"></div>
 
-  <h2>Side panel · Citations mode</h2>
+  <h2>Side panel · PAGE</h2>
+  <div class="grid" id="g4p"></div>
+
+  <h2>Side panel · LOCAL</h2>
   <div class="grid" id="g4"></div>
 
-  <h2>Side panel · Links mode</h2>
+  <h2>Side panel · WORK</h2>
   <div class="grid" id="g5"></div>
 
   <h2>Popup · Page history</h2>
@@ -87,17 +90,42 @@
         </div>`).join('');
     }
 
+    document.getElementById('g4p').innerHTML = [
+      ['not-scanned', 'Your site, not scanned yet'],
+      ['domain-history', 'Your site, with a saved analysis'],
+      ['serp-page', 'A Google results page']
+    ].map(([state, label]) => `
+      <div class="cell">
+        <div class="cap"><b>${state}</b><span>${label}</span></div>
+        <iframe src="sidepanel.html?state=${state}" width="360" height="620" loading="lazy"></iframe>
+      </div>`).join('');
+
     document.getElementById('g4').innerHTML = [
-      ['businesses', 'Businesses — cards with NAP rails'],
+      ['businesses', 'Businesses — every business of the account'],
       ['citations', 'Citations — filter chips + terminal rows'],
       ['campaigns', 'Campaigns — trigger + history']
     ].map(([section, label]) => `
       <div class="cell">
         <div class="cap"><b>${section}</b><span>${label}</span></div>
         <iframe src="sidepanel.html?state=main-known&section=${section}" width="380" height="620" loading="lazy"></iframe>
+      </div>`).join('') + [
+      ['local-choose', 'Two locations on the site, none chosen'],
+      ['local-no-business', 'A site with no business location'],
+      ['local-no-site', 'No working site chosen']
+    ].map(([state, label]) => `
+      <div class="cell">
+        <div class="cap"><b>${state}</b><span>${label}</span></div>
+        <iframe src="sidepanel.html?state=${state}" width="380" height="620" loading="lazy"></iframe>
       </div>`).join('');
 
     document.getElementById('g5').innerHTML = [
+      ['work-saved', 'Two saved opportunities'],
+      ['work-form', 'Save opportunity, its form open']
+    ].map(([state, label]) => `
+      <div class="cell">
+        <div class="cap"><b>${state}</b><span>${label}</span></div>
+        <iframe src="sidepanel.html?state=${state}" width="380" height="620" loading="lazy"></iframe>
+      </div>`).join('') + [
       ['lb-outlets', 'outlets', 'Outlets — qualified queue, add current tab'],
       ['lb-pitches-draft', 'pitches', 'Pitches — drafts, approve/reject'],
       ['lb-pitches-approved', 'pitches', 'Pitches — approved, Gmail compose + mark sent'],

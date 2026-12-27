@@ -15,7 +15,6 @@ const SRC = path.resolve(__dirname, '../../extension/src');
 const PAGES = [
   ['newtab/newtab.html', 'ntAppearance', ['newtab/newtab.css']],
   ['sidepanel/sidepanel.html', 'spAppearance', []],
-  ['panel/panel.html', 'pnAppearance', ['panel/panel.css']],
   ['options/options.html', 'optAppearance', []],
 ];
 

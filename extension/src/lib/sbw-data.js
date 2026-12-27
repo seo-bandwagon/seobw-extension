@@ -8,8 +8,7 @@
  *   src/lib/sub-scores.js     SBWSubScores     the four groups and their totals
  *   src/lib/capture-strip.js  SBWCaptureStrip  what is safe to persist / sync
  *   src/lib/tool-links.js     SBWToolLinks     GSC / PSI / Rich Results / Wayback
- *   src/background/…          getCachedAnalysis · storeAnalysis · updateBadge ·
- *                             checkDirectory
+ *   src/background/…          getCachedAnalysis · storeAnalysis · updateBadge
  *
  * Those are classic scripts that attach to globalThis, so every page loads them
  * with plain <script src> before this module. This file adds no storage key of
@@ -20,7 +19,7 @@
  * page → sbw-data.js → SBW (src/lib/api.js) → seobandwagon.com, and third-party
  * probes go through the service worker. See docs/API-INVENTORY.md.
  *
- * Scope note: this carries what the themed page-checks panel and the new tab
+ * Scope note: this carries what the side panel (src/sidepanel) and the new tab
  * page (src/newtab, owner ruling 2026-10-18, reversing the 2026-09-07 one) use.
  * From the design package's bridge, recentAudits() and topFix() came over for
  * the new tab. analyzeUrl() did not: the new tab's scan box hands the site to
@@ -319,9 +318,10 @@ async function saveCapture(data) {
  * Analyze a tab through the extension's own pipeline: cache first, then inject
  * the analyzer and ask for it. Stores the result in the tab cache, paints the
  * toolbar badge and saves the capture, same as the toolbar popup does.
+ * `fresh`: read the page again, whatever the cache holds.
  */
-export async function analyzeTab(tab, { save = true } = {}) {
-  const cached = await chrome.runtime.sendMessage({ action: 'getCachedAnalysis', tabId: tab.id, url: tab.url });
+export async function analyzeTab(tab, { save = true, fresh = false } = {}) {
+  const cached = !fresh && await chrome.runtime.sendMessage({ action: 'getCachedAnalysis', tabId: tab.id, url: tab.url });
   if (cached && cached.hit) return { data: cached.data, cached: true };
 
   // #129: a page Chrome never lets an extension script. The panel stops
@@ -649,14 +649,6 @@ export function toolRow(pageUrl) {
     .filter((t) => t.url);
 }
 
-/** `{ name, domain }` when the URL is one of the curated citation directories. */
-export async function directoryMatch(url) {
-  try {
-    const res = await chrome.runtime.sendMessage({ action: 'checkDirectory', url });
-    return (res && res.match) || null;
-  } catch { return null; }
-}
-
 /** The real command's shortcut, or null if the user cleared it. */
 export async function shortcutFor(name = 'analyze-current') {
   if (!chrome.commands || !chrome.commands.getAll) return null;
@@ -664,19 +656,4 @@ export async function shortcutFor(name = 'analyze-current') {
     const cmd = (await chrome.commands.getAll()).find((c) => c.name === name);
     return (cmd && cmd.shortcut) || null;
   } catch { return null; }
-}
-
-/* -------------------------------- side panel ------------------------------ */
-
-/**
- * Both panels ship: this themed one shows live page checks, the existing one
- * owns Citations and Link Building. 1.13.10: opening either is
- * SBWPanels.openPanel (src/lib/panels.js, a classic script the page loads
- * before this module), which calls sidePanel.open() with no await before it,
- * inside the click. Pass a tab ID already held, never one awaited in the
- * click.
- */
-export function openPanel(which, tabId) {
-  const P = globalThis.SBWPanels;
-  return P ? P.openPanel(which, tabId) : Promise.resolve(false);
 }

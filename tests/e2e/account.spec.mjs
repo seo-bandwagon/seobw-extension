@@ -12,12 +12,13 @@
 //   1. New tab, second device: the account reads "Checking key", one /v1/me
 //      verifies it, and the rank and task cards load from one progress call
 //      (1.10.2 read the device as signed out and showed neither card).
-//   2. Side panel, Citations: two string scores average to a number, not
+//   2. Side panel, LOCAL: two string scores average to a number, not
 //      "NaN%"; a campaign the site failed says failed.
-//   3. Side panel, Link Building: review buttons only on qualified and held
+//   3. Side panel, WORK's LINKS: review buttons only on qualified and held
 //      outlets.
 //   4. A 429 on every call is "rate limited", not the signed-out screen; with
-//      no key, Link Building has its own not-connected words.
+//      no key, LOCAL says what connecting brings, and WORK stays without
+//      LINKS.
 
 import { test, expect, chromium } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -72,6 +73,8 @@ function answer(method, path, search, mode) {
     if (method === 'POST') return [201, { data: campaigns[campaigns.length - 1] }];
     return [200, { data: campaigns }];
   }
+  // LINKS shows only for an account with link building records.
+  if (path === '/link-building/results') return [200, { funnel: { qualified: 1 }, placements: [], sends: [], spend: { totalUsd: 0 } }];
   if (path === '/link-building/prospects') {
     const status = new URLSearchParams(search).get('status');
     return [200, { prospects: OUTLETS[status] || [] }];
@@ -142,9 +145,11 @@ test('second device and the account surfaces: connected, cards, scores, campaign
       await page.close();
     });
 
-    await test.step('side panel, Citations: the average is a number', async () => {
+    await test.step('side panel, LOCAL: the average is a number', async () => {
       const page = await context.newPage();
       await page.goto(pageUrl('src/sidepanel/sidepanel.html'));
+      await page.locator('#spTab-local').click();
+      await page.locator('#spNav button[data-section="businesses"]').click();
       await expect(page.locator('.sp-row-t', { hasText: 'Northside Dental' })).toBeVisible();
       await page.locator('#spNav button[data-section="citations"]').click();
       await expect(page.locator('#spFootStat')).toHaveText('3 shown · 3 total · 75% avg');
@@ -161,10 +166,11 @@ test('second device and the account surfaces: connected, cards, scores, campaign
       await page.close();
     });
 
-    await test.step('side panel, Link Building: review buttons only where the route acts', async () => {
+    await test.step('side panel, WORK, LINKS: review buttons only where the route acts', async () => {
       const page = await context.newPage();
       await page.goto(pageUrl('src/sidepanel/sidepanel.html'));
-      await page.locator('#spModeNav button[data-mode="links"]').click();
+      await page.locator('#spTab-work').click();
+      await page.locator('#wkTab-links').click();
       const card = page.locator('.lb-card');
       await expect(card).toContainText('austinmonthly.com');
       await expect(card.locator('.lb-actions button')).toHaveText(['APPROVE', 'HOLD', 'REJECT']);
@@ -187,24 +193,25 @@ test('second device and the account surfaces: connected, cards, scores, campaign
       mode = 'rate_limited';
       const page = await context.newPage();
       await page.goto(pageUrl('src/sidepanel/sidepanel.html'));
+      await page.locator('#spTab-local').click();
       await expect(page.locator('#spBody')).toContainText('Rate limited');
       await expect(page.locator('#spBody')).not.toContainText('NOT CONNECTED');
       await page.close();
       mode = 'normal';
     });
 
-    await test.step('signed out, Link Building says what it would show', async () => {
+    await test.step('signed out, LOCAL says what it would show, and WORK has no LINKS', async () => {
       await serviceWorker.evaluate(() => chrome.storage.sync.set({ apiKey: '' }));
       const page = await context.newPage();
       await page.goto(pageUrl('src/sidepanel/sidepanel.html'));
-      // The panel reopens in the mode it was left in (Link Building, above).
+      await expect(page.locator('#spUser')).toHaveText('Signed out');
+      await page.locator('#spTab-local').click();
       await expect(page.locator('#spBody')).toContainText('NOT CONNECTED');
-      await expect(page.locator('#spBody')).toContainText('link-building outlets and pitches');
-      await page.locator('#spModeNav button[data-mode="citations"]').click();
       await expect(page.locator('#spBody')).toContainText('citation data');
-      await expect(page.locator('#spModeNav button[data-mode="citations"]')).toHaveClass(/active/);
-      await page.locator('#spModeNav button[data-mode="links"]').click();
-      await expect(page.locator('#spBody')).toContainText('link-building outlets and pitches');
+      // Saved opportunities and audits are on this device, so WORK is there.
+      await page.locator('#spTab-work').click();
+      await expect(page.locator('#wkTabs [role="tab"]')).toHaveText(['SAVED', 'AUDITS']);
+      await expect(page.locator('#wkBody')).toContainText('Nothing saved for this site yet.');
       await page.close();
     });
 

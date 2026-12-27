@@ -147,6 +147,22 @@ function stampVersion(el) {
   el.title = m.version_name || ('Version ' + m.version);
 }
 stampVersion(document.getElementById('versionTag'));
+
+/* ---------- "Open side panel" ---------- */
+
+// In the footer (popup.html), so it is there on every kind of page, wired
+// once. openPanel() goes first in the click, with the tab held from the
+// popup's opening: nothing may be awaited before it (src/lib/panels.js).
+// Until that tab is known, openPanel() does nothing.
+const openBtn = document.getElementById('openSidePanel');
+if (openBtn) {
+  if (!chrome.sidePanel) openBtn.hidden = true;
+  openBtn.addEventListener('click', () => {
+    SBWPanels.openPanel(currentTab && currentTab.id)
+      .then((opened) => { if (!opened) console.warn('[SBW] the side panel did not open'); })
+      .catch((e) => console.warn('[SBW] the side panel did not open', e));
+  });
+}
 // "Rate us" opens the store's reviews page, the same URL the one-time review
 // prompt uses (src/lib/review-prompt.js), so there is one place to change it.
 // A build with no reviews page yet (Edge, 1.13.6) shows no link.

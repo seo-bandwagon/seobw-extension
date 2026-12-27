@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.23.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.24.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -16,7 +16,7 @@ Semantic-ish, three digits, driven by what the user would notice:
 |---|---|---|
 | Bug fix, copy tweak, style polish, doc change bundled with a fix | **Patch** | 1.5.0 → 1.5.1 |
 | New user-facing feature | **Minor** | 1.5.x → 1.6.0 |
-| Rework that resets expectations (rare) | **Major** | 1.x → 2.0.0 |
+| The self-improving website workflow (below); nothing else for now | **Major** | 1.x → 2.0 |
 
 - **Every PR that changes what ships bumps the version.** "What ships" is
   anything under `extension/` except Markdown. A fix or small edit bumps the
@@ -37,15 +37,20 @@ Semantic-ish, three digits, driven by what the user would notice:
   `chrome.runtime.getManifest()`.
 - Docs-only changes (like this file) don't bump anything.
 - Tag each version submitted to the store: `git tag v1.7.0 <merge commit>`.
-- **Major: 2.0.0** is the release that completes the list under "The road to
-  2.0.0" and changes what users can expect of the whole extension, not one
-  part of it.
+- **Major: 2.0 is reserved for the self-improving website workflow** (owner,
+  2026-12-26). No other release takes the number. What was planned as 2.0.0
+  until then keeps its list under "Later", below, with no number.
 
 ---
 
-## The road to 2.0.0
+## The road ahead ("The road to 2.0.0" until 2026-12-26)
 
-2.0.0 is not a list of new features. It is the release where everything the
+**Owner's ruling, 2026-12-26: version 2.0 is reserved for the self-improving
+website workflow.** The complete-extension release this section was written
+for, planned as 2.0.0, is now "Later" and has no number. A quote below from
+before that day that says 2.0.0 means "Later".
+
+"Later" is not a list of new features. It is the release where everything the
 extension already has works, is best in class, and is tied into the user's
 SEO Bandwagon account. The audit behind this list (every feature checked
 against the code at `292686a`, the website at `39817892` and the live
@@ -53,8 +58,8 @@ database, 2026-10-23), the competitor benchmark and every decision are in the
 SEO Bandwagon vault, `03_Wiki/Extension_Roadmap_To_2_0_Design.md`.
 
 **Reviewed 2026-11-30:** Edge is on hold (owner), the rank reading was checked
-against Google's and the store's rules, the work left to 2.0.0 was sized line
-by line, and the AI search features were placed ahead of 2.0.0. See "Review of
+against Google's and the store's rules, the work left to "Later" was sized line
+by line, and the AI search features were placed ahead of it. See "Review of
 2026-11-30" below, before 1.10.2.
 
 The releases below are in shipping order, and a version number never goes
@@ -71,21 +76,21 @@ publishing that because these versions are too close together. We could
 probably finish up a few more versions quickly"; until then B was
 1.10.3–1.11.0 and C 1.12.0–1.13.0); **D** one upload of 1.13.8 (1.13.6–1.13.8,
 published 2026-11-17; planned as 1.13.3–1.15.0 with the Firefox gate, which
-was not run, since the Firefox package has no sidebar until 2.0.0); **E** one
+was not run, since the Firefox package has no sidebar until "Later"); **E** one
 upload of 1.13.10, carrying 1.13.9 (published 2026-11-18); then **F**
-1.14.0–1.15.0 (published 2026-11-30), **G** 1.16.0–1.18.0 and **H** 1.19.0–2.0.0 (owner, 2026-11-17),
+1.14.0–1.15.0 (published 2026-11-30), **G** 1.16.0–1.18.0 and **H** 1.19.0 to "Later" (owner, 2026-11-17),
 so the welcome page, which opens on feature updates from 1.15.0 on, opens
 three times (the 2026-10-23 plan said at most twice, at D and E, which went out
 as patches only). Renumbered 2026-10-31: 1.9.5, 1.10.0 and 1.10.1 shipped the Neon
 and rank-drops new tab first, so the patches start at 1.10.2 and the minors at
 1.11.0. Every release builds the Chrome and Edge packages from 1.13.6 on, and
-the Firefox one, linted, from 1.13.10 on. **Edge is listed before 2.0.0**
+the Firefox one, linted, from 1.13.10 on. **Edge is listed before "Later"**
 (owner, 2026-11-06): its first upload is 1.13.6's Edge package, because Edge
 Add-ons certification takes up to seven business days ("None of the upcoming
 features are that critical and we can have 2.0.0 launched on all"). **On hold
 since 2026-11-30** (owner: "Edge is on hold, we can't figure out how to submit
 and it's not large enough of an audience to worry about"): nothing was
-uploaded, and Edge is no part of 2.0.0. Every release also updates `CHROMEWEBSTORE.md`,
+uploaded, and Edge is no part of "Later". Every release also updates `CHROMEWEBSTORE.md`,
 `docs/CWS-LISTING.md` where a store text changes, `MANUAL_SMOKE_TEST.md` §8,
 and the website's `extension-roadmap.ts`.
 
@@ -101,7 +106,7 @@ Each of its eight "build next" items has a place: AI explanations and fixes,
 and WordPress and Elementor fixes, in 1.18.0; GEO and AI-crawler checks, and
 competitor page comparisons, in 1.16.0; Search Console in 1.17.0; client-ready
 PDF reports and page history in 1.20.0; AI citation and entity analysis after
-2.0.0. The order and six calls with it were approved the same day (owner: "Yes,
+"Later". The order and six calls with it were approved the same day (owner: "Yes,
 all six"). The old 1.14.0 split in two: the welcome page on updates is 1.15.0,
 and the title check, which needs the website's title writer, joins 1.18.0;
 1.15.0 to 1.18.0 became 1.17.0 and 1.19.0 to 1.21.0. Which recommendation was
@@ -149,7 +154,7 @@ stories, forums, `udm=web`, signed-out AI Overview, a non-English Google,
 mobile) and real Search Console pages; an e2e Copy check without a clipboard
 grant. The coverage report (#74) is in 1.13.8 (owner, 2026-11-06; 1.13.7 until the audit's fixes took that number).
 
-### Review of 2026-11-30: Edge on hold, the rank reading against Google's rules, the work left to 2.0.0, and where the AI search features go
+### Review of 2026-11-30: Edge on hold, the rank reading against Google's rules, the work left to "Later", and where the AI search features go
 
 Owner, 2026-11-30, asking for a review of the codebase and of this roadmap:
 "AI Visibility, AEO/GEO has a place in this extension after we get it to 2.0.0
@@ -163,8 +168,8 @@ Everything marked *proposed* below is the review's and waits for the owner.
 
 **Ruled: Edge is on hold** (owner, above). Nothing is submitted to Microsoft
 Edge Add-ons, `scripts/edge-publish.mjs` is not written, and Edge is no part of
-2.0.0. This replaces "Edge is listed before 2.0.0" (2026-11-06) and Edge's half
-of the 2.0.0 launch line (2026-10-31). The Edge package still builds and is
+"Later". This replaces the 2026-11-06 plan to list Edge before it and Edge's half
+of its launch line (2026-10-31). The Edge package still builds and is
 still checked (`check:zip`, `tests/unit/build-targets.test.js`): that costs
 nothing, and it is what keeps one browser's name out of the strings every
 package shares (the review's call; say so if the build should go too).
@@ -178,7 +183,7 @@ pages for the layouts not yet covered (the Tooling item above; local pack and
 mobile are the two with no saved page) are what a correct position on those
 layouts rests on.
 
-**How much work is left to 2.0.0** (owner, 2026-11-30: "What I am asking for
+**How much work is left to "Later"** (owner, 2026-11-30: "What I am asking for
 is how much work we have to get to 2.0.0"). Every open line below was read
 against the extension at `cec6f1c` and the website at `b5c5e8b1`. Small is
 about 150 shipped lines or fewer, medium 150 to 600, large more than 600 (the
@@ -194,7 +199,7 @@ vault page.
 | The popup, complete | 11 / 4 / 1 | Medium: a field Core Web Vitals route, which this page never listed | That one item. The analyzer already computes the social tags, keyword density, n-grams and page weight; nothing shows them |
 | History and reports | 1 / 3 / 0 | Medium: paging, delete, an exact-address summary and a page for each capture | Only the links to the site |
 | Citations, complete | 7 / 3 / 0 | Large: a campaign runs inside its request, with no queue, cleanup, plan gate, delete, "unverified" status, served directory list or proof upload. Medium: a failed scan is saved as "No listing found" and a rerun duplicates rows | Undo, the directory list, proof |
-| 2.0.0 | 4 / 2 / 0 | Large: Link Building's scoring and journalist discovery start only from command-line scripts, for the admin account. Medium: one key per device | The Link Building queue, Connect's revoke |
+| "Later" | 4 / 2 / 0 | Large: Link Building's scoring and journalist discovery start only from command-line scripts, for the admin account. Medium: one key per device | The Link Building queue, Connect's revoke |
 | **All eight** | **33 / 17 / 3** | **3 large, 5 medium** | 12 of the 53 extension items |
 
 - *The extension:* 53 items, about 12,000 shipped lines by the middle of each size, where the five weeks from 1.10.0 to 1.15.0 added 17,308 in 20 releases. Two thirds of that stretch again. 41 of the 53 wait on nothing
@@ -202,23 +207,23 @@ vault page.
 - *The owner:* three store submissions (the last two reviews took a day each), the listing with screenshots and video, the full check by hand, local pack and mobile pages saved from a real browser, the model key and its spend limit, and the AMO listing
 - *Corrected while counting:* the website lines of 1.13.0 and 1.13.3 are built and are checked off below; of "Website, now" above, Link Building's spend is already scoped to the caller and Connect already keeps `callbackUrl`
 
-A proposal made earlier the same day, to reach 2.0.0 sooner by moving five
+A proposal made earlier the same day, to reach "Later" sooner by moving five
 releases after it, is withdrawn (owner: "That's just moving the version
 number. That's not important at all").
 
-**Determination: the AI search features do not wait for 2.0.0** (owner,
+**Determination: the AI search features do not wait for "Later"** (owner,
 2026-11-30: "make a determination about where our AIO features belong on the
 roadmap"). It is the review's, and it stands on the owner's merge of this
-change. It replaces "after 2.0.0" (2026-11-17) for step 2 only.
+change. It replaces the 2026-11-17 place, after "Later", for step 2 only.
 
 | Step | What | Extension | Website | Where |
 |---|---|---|---|---|
 | 1 | The GEO page checks, with one line added on Google: whether a listed site is among the AI Overview's sources | 4 small and 3 medium, and 1 small | Nothing | The next feature release, where GEO already was |
 | 2 | The AI Overview reading: that fact saved to the account on a click, after its own yes | Medium: the rank reading's parts | Medium: a route and a table beside `extension_readings` | The release after GEO, ahead of "your site" |
-| 3 | AI visibility across ChatGPT, Perplexity and Gemini | Small: showing the account's figures | Large, and nothing exists: no table, route, schedule, page or chosen data source | After 2.0.0, when the website has it. It is a website product the extension shows, not one it collects for |
+| 3 | AI visibility across ChatGPT, Perplexity and Gemini | Small: showing the account's figures | Large, and nothing exists: no table, route, schedule, page or chosen data source | After "Later", when the website has it. It is a website product the extension shows, not one it collects for |
 | 4 | Any AI score, and any claim about what gets a page cited | | | After the study's analysis (from 2027-03-15), as ruled 2026-11-17 |
 
-- *Why ahead:* 2.0.0 is two thirds of the last five weeks again in the extension and three website subsystems besides, and what it waits on is citations, Link Building and the AI-written fixes. Steps 1 and 2 need nothing, then one medium route. Holding them behind that would put last the feature the professional review named a core differentiator and the owner asked to have built in (2026-11-17)
+- *Why ahead:* "Later" is two thirds of the last five weeks again in the extension and three website subsystems besides, and what it waits on is citations, Link Building and the AI-written fixes. Steps 1 and 2 need nothing, then one medium route. Holding them behind that would put last the feature the professional review named a core differentiator and the owner asked to have built in (2026-11-17)
 - *Why these two:* the extension already reads the AI Overview and its sources in a person's own browser (1.13.2, 1.13.3), as that person was shown it; a checker that fetches the page can get it unloaded (6 of 31 page ones in one DataForSEO run, vault `Pipeline_Execution_Trace`, 2026-09-30)
 - *Step 2's gate:* the study pilot's check of the export's sources against the screen (the open owner line of 1.13.3) passes first, since a wrong "not cited" saved to an account is worse than none
 - *Step 2's limits:* never the AI Overview's text (Google's terms, effective 2026-07-30, bar using AI-generated content from its services to develop machine-learning models), never another source's address, and only a page a person opened
@@ -569,7 +574,8 @@ and fixes for WordPress and Elementor, on the website's title writer
 - [ ] Page weight; mixed-content items; full header list; robots.txt on a click (optional all-sites access)
 - [ ] Field Core Web Vitals on a click, through the site (disclosed)
 - [ ] Rendering lists what JavaScript added or removed
-- [ ] "Open in side panel"; the full analysis in the page-checks panel; more tool links
+- [x] "Open side panel" in the popup (1.24.0)
+- [ ] The full analysis in the side panel; more tool links
 - Issues by severity, jump to section, Copy issues and the grade line moved to 1.14.0 (2026-11-17)
 
 ### 1.20.0: history and reports (was 1.17.0)
@@ -585,25 +591,70 @@ and fixes for WordPress and Elementor, on the website's title writer
 - [ ] NAP check log; create a business from the extension; Check NAP shortcut; directory icons; copy pass
 - [ ] Website: queued campaigns with step status and cleanup, plan gate, scanned discovered directories, delete route
 
-### 2.0.0: complete
+### Later: complete (no number; planned as 2.0.0 until 2026-12-26)
 - [ ] Link Building for every account: scoring and journalist discovery queued for the caller within a plan budget; pitches editable; chips with counts; the extension never sends email
 - [ ] Connect finished: one key per device, revocable from either side
 - [ ] The full check: every feature signed out and in, Night and Day, fresh profile, saved real pages; `MANUAL_SMOKE_TEST.md` rewritten
 - [ ] Store listing, screenshots, tiles and video; every data-use answer; the website's extension pages true
 - [ ] `lib/` under `src/lib/`
 - [ ] **Firefox launch** (owner, 2026-10-31, with Edge until 2026-11-30): Firefox wiring (`sidebar_action` with one sidebar page that follows the active tab, the consent prompts); `web-ext sign` for AMO; the first AMO listing; the full check on Chrome and Firefox; the API key in `storage.local`. **Edge is on hold** (owner, 2026-11-30): `scripts/edge-publish.mjs` (upload only, Edge Add-ons API v1.1 with a Client ID and API key; the owner presses Publish) is not written and no Edge listing is made.
-- [ ] Firefox gate, a `web-ext run` smoke test on every surface before 2.0.0's upload (it was to be held at submission D, when the package had no sidebar to test): if the sidebar or consent gating can't pass, Firefox follows 2.0.0 instead of holding it, and no copy mentions Firefox until it is live
+- [ ] Firefox gate, a `web-ext run` smoke test on every surface before this release's upload (it was to be held at submission D, when the package had no sidebar to test): if the sidebar or consent gating can't pass, Firefox follows this release instead of holding it, and no copy mentions Firefox until it is live
 
-**Not in 2.0.0:** Microsoft Edge (on hold, owner 2026-11-30); the extension's own interface in other languages; the crowdsourced rank-checker extension; writing content on the
+**Not in "Later":** Microsoft Edge (on hold, owner 2026-11-30); the extension's own interface in other languages; the crowdsourced rank-checker extension; writing content on the
 website (the extension's part is "Add to my keywords" and the content gaps);
 AI citation and entity analysis beyond 1.16.0's structured-data checks
 (whether a page or brand is cited in AI answers, the review's eighth item),
-after 2.0.0 and built on the AI Overview study's results (owner, 2026-11-17).
+after "Later" and built on the AI Overview study's results (owner, 2026-11-17).
 One part moved ahead on 2026-11-30: whether a listed site is among the AI
 Overview's sources on a results page a person opened, shown with GEO and saved
 by the AI Overview reading. AI visibility across ChatGPT, Perplexity and
 Gemini, any score, and any claim about what gets a page cited stay after
-2.0.0.
+"Later".
+
+---
+
+## Changelog — v1.24.0 (2026-12-26)
+
+One side panel that follows the tab. Until now there were two, Citations &
+Link Building and Page checks, and each opened the other. The first of the
+sidebar redesign's releases.
+
+- **One panel, two lines at the top** (`src/sidepanel/frame.js`). "Working on"
+  is the site the person chose, or their only listed site when there is just
+  one. The list is the rank tracker's sites, the sites typed in Settings and
+  the websites of their businesses, except pages on a directory such as
+  Facebook. "Viewing" is the page in the tab. Visiting a page never changes
+  the site: on another of their sites the panel offers a switch, and Pin stops
+  the offers.
+- **PAGE** (`tab-page.js`): the page checks, the tools and one Scan button,
+  signed out too. Only Scan reads the page, and Scan again under a result.
+  The line beside it says whether the analysis goes to the account now, or
+  stays in this browser until an account is connected with sync on, and that
+  a scan within a minute of the page's last saved one is shown but not saved.
+  When Scan again does not work, the earlier result stays under the reason.
+- **LOCAL** (`tab-local.js`): citations and campaigns for the business
+  location of the site worked on. With several, nothing runs until one is
+  chosen, and the choice is kept for each site; the first business in the
+  list is never assumed. A business with no website of its own is used only
+  once the person clicks it under BUSINESSES, where its row says "No website",
+  or "No website of its own" for a page on a directory. On a directory page a
+  card says whether a citation is saved there.
+- **WORK** (`tab-work.js`): SAVED, AUDITS and, for an account with link
+  building records, LINKS.
+- **Save opportunity** (`save-opportunity.js`, `src/lib/opportunities.js`):
+  the page in the tab, with one or more of seven kinds and a note, kept in
+  this browser only, up to 1,000. One entry per page and site; CSV export. A
+  saved link-building target can be sent to Link Building on a click.
+- **"Open side panel"** in the popup's footer, on every kind of page.
+- **Removed:** `src/panel/`, the second panel. Where each of its actions went
+  is in `MANUAL_SMOKE_TEST.md` section 8.
+- **Your data**: a row for saved opportunities.
+- **Tests**: `side-panel-frame`, `panel-view`, `page-kind`, `working-on`,
+  `opportunities`, `sender-kind` and `citations-tab`;
+  `tests/e2e/side-panel.spec.mjs` (new), and `panels.spec.mjs`, which now
+  opens the real panel from the popup.
+- No manifest permission, host or content script changes, so the install
+  warnings are the same.
 
 ---
 
@@ -897,7 +948,7 @@ offered, "a report the user sends", not errors sent automatically).
 
 The same day the five open issues were evaluated and closed at the owner's
 request ("I want these evaluated and closed"): #67 and #69 to #71 are not
-built and stay on the road to 2.0.0, which is where they are tracked; #75's
+built and stay on the road ahead, which is where they are tracked; #75's
 remaining settings were turned on, the repository being public (a rule on
 `main`: a pull request, the `Unit tests` check, squash only; secret scanning
 with push protection; CodeQL; Dependabot security updates).
@@ -1173,7 +1224,7 @@ Firefox's package and one panel opener, the three items above. Nothing a
 Chrome or Edge user sees changes: each packaged manifest differs from
 1.13.9's only in `version` and `version_name`, and the install warnings are
 the same (measured below). Nothing goes to addons.mozilla.org (AMO): Firefox
-launches at 2.0.0, behind its gate.
+launches with "Later" (planned as 2.0.0 until 2026-12-26), behind its gate.
 
 - **The Firefox package** (`npm run zip -- --target firefox`,
   `scripts/targets/firefox.mjs`; Mozilla's pages and Firefox's own source
@@ -1257,7 +1308,7 @@ launches at 2.0.0, behind its gate.
   `tabs.query()` or 1 s still opened, after 6 s it was refused ("may only be
   called in response to a user gesture"), so 1.13.9's panels opened in
   Chrome; Firefox's `sidebarAction.open()` loses the click at the first
-  await (MDN, "User actions"), which is what 2.0.0's sidebar needs.
+  await (MDN, "User actions"), which is what Firefox's sidebar needs.
   `tests/e2e/panels.spec.mjs` (CI's offline e2e) clicks each button and
   reads the side panel document Chromium then has open
   (`runtime.getContexts`, which reports a side panel's `tabId` as -1).
@@ -1270,9 +1321,9 @@ launches at 2.0.0, behind its gate.
   extensions, and themes"; Edge's two, the first and the third. Store text:
   none to change.
 - **Not in 1.13.10:** Firefox's sidebar (`sidebar_action`) and consent
-  prompts, and the Firefox gate's `web-ext run` smoke test, all 2.0.0's. The
+  prompts, and the Firefox gate's `web-ext run` smoke test, all of "Later". The
   gate wasn't run: the package has no sidebar yet, so its sidebar surface
-  can't pass before 2.0.0's wiring. Release doesn't attach the Firefox zip,
+  can't pass before that wiring. Release doesn't attach the Firefox zip,
   since its notes are public and no copy names Firefox until it is live.
 
 ## Changelog — v1.13.9 (2026-11-16)
@@ -3521,7 +3572,7 @@ Open design questions are tracked in `preview/DESIGN-GAPS.md`.
 ## Competitive position (researched Aug 2026)
 
 *2026-11-17: the professional review against Detailed, and where each of its
-recommendations sits, is under "The road to 2.0.0" above and in the vault
+recommendations sits, is under "The road ahead" above and in the vault
 design page; the August figures below are not current.*
 
 Compared against the four most-installed on-page extensions (verified against
@@ -3670,7 +3721,7 @@ the site's `GET /api/extension/progress` existed.
 ## Feature candidates, still open
 
 Each has an issue. None is started in the code at `292686a`. Each now has a
-place on "The road to 2.0.0" above: #68 in 1.13.0, #67 in 1.17.0, #69–#71 in
+place on "The road ahead" above: #68 in 1.13.0, #67 in 1.17.0, #69–#71 in
 1.21.0 (1.15.0 and 1.18.0 until 2026-11-17). On 2026-12-01 the owner had
 #67 and #69–#71 evaluated and closed, unbuilt ("I want these evaluated and
 closed"): the road above tracks them, and each closed issue keeps its

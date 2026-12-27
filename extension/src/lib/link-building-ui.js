@@ -1,6 +1,7 @@
 // SEO Bandwagon — Link Building UI helpers
 //
-// Pure logic shared by the side panel's LINKS mode (src/sidepanel/sidepanel.js)
+// Pure logic shared by the side panel's link building view (src/sidepanel/sidepanel.js), its
+// saved opportunities (src/sidepanel/tab-work.js)
 // and the popup's "Add as outlet" button (src/popup/popup.js): the sbwFetch
 // error-code -> user-facing message mapping for SBW.lb.* calls (which,
 // unlike SBW.ct.*, do NOT throw — every caller branches on `.ok`/`.code`),

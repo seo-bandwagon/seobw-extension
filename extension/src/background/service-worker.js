@@ -6,7 +6,7 @@
 // lists the same files before this one, read from these calls by
 // scripts/targets/firefox.mjs, so they are loaded already.
 
-if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js', '../lib/private-search.js', '../lib/bing-access.js', '../lib/bing-files.js', '../lib/bing-files-service.js', '../lib/row-track-service.js');
+if (typeof importScripts === 'function') importScripts('../lib/browser.js', '../lib/problem-report.js', '../../lib/dom-extraction.js', '../lib/sync-state.js', '../lib/consent.js', '../lib/api.js', '../lib/directory-matcher.js', '../lib/link-check.js', '../lib/link-check-runs.js', '../lib/perms.js', '../lib/redirect-chain.js', '../lib/hreflang.js', '../lib/html-diff.js', '../lib/ua-switch.js', '../lib/tool-links.js', '../lib/text-count.js', '../lib/shortcut.js', '../lib/site-links.js', '../lib/site-connect.js', '../lib/analyze-link.js', '../lib/fullpage-plan.js', '../lib/fullpage-capture.js', '../lib/proof-store.js', '../lib/fullpage-runs.js', '../lib/serp-collect.js', '../lib/analysis-errors.js', '../lib/capture-strip.js', '../lib/serp-analyze.js', '../lib/serp-figures.js', '../lib/serp-figures-service.js', '../lib/serp-keywords.js', '../lib/serp-keywords-service.js', '../lib/aio-study.js', '../lib/aio-study-service.js', '../lib/serp-settings.js', '../lib/robots-ai.js', '../lib/serp-page-check.js', '../lib/gsc-tabs.js', '../lib/first-run.js', '../lib/serp-reading.js', '../lib/serp-page.js', '../lib/serp-page-service.js', '../lib/private-search.js', '../lib/bing-access.js', '../lib/bing-files.js', '../lib/bing-files-service.js', '../lib/row-track-service.js', '../lib/sender-kind.js');
 
 // 1.13.7: the account key and the API address (chrome.storage.sync) are for
 // the extension's own pages and this worker only. By default every content
@@ -122,7 +122,7 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ['page', 'selection']
     });
     // 1.13.8: built from the one list (SBWToolLinks.TOOLS), the same as the
-    // popup's TOOLS row and the page-checks panel.
+    // popup's TOOLS row and the side panel's PAGE tab.
     SBWToolLinks.TOOLS.forEach((tool) => {
       createMenuItem({
         id: SBWToolLinks.menuId(tool),
@@ -442,12 +442,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
-  if (request.action === 'checkDirectory') {
-    const match = matchDirectory(request.url);
-    sendResponse({ match });
-    return true;
-  }
-
   if (request.action === 'extractNap') {
     chrome.scripting.executeScript({
       target: { tabId: request.tabId },
@@ -522,8 +516,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   // The cached /v1/me answer (sbwUser) is reused for its TTL, with or
   // without the field; past it, /v1/me is asked again (with the key alone,
   // never the search) and the fresh answer stored, which the open results
-  // pages follow. No key or collection off: nothing is asked.
-  if (request.action === 'accountSites' && sender.tab) {
+  // pages follow. No key or collection off: nothing is asked. The overlay
+  // asks, and so may this extension's own pages (src/lib/sender-kind.js).
+  if (request.action === 'accountSites' && SBWSenderKind.isContentOrOwnPage(sender, chrome.runtime)) {
     refreshAccountSites().then(sendResponse, () => sendResponse({ ok: false, sites: null }));
     return true;
   }

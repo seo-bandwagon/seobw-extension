@@ -5,7 +5,7 @@
 // an SVG, a sitemap) and `{ error: 'analysis-failed' }` when the analysis
 // throws. Until 1.7.9 the first was scored as a page (a PDF got 25 and
 // "Missing title") and the second never answered, so the popup sat on
-// "Analyzing page…". The popup and the page-checks panel word both here.
+// "Analyzing page…". The popup and the side panel word both here.
 //
 // Dual-export pattern (see src/lib/sync-state.js).
 

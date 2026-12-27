@@ -57,7 +57,7 @@ describe('scrub: what may go into a public report', () => {
 
   it('keeps the extension\'s own file and line, without the extension\'s address', () => {
     expect(P.scrub('at paint (chrome-extension://abcdefghijklmnopabcdefghijklmnop/src/popup/popup.js:12:3)')).toBe('at paint (src/popup/popup.js:12:3)');
-    expect(P.scrub('at moz-extension://1b2c3d4e-0000-4000-8000-123456789abc/src/panel/panel.js:4:9')).toBe('at src/panel/panel.js:4:9');
+    expect(P.scrub('at moz-extension://1b2c3d4e-0000-4000-8000-123456789abc/src/sidepanel/frame.js:4:9')).toBe('at src/sidepanel/frame.js:4:9');
   });
 
   it('leaves an ordinary message as it is', () => {
@@ -101,8 +101,8 @@ describe('entry: one recorded error', () => {
   });
 
   it('reads an error event that carries no Error: its message and place', () => {
-    const e = P.entry('panel', { message: 'Uncaught ReferenceError: y is not defined', filename: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/src/panel/panel.js', lineno: 4, colno: 9 }, NOW);
-    expect(e.text).toBe('Uncaught ReferenceError: y is not defined\n    at src/panel/panel.js:4:9');
+    const e = P.entry('panel', { message: 'Uncaught ReferenceError: y is not defined', filename: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/src/sidepanel/frame.js', lineno: 4, colno: 9 }, NOW);
+    expect(e.text).toBe('Uncaught ReferenceError: y is not defined\n    at src/sidepanel/frame.js:4:9');
   });
 
   it('scrubs the message', () => {

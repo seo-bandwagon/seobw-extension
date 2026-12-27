@@ -806,7 +806,7 @@ describe('1.10.3 — the account on this device', () => {
       sbwKeyStatus: 'valid', sbwUser: { data: { email: 'old@example.com' }, at: 1 }, cfSelectedBusiness: 'b1',
       dataCollection: true, bwThemeMode: 'night', capture_100: { url: 'https://example.com/a' }
     };
-    const session = { sbwProgress: { at: 1, result: {} }, 'dh:url:https://example.com/a': { at: 1, value: {} }, serpAnalyzeTabs: { a: 1 } };
+    const session = { sbwProgress: { at: 1, result: {} }, sbwHasLinks: { has: true, at: 1 }, 'dh:url:https://example.com/a': { at: 1, value: {} }, serpAnalyzeTabs: { a: 1 } };
     globalThis.chrome = mockChrome({ apiKey: 'sbw_x', localStore: store });
     globalThis.chrome.storage.session = {
       get: vi.fn(async () => Object.assign({}, session)),
