@@ -72,8 +72,9 @@ before storage answers.
 
 The **side panel** (`src/sidepanel/`) is one panel that follows the tab in
 front. The popup's "Open side panel" opens it. Its top names two things apart:
-**Working on**, a site you chose, which only a click changes, and **Viewing**,
-the page in the tab. Below are three tabs (`frame.js` owns the header, the tab
+**Working on**, the site you chose, or your only listed site when there is just
+one, and **Viewing**, the page in the tab. Visiting a page never changes the
+site you work on. Below are three tabs (`frame.js` owns the header, the tab
 bar and the tab it follows; each tab is a module):
 
 - **PAGE** (`tab-page.js`): the page's checks and the tools row. It works

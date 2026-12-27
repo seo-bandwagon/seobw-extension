@@ -620,10 +620,11 @@ Link Building and Page checks, and each opened the other. The first of the
 sidebar redesign's releases.
 
 - **One panel, two lines at the top** (`src/sidepanel/frame.js`). "Working on"
-  is a site the person chose, from the rank tracker's sites, the sites typed
-  in Settings and the websites of their businesses; "Viewing" is the page in
-  the tab. Only a click changes the site: on another of their sites the panel
-  offers a switch, and Pin stops the offers.
+  is the site the person chose, or their only listed site when there is just
+  one. The list is the rank tracker's sites, the sites typed in Settings and
+  the websites of their businesses. "Viewing" is the page in the tab. Visiting
+  a page never changes the site: on another of their sites the panel offers a
+  switch, and Pin stops the offers.
 - **PAGE** (`tab-page.js`): the page checks, the tools and one Scan button,
   signed out too. Only Scan reads the page. The line under it says whether
   the analysis stays in this browser or goes to the account.
