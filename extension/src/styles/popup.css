@@ -2096,7 +2096,13 @@ button.sp-row .sp-row-t, button.sp-row .sp-row-s { display: block; }
 .se-list li:last-child { border-bottom: none; }
 .se-site { font-weight: 700; color: var(--ink); }
 .se-at { display: block; }
-.se-at b { color: var(--accent-text); }
+.se-at b, .se-pos { color: var(--accent-text); }
+.se-pos { white-space: nowrap; }
+.se-tracker { margin-bottom: 14px; }
+.se-tracker .se-site { font-size: 12px; overflow-wrap: anywhere; }
+.se-kind { margin-top: 10px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.pg .se-changes a, .se-act a { color: var(--accent-text); }
+.pg .se-changes a:focus-visible, .se-act a:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
 
 /* WORK (src/sidepanel/tab-work.js) */
 .wk-site { padding: 12px 14px 4px; font-size: 13px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }

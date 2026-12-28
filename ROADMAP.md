@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.24.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.25.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -610,6 +610,39 @@ Overview's sources on a results page a person opened, shown with GEO and saved
 by the AI Overview reading. AI visibility across ChatGPT, Perplexity and
 Gemini, any score, and any claim about what gets a page cited stay after
 "Later".
+
+---
+
+## Changelog — v1.25.0 (2026-12-28)
+
+Search in the side panel: a fourth tab, SEARCH, between PAGE and LOCAL. The
+second of the sidebar redesign's releases.
+
+- **On a Google results page** (`src/sidepanel/tab-search.js`,
+  `SBWPanelView.searchSummary`): where each of the person's sites is among the
+  web results, with the page's address, and whether there was an AI Overview
+  and how many sources it had. It is what the overlay on that page read
+  (`serpStatus`), worded as a reading, with Read again; nothing is asked of
+  Google. Show table opens the overlay's table (`serpShowTable`). When the
+  site under "Working on" was not among the sites checked, a line says so and
+  links to Your sites in Settings.
+- **On any other page**: the drops and gains of the rank trackers on the site
+  under "Working on", and on no other, each a link to seobandwagon.com. They
+  come from the answer the new tab reads (`accountProgress()`, at most one
+  request in ten minutes), asked for only while SEARCH shows. That answer
+  holds the account's five biggest changes over every site, so a line says how
+  many more keywords rose. No site chosen, no tracker, sync off, a rejected
+  or old key, no answer and signed out each say why and what to do next.
+- **Kept and sent**: nothing new. No page address goes with the request, and
+  Your data needs no new row.
+- **Tagged links**: `progressLink()` and `dropView()` take the surface, so
+  the panel's links carry `utm_campaign=side_panel`; the new tab's are
+  unchanged.
+- **Tests**: `panel-view`, `side-panel-frame`, `serp-page-overlay` and
+  `sbw-data`; `tests/e2e/side-panel.spec.mjs` covers SEARCH on a saved Google
+  page and away from Google with the account stubbed.
+- The manifest differs in its version only, so the install warnings are the
+  same.
 
 ---
 

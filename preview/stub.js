@@ -879,12 +879,13 @@ function installSbwStubs() {
   const delay = (v, ms = 120) => new Promise(r => setTimeout(() => r(v), ms));
   // Never let the real network-hitting bits fire in a preview.
   SBW.verifyKey = () => delay({ ok: true, status: 200, data: FX.user, code: 'ok' });
-  // The new tab's account cards (GET /api/extension/progress). `newtab-audits`
-  // answers a summary with drops on two trackers (1.10.0); `newtab-reconnect`
+  // The new tab's account cards, and the side panel's SEARCH away from Google
+  // (GET /api/extension/progress). `newtab-audits` and `search-ranks`
+  // answer a summary with drops on two trackers (1.10.0); `newtab-reconnect`
   // a key from before the scope (403); anything else a site without the route
   // yet (404), so only local cards show.
   SBW.progress = () => delay(
-    PREVIEW_STATE === 'newtab-audits'
+    PREVIEW_STATE === 'newtab-audits' || PREVIEW_STATE === 'search-ranks'
       ? { ok: true, status: 200, code: 'ok', data: {
           generatedAt: '2026-10-18T16:00:00.000Z', windowDays: 7,
           rankTracking: {

@@ -93,7 +93,8 @@
     document.getElementById('g4p').innerHTML = [
       ['not-scanned', 'Your site, not scanned yet'],
       ['domain-history', 'Your site, with a saved analysis'],
-      ['serp-page', 'A Google results page']
+      ['serp-page', 'SEARCH on a Google results page'],
+      ['search-ranks', "SEARCH away from Google: the site's rank changes"]
     ].map(([state, label]) => `
       <div class="cell">
         <div class="cap"><b>${state}</b><span>${label}</span></div>

@@ -80,6 +80,8 @@
     const SP_TARGET = new URLSearchParams(location.search).get('section');
     const SP_CLICKS = [];
     if (PREVIEW_STATE.startsWith('lb-') || PREVIEW_STATE.startsWith('work-')) SP_CLICKS.push('#spTab-work');
+    // SEARCH away from Google; `serp-page` opens on it by itself.
+    if (PREVIEW_STATE === 'search-ranks') SP_CLICKS.push('#spTab-search');
     if (PREVIEW_STATE.startsWith('lb-')) SP_CLICKS.push('#wkTab-links', `#lkSec-${SP_TARGET || 'outlets'}`);
     else if (SP_TARGET) SP_CLICKS.push(`#spSec-${SP_TARGET}`);
     // Pitches default to the draft filter — click into approved for that state.

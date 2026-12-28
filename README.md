@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.24.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.25.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -13,7 +13,7 @@ Instant on-page SEO analysis, local-SEO citation checks, and link-building revie
 - **Rendering** — compares the page's raw (unrendered) HTML against what your browser actually rendered, and a "View as" switcher for testing server-side rendering and cloaking under a different user-agent.
 - **Structured Data** — extracts JSON-LD, Microdata, and RDFa, validates required/recommended properties per type, and shows which Google rich results an item is eligible for.
 - **Citations** — detects 40 curated local-SEO directories on the current page, extracts the page's NAP (JSON-LD → microdata → heuristic) and scores it against your business record, captures a proof screenshot (the full page by default, or just the visible area), and files the citation to your account in one click.
-- **Side panel** (1.24.0) — one panel that follows the tab: the page's checks (PAGE), the citations of the site you work on (LOCAL), and your saved opportunities, audits and link building (WORK).
+- **Side panel** (1.24.0) — one panel that follows the tab: the page's checks (PAGE), your positions on a Google results page and your site's rank changes elsewhere (SEARCH, 1.25.0), the citations of the site you work on (LOCAL), and your saved opportunities, audits and link building (WORK).
 - **Save opportunity** (1.24.0) — keeps the page you are on, with its kinds and a note, in this browser; exports as CSV.
 - **Link Building** — in the side panel under WORK, for an account with link building records: your outlets (qualified prospects), pitches (draft/approved), and results (placements, funnel, spend), plus "Add current tab as outlet."
 - **SERP overlay** — on Google's own results pages, keyword data for the search (monthly searches, difficulty, CPC, competition and trend, with volumes for its related searches and People also ask, and "Add to my keywords" for the rank tracker), a stats bar under each organic result, one-click results/PAA export, **Save results** (from 1.16.0, in place of 1.15.0's one-site rank reading: the whole results page you opened, or the pages you added, saved to your free account on a click), and a location simulator for seeing what searchers in another metro are shown.
@@ -74,7 +74,7 @@ The **side panel** (`src/sidepanel/`) is one panel that follows the tab in
 front. The popup's "Open side panel" opens it. Its top names two things apart:
 **Working on**, the site you chose, or your only listed site when there is just
 one, and **Viewing**, the page in the tab. Visiting a page never changes the
-site you work on. Below are three tabs (`frame.js` owns the header, the tab
+site you work on. Below are four tabs (`frame.js` owns the header, the tab
 bar and the tab it follows; each tab is a module):
 
 - **PAGE** (`tab-page.js`): the page's checks and the tools row. It works
@@ -85,6 +85,14 @@ bar and the tab it follows; each tab is a module):
   read a tab after you've clicked the toolbar icon there; for other tabs it
   offers "Allow access to analyze other tabs", Chrome's prompt for the optional
   access to all sites.
+- **SEARCH** (`tab-search.js`, 1.25.0): on a Google results page, where your
+  sites are among the web results and whether there was an AI Overview, as the
+  page showed them when the panel read it; **Read again** and **Show table**.
+  The panel asks the results already on the page and never Google. On any
+  other page, with an account connected and sync on, the drops and gains of the
+  rank trackers on the site you work on, each a link to seobandwagon.com. They
+  come from the same answer as the new tab's Rank changes, asked for only while
+  SEARCH shows.
 - **LOCAL** (`tab-local.js`): the citations and campaigns of the business
   location that belongs to the site you work on. With several locations it
   asks which one first, and remembers it. A business with no website of its
@@ -745,8 +753,8 @@ extension/               # the only folder that ships (load unpacked from here; 
                              # for", CSV export, and the footer's About & credits panel)
                              # + tools.js (TOOLS row under the header) + review.js (the review-prompt strip)
     sidepanel/              # The one side panel: frame.js (header, tab bar, the tab it follows),
-                             # tab-page.js (PAGE), tab-local.js (LOCAL), tab-work.js (WORK),
-                             # save-opportunity.js, and sidepanel.js (the citations and link building views)
+                             # tab-page.js (PAGE), tab-search.js (SEARCH), tab-local.js (LOCAL),
+                             # tab-work.js (WORK), save-opportunity.js, and sidepanel.js (the citations and link building views)
     styles/                 # popup.css (shared across popup/side panel/history/options)
     icons/
 tests/ preview/ docs/ scripts/   # not shipped
@@ -781,7 +789,7 @@ Three layers of automated test cover this extension, plus a manual dev harness:
 | E2E Collect pages | Playwright + real Chromium, offline; loads `extension/`, answers `www.google.com/search` from the saved pages in `tests/fixtures`, blocks every other request, and clicks the results overlay through Add page 1, Next, Add page 2 (twice), Add page 4 and Export collected CSV. No network, no secrets | `tests/e2e/serp-collect.spec.mjs` | Every PR + push |
 | E2E Analyze on Google | Playwright + real Chromium, offline; result pages from a local server, a results page in Google's markup linking to them: Analyze's checks read in the offscreen document, no tab opened, no cookie sent, robots.txt read once a site, a hidden result never fetched, Analyze top 10 filling the table. `SBW_SCREENSHOTS=<dir>` saves the row and the table | `tests/e2e/serp-analyze.spec.mjs` | Every PR + push |
 | E2E figures on Google | Playwright + real Chromium, offline; saved Google pages, and `POST /api/v1/serp/metrics` answered from `tests/fixtures/serp-metrics`: signed out sends nothing, the Options button accepts, the figures, plan and allowance show, a second look is answered from the session, then a 403, the allowance reached, the monthly pause and offline, a result hidden behind `/goto`, and the panel moved to the top. `SBW_SCREENSHOTS=<dir>` also saves the four looks | `tests/e2e/serp-figures.spec.mjs` | Every PR + push |
-| E2E Side panel | Playwright + real Chromium, offline; loads `extension/`, the account's answers stubbed: the popup's Open side panel opens the real panel for its tab; the header and tabs stay put at 320 and 360 px; Scan, its result across header changes, tabs and reloads, and where the analysis goes; LOCAL with two locations; Save opportunity to CSV; and that visiting pages stores, captures and injects nothing | `tests/e2e/panels.spec.mjs`, `tests/e2e/side-panel.spec.mjs` | Every PR + push |
+| E2E Side panel | Playwright + real Chromium, offline; loads `extension/`, the account's answers stubbed: the popup's Open side panel opens the real panel for its tab; the header and tabs stay put at 320 and 360 px; Scan, its result across header changes, tabs and reloads, and where the analysis goes; SEARCH on a saved Google page and away from Google; LOCAL with two locations; Save opportunity to CSV; and that visiting pages stores, captures and injects nothing | `tests/e2e/panels.spec.mjs`, `tests/e2e/side-panel.spec.mjs` | Every PR + push |
 | E2E Report a problem | Playwright + real Chromium, offline; loads `extension/`: a fresh profile has nothing recorded, an uncaught error in the popup, one in the worker and an uncaught promise in the worker are each recorded and scrubbed, Settings shows them without a reload and requests nothing, the click opens the bug form's address with exactly the lines shown (read back through `chrome.tabs`; github.com is never reached), unticked leaves the errors out, Forget empties the list, and About opens Settings at the section | `tests/e2e/report-problem.spec.mjs` | Every PR + push |
 
 CI workflows in `.github/workflows/`. The weekly canary auto-creates a GitHub issue on scheduled failure.

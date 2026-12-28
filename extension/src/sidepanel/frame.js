@@ -11,9 +11,10 @@
  *   leave()                 optional: called before another tab takes `body`.
  *   watches                 optional: 'businesses' (and whether the site is
  *                           settled), 'opportunities' (the saved list),
- *                           'key' (another account), 'sites' (the site list)
- *                           and 'loading' (the front tab's page has loaded),
- *                           what else it paints again for.
+ *                           'key' (another account), 'sites' (the site list),
+ *                           'settled' (siteSettled) and 'loading' (the front
+ *                           tab's page has loaded), what else it paints again
+ *                           for.
  *
  * Under every tab, Save opportunity and its form (save-opportunity.js). The
  * form is outside the tab's body, so nothing that repaints the body or the
@@ -150,6 +151,7 @@ function bodyKey() {
     opportunities: () => opportunities,
     key: () => keys,
     sites: siteList,
+    settled: () => ctx.siteSettled,
     loading: () => ctx.loading,
   };
   return JSON.stringify([

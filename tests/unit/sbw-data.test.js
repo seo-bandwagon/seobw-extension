@@ -701,9 +701,11 @@ describe('accountProgress', () => {
     expect(D.progressResult({ ok: true, data: { rankTracking: {} } }, 'o').state).toBe('unavailable');
   });
 
-  it('progressLink tags a dashboard path for the new tab, and refuses anything else', () => {
+  it('progressLink tags a dashboard path for the new tab or the surface named, and refuses anything else', () => {
     globalThis.SBWSiteLinks = { siteUrl: (origin, path, surface) => `${origin}${path}#${surface}` };
     expect(D.progressLink('https://seobandwagon.com', '/dashboard/rank-tracker/')).toBe('https://seobandwagon.com/dashboard/rank-tracker/#new_tab');
+    expect(D.progressLink('https://seobandwagon.com', '/dashboard/rank-tracker/', 'side_panel')).toBe('https://seobandwagon.com/dashboard/rank-tracker/#side_panel');
+    expect(D.dropView({ from: 1, to: 2, analyzePath: '/drop' }, 'https://seobandwagon.com', 'side_panel').analyzeUrl).toBe('https://seobandwagon.com/drop#side_panel');
     expect(D.progressLink('https://seobandwagon.com', 'https://evil.example/')).toBeNull();
     delete globalThis.SBWSiteLinks;
   });

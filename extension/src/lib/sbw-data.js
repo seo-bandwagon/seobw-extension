@@ -459,11 +459,11 @@ async function fetchProgress(SBW, now) {
   return result;
 }
 
-/** A dashboard path from the route, as a tagged link on the account's site. */
-export function progressLink(origin, path) {
+/** A dashboard path from the route, as a tagged link on the account's site. `surface`: SBWSiteLinks.SURFACES. */
+export function progressLink(origin, path, surface = 'new_tab') {
   const L = globalThis.SBWSiteLinks;
   if (!L || typeof path !== 'string' || !path.startsWith('/')) return null;
-  try { return L.siteUrl(origin, path, 'new_tab'); } catch { return null; }
+  try { return L.siteUrl(origin, path, surface); } catch { return null; }
 }
 
 /* ------------------------------ rank changes ------------------------------ */
@@ -511,7 +511,7 @@ export function fixTitle(issue) {
  * checked range; `nowUrl` only when Google swapped pages; `fix` is the
  * newest capture's first issue on that exact page, when there is one.
  */
-export function dropView(drop, origin) {
+export function dropView(drop, origin, surface) {
   const out = drop.to === null || drop.to === undefined;
   return {
     keyword: drop.keyword,
@@ -524,7 +524,7 @@ export function dropView(drop, origin) {
     nowUrl: drop.swapped ? webHref(drop.nowUrl) : null,
     tookSpot: drop.tookSpot || null,
     fix: drop.fix ? fixTitle(drop.fix) : null,
-    analyzeUrl: progressLink(origin, drop.analyzePath),
+    analyzeUrl: progressLink(origin, drop.analyzePath, surface),
   };
 }
 

@@ -11,18 +11,20 @@
 //
 // Dual-export pattern (see src/lib/sync-state.js): attaches to
 // `globalThis.SBWPanelView` when loaded as a classic <script> after
-// src/lib/page-kind.js and src/lib/opportunities.js, and exports via CommonJS
-// when loaded by Vitest.
+// src/lib/serp-settings.js, src/lib/page-kind.js and src/lib/opportunities.js,
+// and exports via CommonJS when loaded by Vitest.
 
 (function (factory) {
   var kinds = (typeof globalThis !== 'undefined' && globalThis.SBWPageKind) ||
     (typeof require === 'function' ? require('./page-kind.js') : null);
   var saved = (typeof globalThis !== 'undefined' && globalThis.SBWOpportunities) ||
     (typeof require === 'function' ? require('./opportunities.js') : null);
-  var api = factory(kinds, saved);
+  var settings = (typeof globalThis !== 'undefined' && globalThis.SBWSerpSettings) ||
+    (typeof require === 'function' ? require('./serp-settings.js') : null);
+  var api = factory(kinds, saved, settings);
   if (typeof globalThis !== 'undefined') globalThis.SBWPanelView = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-})(function (kinds, saved) {
+})(function (kinds, saved, settings) {
   'use strict';
 
   // Two lines of the header at 320px wide.
@@ -283,11 +285,12 @@
   /**
    * SEARCH on a Google results page. `status` is the overlay's 'serpStatus'
    * answer (src/overlay/serp-overlay.js), null when the page gave none.
-   * `sites`: the listed sites the overlay looked for, in the order to show.
+   * `sites`: the listed sites the overlay looked for, in the order to show;
+   * `working`: the site in the header, named when it is not one of them.
    * Its buttons (`data-act`): 'read', 'table', 'settings' and 'connect'.
    * [data-role="note"] is for what a click on the first two came to.
    */
-  function searchSummary(status, sites) {
+  function searchSummary(status, sites, working) {
     const act = (name, label) => `<button type="button" class="sp-ctx-btn" data-act="${name}">${label}</button>`;
     const actions = (...buttons) => `<p class="pg-line se-act">${buttons.join(' ')} <span data-role="note" role="status"></span></p>`;
     if (!status) {
@@ -296,15 +299,18 @@
         ${actions(act('read', 'Read again'))}
       </section>`;
     }
+    const unchecked = working && !sites.includes(working)
+      ? `<p class="pg-line">${esc(working)}, the site you are working on, was not among the sites checked on this page. ${act('settings', 'Add it to Your sites')}</p>`
+      : '';
     let where;
     if (!status.rows) {
       where = `<p class="pg-line">${status.headings
         ? "Couldn't read the results on this page. Google may have changed its layout."
         : 'No web results were read on this page.'}</p>`;
     } else if (!sites.length) {
-      where = `<p class="pg-line">None of your sites is listed yet. ${act('settings', 'Add your site')}</p>`;
+      where = unchecked || `<p class="pg-line">None of your sites is listed yet. ${act('settings', 'Add your site')}</p>`;
     } else {
-      where = `<ul class="se-list">${sites.map((site) => siteLine(site, status)).join('\n        ')}</ul>`;
+      where = `<ul class="se-list">${sites.map((site) => siteLine(site, status)).join('\n        ')}</ul>${unchecked}`;
     }
     let figures = '';
     if (status.study) figures = 'Figures are off in a study search.';
@@ -322,6 +328,97 @@
         <h2 class="pg-eyebrow">Your sites in the web results</h2>
         ${where}
       </section>`;
+  }
+
+  /** The trackers on `site`: its own domain or one under it, as a result is matched to a listed site. */
+  function rankTrackers(trackers, site) {
+    return (trackers || []).filter((t) => settings.isOwnSite(settings.siteOf(t.domain), site ? [site] : []));
+  }
+
+  /**
+   * SEARCH away from Google, for a tab module's ctx: 'ask' when the account's
+   * rank tracking is to be asked for, otherwise the state rankView() shows.
+   */
+  function rankState({ account, site, siteSettled }) {
+    if (!account) return 'loading';
+    if (account === 'no_key') return 'signed_out';
+    if (account === 'invalid') return 'rejected';
+    if (account === 'collection_off') return 'sync_off';
+    if (account === 'unknown') return 'unread';
+    if (!siteSettled) return 'sites';
+    return site ? 'ask' : 'no_site';
+  }
+
+  const LATER = 'Open SEARCH again later, or check your account in settings.';
+
+  // Every state but 'ok': its line, and the label of the button that opens
+  // Settings (`data-act="connect"`).
+  const RANK_STATES = {
+    signed_out: ['Rank changes come from your SEO Bandwagon account.', 'Connect free'],
+    rejected: ['Your API key was rejected. Reconnect in settings to see rank changes.', 'Reconnect'],
+    sync_off: ['Connected, but capture sync is off in settings. Turn it on to see rank changes.', 'Open settings'],
+    unread: ['Your account could not be read on this device. Close the panel and open it again.'],
+    unchecked: [`Your API key has not been checked yet. ${LATER}`, 'Connect'],
+    unavailable: [`Rank changes could not be loaded. ${LATER}`, 'Connect'],
+    reconnect: ['Reconnect to see rank changes: your key was made before rank changes existed.', 'Reconnect'],
+    loading: ['Loading rank changes…'],
+    sites: ['Loading your sites… Rank changes are for the site chosen at the top of this panel, under Working on.'],
+    no_site: ['Choose a site at the top of this panel, under Working on, to see its rank changes.']
+  };
+
+  const outLink = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+
+  function changeRow(c) {
+    const now = c.out ? 'out of the checked results now' : `${c.to} now`;
+    return `<li>${c.href ? outLink(c.href, c.keyword) : `<span>${esc(c.keyword)}</span>`}
+            <b class="se-pos" title="${esc(`Position ${c.from}${c.since ? ` on ${c.since}` : ''}, ${now}`)}">${esc(c.from)} → ${esc(c.out ? 'out' : c.to)}</b>
+            ${c.out ? '<span class="se-at">Out of the checked results now</span>' : ''}</li>`;
+  }
+
+  function trackerPart({ tracker: t, drops, gains, moreGains }, days) {
+    const list = (head, rows) => `<h4 class="se-kind">${head}</h4>
+          <ul class="se-list se-changes">${rows.map(changeRow).join('')}</ul>`;
+    const one = moreGains === 1;
+    return `<div class="se-tracker" data-tracker="${esc(t.id)}">
+          <h3 class="se-site">${esc(t.domain)}</h3>
+          <p class="pg-line">${esc(`${t.top10} of ${t.keywords} in the top 10 · ${t.top3} in the top 3 · ${t.market}${t.status === 'paused' ? ' · paused' : ''}`)}</p>
+          ${drops.length ? list('Drops', drops) : `<p class="pg-line">No keyword on ${esc(t.domain)} fell in the last ${esc(days)} days.</p>`}
+          ${gains.length ? list('Gains', gains) : ''}
+          ${moreGains > 0 ? `<p class="pg-line">${moreGains}${gains.length ? ' more' : ''} keyword${one ? '' : 's'} rose and ${one ? 'is' : 'are'} not listed here.</p>` : ''}
+        </div>`;
+  }
+
+  /**
+   * SEARCH away from Google: the working site's rank changes, or one line on
+   * why there are none and the next step. `view`:
+   *   state         'ok', or a key of RANK_STATES
+   *   days          the window the account compares over
+   *   trackers      the site's: [{ tracker, drops, gains, moreGains }]; a drop
+   *                 or gain is { keyword, from, to, out, since, href }, `href`
+   *                 null for no link; `moreGains` rose and are not in `gains`
+   *   trackerUrl    the rank tracker on the site, or null
+   *   reconnectUrl  where a key with the scope is made, or null
+   *   problem       'unavailable': the reason, when there is a better one
+   */
+  function rankView({ state, days, trackers, trackerUrl, reconnectUrl, problem }) {
+    let part;
+    if (state !== 'ok') {
+      const [text, label] = RANK_STATES[state];
+      const line = state === 'unavailable' && problem ? `${problem}. ${LATER}` : text;
+      const next = state === 'reconnect' && reconnectUrl ? outLink(reconnectUrl, 'Reconnect →')
+        : label ? `<button type="button" class="sp-ctx-btn" data-act="connect">${label}</button>` : '';
+      part = `<p class="pg-line" role="status">${esc(line)}</p>${next ? `
+        <p class="pg-line se-act">${next}</p>` : ''}`;
+    } else {
+      part = `${trackers.length ? trackers.map((t) => trackerPart(t, days)).join('\n        ')
+        : '<p class="pg-line">No rank tracker for this site yet.</p>'}
+        ${trackerUrl ? `<p class="pg-line se-act">${outLink(trackerUrl, trackers.length ? 'Open the rank tracker →' : 'Track keywords →')}</p>` : ''}`;
+    }
+    return `<section>
+        <h2 class="pg-eyebrow">Rank changes${state === 'ok' && trackers.length ? ` · last ${esc(days)} days` : ''}</h2>
+        ${part}
+      </section>
+      <section><p class="pg-line">Open a Google results page to see your positions here.</p></section>`;
   }
 
   const MOVED = 'You have moved to another page. This saves the page above.';
@@ -535,6 +632,7 @@
   return {
     header, viewingText, viewingParts, scanLine, settled, tabFor, tabAfterKey,
     paintTablist, bindTablist, localState, citationOn, directoryCard, searchSummary,
+    rankTrackers, rankState, rankView,
     scannedLine, accountMark, locationText, isCurrent,
     saveForm, noteCount, MOVED, NO_KIND, viewSwitch, savedList, newestFirst, auditList, hasLinks,
     isConnected, pageName

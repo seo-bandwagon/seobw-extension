@@ -30,6 +30,22 @@ const BUSINESSES = [
   { id: 'loc-dallas', name: 'Northside Dallas', city: 'Dallas', state: 'TX', address_line1: '7 Elm St', website: 'https://www.northside.example/dallas' },
   { id: 'bolt', name: 'Bolt Roofing', city: 'Waco', state: 'TX', address_line1: '3 Oak St', website: 'https://bolt.example' }
 ];
+// The account's rank tracking: a tracker on each site, one of them on www.
+const PROGRESS = {
+  generatedAt: '2026-12-28T12:00:00Z', windowDays: 7, clientAudits: [], tasks: [],
+  rankTracking: {
+    trackers: [
+      { id: 't-bolt', domain: 'bolt.example', market: 'Waco, Texas · English · desktop', status: 'active', keywords: 5, top10: 2, top3: 1, movedUp: 0, movedDown: 1 },
+      { id: 't-north', domain: 'www.northside.example', market: 'Austin, Texas · English · desktop', status: 'active', keywords: 20, top10: 8, top3: 2, movedUp: 1, movedDown: 1 }
+    ],
+    movers: [{ trackerId: 't-north', keyword: 'roof repair austin', from: 14, to: 8, change: 6, since: '2026-12-20' }],
+    drops: [
+      { trackerId: 't-bolt', keyword: 'roofer waco', from: 3, to: 5, since: '2026-12-20', analyzePath: '/dashboard/rank-tracker/drop?tracker=t-bolt&keyword=roofer%20waco' },
+      { trackerId: 't-north', keyword: 'a keyword long enough to need a second line in a panel this narrow', from: 4, to: 9, since: '2026-12-20', analyzePath: '/dashboard/rank-tracker/drop?tracker=t-north&keyword=long' },
+      { trackerId: 't-north', keyword: 'metal roof austin', from: 9, to: null, since: '2026-12-20', analyzePath: '/dashboard/rank-tracker/drop?tracker=t-north&keyword=metal%20roof%20austin' }
+    ]
+  }
+};
 const NO_LINKS = { funnel: {}, placements: [], sends: [], spend: { totalUsd: 0 } };
 
 let copy;
@@ -44,8 +60,9 @@ test.beforeAll(() => {
 test.afterAll(() => rmSync(copy, { recursive: true, force: true }));
 
 /** Runs `body` with a fresh profile; `links`: what /link-building/results answers;
- *  `google.html`: the results page, which a test may change. */
-async function withPanel({ key = '', businesses = BUSINESSES, links = [200, NO_LINKS], google = { html: SERP } } = {}, body) {
+ *  `progress`: what /extension/progress answers, which a test may change;
+ *  `google.html`: the results page, likewise. */
+async function withPanel({ key = '', businesses = BUSINESSES, links = [200, NO_LINKS], progress = [200, PROGRESS], google = { html: SERP } } = {}, body) {
   const context = await chromium.launchPersistentContext('', {
     headless: false,
     acceptDownloads: true,
@@ -77,6 +94,7 @@ async function withPanel({ key = '', businesses = BUSINESSES, links = [200, NO_L
       if (path === '/citations/businesses') return answer(200, { data: businesses });
       if (/^\/citations\/businesses\/[^/]+\/stats$/.test(path)) return answer(200, { data: { total_citations: 0, avg_nap_score: null } });
       if (/^\/citations\/businesses\/[^/]+\/(citations|campaigns)$/.test(path)) return answer(200, { data: [] });
+      if (path === '/extension/progress') return answer(...progress);
       if (path === '/link-building/results') return answer(...links);
       if (path === '/link-building/prospects' && request.method() === 'POST') return answer(201, { created: true, status: 'candidate' });
       if (path === '/link-building/prospects') return answer(200, { prospects: [] });
@@ -171,7 +189,7 @@ test('the header and tabs stay put while the content scrolls, and nothing is wid
 
       expect(await outside(), `PAGE, ${width}px`).toEqual([]);
       await panel.locator('#spTab-search').click();
-      await expect(panel.locator('#spPanel')).toHaveText('Open a Google results page to see your positions here.');
+      await expect(panel.locator('#spPanel [data-tracker="t-north"]')).toBeVisible();
       expect(await outside(), `SEARCH, ${width}px`).toEqual([]);
       await panel.locator('#spTab-local').click();
       await expect(panel.locator('#spBody')).toContainText('Choose a location');
@@ -331,6 +349,7 @@ test("SEARCH: the summary is the overlay's own rows, and Show table opens its ta
     };
     await matches(0, last.site);
     await matches(1, first.site);
+    await expect(panel.locator('#spPanel')).not.toContainText('not among the sites checked');
     await expect(line(2)).toHaveText(new RegExp(`^\\s*nowhere\\.example\\s+not in the ${rows.length} web results read\\s*$`));
     await expect(panel.locator('#spPanel')).toContainText('Search: best crm for nonprofits');
     await expect(panel.locator('#spPanel [data-act="connect"]')).toBeVisible();
@@ -376,6 +395,73 @@ test("SEARCH: the summary is the overlay's own rows, and Show table opens its ta
     const session = await worker.evaluate(() => chrome.storage.session.get(null));
     expect(Object.keys(session).filter((k) => !k.startsWith('redirects:') && JSON.stringify(session[k]).includes('nonprofits'))).toEqual([]);
     expect(api).toEqual([]);
+  });
+});
+
+test("SEARCH away from Google: the working site's rank changes, asked for once and only there", async () => {
+  test.setTimeout(120_000);
+  const progress = [200, PROGRESS];
+  await withPanel({ key: KEY, progress }, async ({ context, worker, panel, openPanel, viewing, api, local }) => {
+    const asked = () => api.filter((c) => c === 'GET /extension/progress').length;
+    const search = panel.locator('#spPanel');
+    const page = await visit(context, 'https://visited.example/one');
+    await openPanel();
+    await expect(panel.locator('#spContext select')).toBeVisible();
+    await panel.waitForTimeout(500);
+    expect(asked()).toBe(0);
+
+    await panel.locator('#spTab-search').click();
+    await expect(search).toContainText('Choose a site at the top of this panel, under Working on, to see its rank changes.');
+    expect(asked()).toBe(0);
+
+    await chooseSite(panel, 'northside.example');
+    await expect(search.locator('[data-tracker]')).toHaveCount(1);
+    await expect(search).toContainText('Rank changes · last 7 days');
+    await expect(search).toContainText('Out of the checked results now');
+    await expect(search).not.toContainText('roofer waco');
+    const link = search.getByRole('link', { name: 'metal roof austin' });
+    await expect(link).toHaveAttribute('href', 'https://seobandwagon.com/dashboard/rank-tracker/drop?tracker=t-north&keyword=metal+roof+austin&utm_source=chrome_extension&utm_medium=extension&utm_campaign=side_panel');
+    for (const width of [320, 360]) {
+      await panel.setViewportSize({ width, height: 620 });
+      expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+
+    await test.step('other pages and the other site bring no second question', async () => {
+      const before = await local(null);
+      await page.goto('https://visited.example/private-page');
+      await viewing('visited.example/private-page');
+      await expect(link).toBeVisible();
+      const kept = [await local(null), await worker.evaluate(() => chrome.storage.session.get(null))];
+      expect(kept[0]).toEqual(before);
+      // (The worker's own buffer of redirects is not the panel's.)
+      expect(Object.keys(kept[1]).filter((k) => !k.startsWith('redirects:') && JSON.stringify(kept[1][k]).includes('visited.example'))).toEqual([]);
+      await chooseSite(panel, 'bolt.example');
+      await expect(search).toContainText('roofer waco');
+      await expect(link).toHaveCount(0);
+      expect(asked()).toBe(1);
+    });
+
+    await test.step('a key from before the scope, and a site that does not answer', async () => {
+      const again = async (...answer) => {
+        progress.splice(0, 2, ...answer);
+        await worker.evaluate(() => chrome.storage.session.remove('sbwProgress'));
+        await panel.locator('#spTab-page').click();
+        await panel.locator('#spTab-search').click();
+      };
+      await again(403, { error: 'insufficient_scope' });
+      await expect(search.getByRole('link', { name: 'Reconnect →' })).toHaveAttribute('href', /^https:\/\/seobandwagon\.com\/dashboard\/api-keys\?/);
+      await again(404, { error: 'Not found' });
+      await expect(search).toContainText('Rank changes could not be loaded.');
+      await expect(search.locator('[data-act="connect"]')).toHaveText('Connect');
+    });
+
+    await test.step('signed out: one line, Connect, and no question', async () => {
+      const before = asked();
+      await worker.evaluate(() => chrome.storage.sync.set({ apiKey: '' }));
+      await expect(search).toContainText('Rank changes come from your SEO Bandwagon account.');
+      await expect(search.locator('[data-act="connect"]')).toHaveText('Connect free');
+      expect(asked()).toBe(before);
+    });
   });
 });
 

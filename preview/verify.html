@@ -299,6 +299,10 @@ const CASES = [
   { q: 'sidepanel.html?state=serp-page',
     need: ['#spTab-search[aria-selected="true"]', '[data-site="northsidedental.com"]', '[data-act="table"]'], no: ['.pg-scan', '.pg-list'],
     text: ['Google results', 'plumbers near austin', '#4', 'not in the 10 web results read', 'AI Overview: there when this page was read, 5 sources', 'Read again'] },
+  // Away from Google: the working site's tracker, and not the other one.
+  { q: 'sidepanel.html?state=search-ranks',
+    need: ['#spTab-search[aria-selected="true"]', '[data-tracker="t1"]', '.se-changes a'], no: ['[data-tracker="t2"]', '[data-act="read"]'],
+    text: ['Rank changes · last 7 days', 'emergency dentist austin', '9 → out', 'Drops', 'Gains', '2 more keywords rose and are not listed here.', 'Open the rank tracker →'] },
   { q: 'options.html?theme=light',
     need: ['html[data-theme="light"]', '#optAppearance button[data-mode="light"][aria-pressed="true"]',
            // Both theme items are published, so the links unhide and carry the

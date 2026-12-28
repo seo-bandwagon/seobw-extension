@@ -9,16 +9,24 @@
  * change the page after that, so what shows is worded as a reading. It is
  * kept nowhere but here on screen.
  *
+ * Anywhere else: the working site's rank changes, from the answer the new tab
+ * reads too (accountProgress: one request in ten minutes, for a connected
+ * account with sync on). It is about the site in the header and says nothing
+ * of the page in the tab, which is neither read nor sent.
+ *
  * render(body, ctx, run) is called by frame.js; after its await it checks
  * that `run` is still current, so a late answer never paints over another
  * page.
  */
 
+import { accountProgress, dropView, progressLink, trackerGains, trackerOrder } from '../lib/sbw-data.js';
+
 const V = globalThis.SBWPanelView;
 
 // The site list says which sites the overlay looks for; a page that has
-// loaded can answer where it could not before.
-export const watches = ['sites', 'loading'];
+// loaded can answer where it could not before. Rank changes wait for the site
+// to be settled, and belong to one account.
+export const watches = ['sites', 'loading', 'settled', 'key'];
 
 function show(body, ctx, markup) {
   const root = document.createElement('div');
@@ -95,7 +103,7 @@ async function read(body, ctx, run, again = false) {
     return;
   }
   const root = show(body, ctx, status
-    ? V.searchSummary(withAccount(status, ctx, accepted), sitesOf(status, ctx.site))
+    ? V.searchSummary(withAccount(status, ctx, accepted), sitesOf(status, ctx.site), ctx.site)
     : V.searchSummary(null, []));
   root.addEventListener('click', (e) => onClick(e, body, ctx, run, root));
   if (!again) return;
@@ -104,10 +112,84 @@ async function read(body, ctx, run, again = false) {
   if (document.activeElement === body) root.querySelector('[data-act="read"]').focus({ preventScroll: true });
 }
 
-function awayFromGoogle(body, ctx) {
-  show(body, ctx, line('Open a Google results page to see your positions here.'));
+/* ------------------------------ away from Google ----------------------------- */
+
+const SURFACE = 'side_panel';
+const RANK_TRACKER = '/dashboard/rank-tracker/';
+
+// What is painted: whose rank changes, the state and the markup. It counts
+// only while `root` is in the panel.
+let ranks = { root: null, subject: '', state: '', markup: '' };
+
+function showRanks(body, ctx, subject, view) {
+  const markup = V.rankView(view);
+  const here = ranks.root && ranks.root.parentNode === body;
+  // Another page with the same answer costs no focus.
+  if (!here || ranks.markup !== markup) {
+    const root = show(body, ctx, markup);
+    root.addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="connect"]')) chrome.runtime.openOptionsPage();
+    });
+    ranks = { root, markup };
+  }
+  ranks.subject = subject;
+  ranks.state = view.state;
+}
+
+/** accountProgress()'s answer as V.rankView() shows it, for `site` alone. */
+function rankAnswer(answer, site) {
+  const { origin } = answer;
+  // It says 'signed_out' of any account it did not ask. A key is stored here
+  // (V.rankState), so it is one the site has not vouched for yet.
+  if (answer.state === 'signed_out') return { state: 'unchecked' };
+  if (answer.state === 'reconnect') return { state: 'reconnect', reconnectUrl: progressLink(origin, '/dashboard/api-keys', SURFACE) };
+  if (answer.state !== 'ok') {
+    return { state: 'unavailable', problem: globalThis.SBWCitations.ctErrorMessage(answer.code, 'Rank changes could not be loaded') };
+  }
+  const { trackers, movers, drops } = answer.data.rankTracking;
+  const trackerUrl = progressLink(origin, RANK_TRACKER, SURFACE);
+  return {
+    state: 'ok',
+    days: answer.data.windowDays,
+    trackerUrl,
+    trackers: trackerOrder(V.rankTrackers(trackers, site), drops).map(({ tracker, drops: fell }) => {
+      const gains = trackerGains(movers, tracker.id).map((m) => ({ ...m, href: trackerUrl }));
+      return {
+        tracker,
+        drops: fell.map((d) => dropView(d, origin, SURFACE)).map((d) => ({ ...d, href: d.analyzeUrl })),
+        gains,
+        // `movers` holds the account's five biggest changes, over every site.
+        moreGains: Math.max(0, (Number(tracker.movedUp) || 0) - gains.length),
+      };
+    }),
+  };
+}
+
+async function awayFromGoogle(body, ctx, run) {
+  const { account, site } = ctx;
+  const subject = `${account} ${site}`;
+  const state = V.rankState(ctx);
+  if (state !== 'ask') {
+    showRanks(body, ctx, subject, { state });
+    return;
+  }
+  // The same site's changes stay until the answer is here.
+  const same = ranks.root && ranks.root.parentNode === body && ranks.subject === subject && ranks.state !== 'sites';
+  // A key that could not be checked is not asked about again for each page
+  // the tab goes to, only when SEARCH is opened again.
+  if (same && ranks.state === 'unchecked') return;
+  if (!same) showRanks(body, ctx, subject, { state: 'loading' });
+  let answer;
+  try {
+    answer = await accountProgress();
+  } catch (e) {
+    console.error('[SBW] rank changes failed', e);
+    answer = { state: 'unavailable' };
+  }
+  if (!V.isCurrent(body, run)) return;
+  showRanks(body, ctx, subject, rankAnswer(answer, site));
 }
 
 export function render(body, ctx, run) {
-  return ctx.kind === 'google' ? googlePage(body, ctx, run) : awayFromGoogle(body, ctx);
+  return ctx.kind === 'google' ? googlePage(body, ctx, run) : awayFromGoogle(body, ctx, run);
 }

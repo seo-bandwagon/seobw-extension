@@ -341,13 +341,15 @@ describe('SEARCH', () => {
     await settle();
   };
 
-  it('is one line away from Google, and asks nothing', async () => {
-    const p = await open();
-    await click('#spTab-search');
-    expect(text('#spPanel')).toBe('Open a Google results page to see your positions here.');
-    await p.go('chrome://newtab/');
-    expect(text('#spPanel')).toBe('Open a Google results page to see your positions here.');
-    expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+  it('names the site worked on when the page did not check it', async () => {
+    const p = await open({ local: { ...typed('a.com', 'b.com', 'c.com'), ...YES, sbwWorkingOn: { site: 'shop.io', pinned: false, locations: {} } } });
+    chrome.tabs.create = vi.fn();
+    answers(STATUS);
+    await p.go(G);
+    expect(sites()).toEqual(['b.com', 'c.com', 'a.com']);
+    expect(text('#spPanel')).toContain('shop.io, the site you are working on, was not among the sites checked on this page.');
+    await click('#spPanel [data-act="settings"]');
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome-extension://ourid/src/options/options.html#google-results' });
   });
 
   it('asks the page in front, once an address, and puts the working site first', async () => {
@@ -542,6 +544,179 @@ describe('SEARCH', () => {
     p.ev.changed.fire({ serpSettings: { newValue: p.data.serpSettings } }, 'local');
     await settle();
     expect(asked()).toHaveLength(2);
+  });
+});
+
+describe('SEARCH away from Google', () => {
+  const tracker = (id, domain, over) => ({ id, domain, market: 'United States', status: 'active', keywords: 10, top10: 4, top3: 1, movedUp: 0, movedDown: 0, ...over });
+  const drop = (trackerId, keyword, over) => ({ trackerId, keyword, from: 6, to: 12, since: '2026-12-20', swapped: false, analyzePath: `/dashboard/rank-tracker/drop?tracker=${trackerId}&keyword=${keyword}`, ...over });
+  const rise = (trackerId, keyword) => ({ trackerId, keyword, from: 14, to: 8, change: 6, since: '2026-12-20' });
+  const DATA = {
+    windowDays: 7, tasks: [],
+    rankTracking: {
+      trackers: [tracker('t2', 'b.com'), tracker('t1', 'www.a.com', { movedUp: 3 }), tracker('t3', 'shop.a.com')],
+      movers: [rise('t1', 'drains'), rise('t2', 'not-mine-up'), { ...rise('t1', 'fell'), change: -6 }],
+      drops: [drop('t2', 'not-mine'), drop('t1', 'boiler', { to: null }), drop('t1', 'plumber'), drop('t3', 'odd', { analyzePath: 'https://evil.example/' })]
+    }
+  };
+  const OK = { ok: true, status: 200, code: 'ok', data: DATA };
+  const site = (name) => ({ sbwWorkingOn: { site: name, pinned: false, locations: {} } });
+  const LOCAL = { ...VALID, ...typed('a.com', 'b.com', 'c.com'), ...site('a.com') };
+  /** The panel at SEARCH, `answer` being what the account says. */
+  const search = async (answer = OK, over = {}) => {
+    const p = await open({ key: KEY, local: LOCAL, ...over });
+    const asks = vi.spyOn(globalThis.SBW, 'progress').mockImplementation(async () => answer);
+    await click('#spTab-search');
+    return { ...p, asks };
+  };
+  const trackers = () => [...document.querySelectorAll('#spPanel [data-tracker]')].map((n) => n.dataset.tracker);
+  const links = () => [...document.querySelectorAll('#spPanel a')].map((a) => [a.textContent, a.href]);
+  const TAGS = 'utm_source=chrome_extension&utm_medium=extension&utm_campaign=side_panel';
+
+  it("shows the working site's trackers and no other's, each keyword a link", async () => {
+    const p = await search();
+    expect(trackers()).toEqual(['t1', 't3']);
+    expect(text('#spPanel')).not.toContain('not-mine');
+    expect(text('#spPanel')).toContain('boiler 6 → out Out of the checked results now');
+    expect(text('#spPanel')).toContain('2 more keywords rose and are not listed here.');
+    const tracker = 'https://seobandwagon.com/dashboard/rank-tracker/?' + TAGS;
+    expect(links()).toEqual([
+      ['boiler', `https://seobandwagon.com/dashboard/rank-tracker/drop?tracker=t1&keyword=boiler&${TAGS}`],
+      ['plumber', `https://seobandwagon.com/dashboard/rank-tracker/drop?tracker=t1&keyword=plumber&${TAGS}`],
+      ['drains', tracker], ['Open the rank tracker →', tracker]
+    ]);
+    // A path that is not the site's own is no link, and the keyword still shows.
+    expect(text('[data-tracker="t3"]')).toContain('odd 6 → 12');
+    expect(p.asks).toHaveBeenCalledTimes(1);
+    expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('asks only once SEARCH shows, and once for many pages', async () => {
+    const p = await open({ key: KEY, local: LOCAL });
+    const asks = vi.spyOn(globalThis.SBW, 'progress').mockImplementation(async () => OK);
+    await p.go('https://third.example/');
+    expect(asks).not.toHaveBeenCalled();
+    await click('#spTab-search');
+    const link = $('#spPanel a');
+    link.focus();
+    await p.go('https://fourth.example/');
+    await p.go('chrome://newtab/');
+    expect(asks).toHaveBeenCalledTimes(1);
+    // The same answer leaves the list, and the keyboard, where they are.
+    expect(document.activeElement).toBe(link);
+    // Nothing about the pages: the question carries none, and nothing is kept but the answer.
+    expect(asks.mock.calls[0]).toEqual([]);
+    expect(JSON.stringify([p.data, p.session])).not.toMatch(/third\.example|fourth\.example/);
+  });
+
+  it('follows the site chosen in the header', async () => {
+    const p = await search();
+    await choose('b.com');
+    expect(trackers()).toEqual(['t2']);
+    await choose('c.com');
+    expect(text('#spPanel')).toContain('No rank tracker for this site yet.');
+    expect(links().map((l) => l[0])).toEqual(['Track keywords →']);
+    expect(p.asks).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no site chosen says to choose one, and asks nothing', async () => {
+    const p = await search(OK, { local: { ...VALID, ...typed('a.com', 'b.com') } });
+    expect(text('#spPanel')).toContain('Choose a site at the top of this panel, under Working on, to see its rank changes.');
+    expect(p.asks).not.toHaveBeenCalled();
+    expect(trackers()).toEqual([]);
+  });
+
+  it('shows no tracker for the first site to answer until every list has, then follows without a click', async () => {
+    let answer;
+    const p = await open({ key: KEY, local: { ...VALID, ...typed('acme.com') }, sitesAnswer: new Promise((r) => { answer = r; }) });
+    const asks = vi.spyOn(globalThis.SBW, 'progress').mockImplementation(async () => ({ ...OK, data: { ...DATA, rankTracking: { trackers: [tracker('t9', 'acme.com')], movers: [], drops: [] } } }));
+    await click('#spTab-search');
+    expect(text('#spPanel')).toContain('Loading your sites…');
+    expect(asks).not.toHaveBeenCalled();
+    answer({ ok: true, sites: ['acme.com'] });
+    await settle();
+    expect(p.frame.spCtx().siteSettled).toBe(true);
+    expect(text('#spPanel')).toContain('No keyword on acme.com fell in the last 7 days.');
+  });
+
+  it('a late answer paints over no other site, page or tab', async () => {
+    const p = await open({ key: KEY, local: LOCAL });
+    let answer;
+    vi.spyOn(globalThis.SBW, 'progress').mockImplementation(() => new Promise((r) => { answer = r; }));
+    await click('#spTab-search');
+    expect(text('#spPanel')).toContain('Loading rank changes…');
+    await choose('b.com');
+    answer(OK);
+    await settle();
+    expect(trackers()).toEqual(['t2']);
+    p.session.sbwProgress = undefined;
+    await choose('a.com');
+    await click('#spTab-work');
+    answer(OK);
+    await settle();
+    expect(text('#wkBody')).toContain('Nothing saved');
+    expect(trackers()).toEqual([]);
+  });
+
+  it('a late answer does not cover a Google page', async () => {
+    const p = await open({ key: KEY, local: LOCAL });
+    let answer;
+    vi.spyOn(globalThis.SBW, 'progress').mockImplementation(() => new Promise((r) => { answer = r; }));
+    await click('#spTab-search');
+    chrome.tabs.sendMessage.mockImplementation(async () => undefined);
+    await p.go('https://www.google.com/search?q=plumber');
+    answer(OK);
+    await settle();
+    expect(text('#spPanel')).toContain('This page did not answer.');
+    expect(trackers()).toEqual([]);
+    await p.go('https://other.example/a');
+    await click('#spTab-search');
+    expect(trackers()).toEqual(['t1', 't3']);
+  });
+
+  it('signed out: Connect opens settings, and nothing is asked', async () => {
+    const p = await search(OK, { key: '', local: typed('a.com') });
+    expect(text('#spPanel')).toContain('Rank changes come from your SEO Bandwagon account. Connect free');
+    await click('#spPanel [data-act="connect"]');
+    expect(chrome.runtime.openOptionsPage).toHaveBeenCalledTimes(1);
+    expect(p.asks).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sync off', { dataCollection: false }, 'capture sync is off in settings'],
+    ['a rejected key', { sbwKeyStatus: 'invalid' }, 'Your API key was rejected.']
+  ])('%s says so, and is not called signed out', async (_, over, line) => {
+    const p = await search(OK, { local: { ...LOCAL, ...over } });
+    expect(text('#spPanel')).toContain(line);
+    expect(p.asks).not.toHaveBeenCalled();
+  });
+
+  it('a key from before the scope: Reconnect, on the site', async () => {
+    await search({ ok: false, status: 403, code: 'forbidden' });
+    expect(links()).toEqual([['Reconnect →', 'https://seobandwagon.com/dashboard/api-keys?' + TAGS]]);
+  });
+
+  it.each([
+    [{ ok: false, status: 0, code: 'network' }, "Can't reach SEO Bandwagon — check your connection."],
+    [{ ok: false, status: 429, code: 'rate_limited' }, 'Rate limited — try again in a moment.'],
+    [{ ok: false, status: 404, code: 'error' }, 'Rank changes could not be loaded.']
+  ])('no answer (%j) says why, and Connect', async (answer, line) => {
+    await search(answer);
+    expect(text('#spPanel')).toContain(line);
+    expect($('#spPanel [data-act="connect"]').textContent).toBe('Connect');
+  });
+
+  it('a key that cannot be checked is asked about once, whatever pages go by', async () => {
+    const p = await open({ key: KEY, local: { ...typed('a.com'), ...site('a.com') } });
+    globalThis.SBW.verifyKey.mockImplementation(async () => ({ ok: false, code: 'network' }));
+    await click('#spTab-search');
+    expect(text('#spPanel')).toContain('Your API key has not been checked yet.');
+    const asked = globalThis.SBW.verifyKey.mock.calls.length;
+    await p.go('https://third.example/');
+    await p.go('https://fourth.example/');
+    expect(globalThis.SBW.verifyKey.mock.calls).toHaveLength(asked);
+    expect(text('#spPanel')).toContain('Your API key has not been checked yet.');
   });
 });
 

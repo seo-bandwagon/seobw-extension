@@ -270,7 +270,7 @@ LINK BUILDING
 Also with an account, a side panel lists your outreach prospects, your draft and approved pitches, and the placements you have won, and you can add the tab you are reading as a new prospect.
 
 SIDE PANELS
-A side panel keeps the checks open while you work, with pass, warning and fail counts for the current tab. A second view holds your citations and link building work.
+A side panel keeps the checks open while you work, with pass, warning and fail counts for the current tab. Other tabs hold where your sites stand for the query in front of you, what moved in your tracker, your citations, and your saved and link building work.
 
 NEW TAB
 With the Neon Night or Neon Day theme installed, each new tab becomes a summary of your recent work: the addresses you analyzed most recently, each in full with its score, the first issues found, the date, and how far its score moved since its previous analysis, then the latest analysis and the first issue it found, with what to change. Without one of those themes your new tab stays Chrome's own, and a setting can show the summary always or never. A box takes a site address, opens it in that tab and analyzes it; it only opens addresses. Another setting adds Chrome's usual items below the summary: a box that queries your own default engine, and your most visited sites. With an account connected, it leads with what moved in your tracker over the last week, one tracked site at a time: each query that fell, from its old position to its new one, the address of yours that lost it, the one shown instead when they were swapped, and the first issue found at that address when you have analyzed it, with a link to an explanation of the drop on seobandwagon.com. Those that rose and a short list of tasks follow, asked of your account at most every ten minutes. Signed out, it reads only analyses stored on your computer and opening a new tab sends nothing.
@@ -334,7 +334,9 @@ keywords on Bing Webmaster Tools' Search Performance page, and from 1.22.0 one
 that adds a keyword to your rank tracker, the only one that sends anything, on
 your click and after its own yes; turning it off stops it the same way.
 
-**`sidePanel`** — powers the Link Building and Citations side panel.
+**`sidePanel`** — powers the side panel: the checks of the page in the
+tab, your positions on a Google results page and your rank changes, your
+citations, and your saved opportunities and link building.
 
 **`tabs`** — reads the active tab's URL to open dashboard links in new tabs,
 and watches for a tab finishing a page load so the background service worker
@@ -794,7 +796,17 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.24.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.25.0 (release notes, ≤ 10 lines)
+
+```
+- Search in the side panel: on a Google results page, a new SEARCH tab shows
+  where your sites are among the web results.
+- On any other page, SEARCH shows which keywords fell and rose for the site
+  you are working on, each linked to your rank tracker. Needs a free account
+  and a rank tracker for the site.
+```
+
+### What's new in 1.24.0
 
 ```
 - One side panel that follows your tab: the page's checks, your citations,
