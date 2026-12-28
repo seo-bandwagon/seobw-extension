@@ -205,7 +205,8 @@ describe('following the tab', () => {
     await p.go('https://www.yelp.com/biz/acme');
     expect(tab()).toBe('local');
     await p.go('https://www.google.com/search?q=plumber');
-    expect(tab()).toBe('page');
+    expect(tab()).toBe('search');
+    await click('#spTab-page');
     expect(text('#spPanel')).toContain('Google results pages are not analyzed');
     await p.go('chrome://newtab/');
     expect(text('#spPanel')).toContain('There is no page to check here');
@@ -225,9 +226,9 @@ describe('following the tab', () => {
     $('#spTab-page').focus();
     $('#spTab-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await settle();
-    expect(tab()).toBe('local');
-    expect(document.activeElement.id).toBe('spTab-local');
-    expect($('#spPanel').getAttribute('aria-labelledby')).toBe('spTab-local');
+    expect(tab()).toBe('search');
+    expect(document.activeElement.id).toBe('spTab-search');
+    expect($('#spPanel').getAttribute('aria-labelledby')).toBe('spTab-search');
   });
 });
 
@@ -309,6 +310,175 @@ describe('PAGE', () => {
     expect(chrome.permissions.request).toHaveBeenCalledTimes(1); // in the click itself
     await settle();
     expect($('.pg-list')).not.toBeNull();
+  });
+});
+
+describe('SEARCH', () => {
+  const G = 'https://www.google.com/search?q=plumber';
+  const STATUS = {
+    rows: 3, headings: 3, query: 'plumber', aiState: 'loaded', aiCitations: 4, figuresOn: true, study: false,
+    ownResults: [{ site: 'b.com', position: 1, url: 'https://b.com/x' }, { site: 'c.com', position: 2, url: 'https://c.com/y' }],
+    ownAbsent: [{ site: 'a.com', results: 3 }], figures: { state: 'ok' }
+  };
+  const YES = { sbwConsent: { serpFigures: { acceptedAt: 1, version: 2 } } };
+  const asked = () => chrome.tabs.sendMessage.mock.calls.filter(([, m]) => m.action === 'serpStatus');
+  const answers = (status, table) => chrome.tabs.sendMessage.mockImplementation(async (id, m) => {
+    if (m.action === 'serpStatus') { if (status instanceof Error) throw status; return status; }
+    return m.action === 'serpShowTable' ? table : PAGE;
+  });
+  const GONE = new Error('Could not establish connection. Receiving end does not exist.');
+  const RELOAD = 'Reload this page to read it.';
+  const sites = () => [...document.querySelectorAll('#spPanel [data-site]')].map((n) => n.dataset.site);
+  /** Moves the front tab to a Google page, still loading. */
+  const load = async (p, url) => {
+    p.io.tab = { ...p.io.tab, url, status: 'loading' };
+    p.ev.updated.fire(7, { status: 'loading', url }, p.io.tab);
+    await settle();
+  };
+  const loaded = async (p) => {
+    p.io.tab = { ...p.io.tab, status: 'complete' };
+    p.ev.updated.fire(7, { status: 'complete' }, p.io.tab);
+    await settle();
+  };
+
+  it('is one line away from Google, and asks nothing', async () => {
+    const p = await open();
+    await click('#spTab-search');
+    expect(text('#spPanel')).toBe('Open a Google results page to see your positions here.');
+    await p.go('chrome://newtab/');
+    expect(text('#spPanel')).toBe('Open a Google results page to see your positions here.');
+    expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('asks the page in front, once an address, and puts the working site first', async () => {
+    const p = await open({ local: { ...typed('a.com', 'b.com', 'c.com'), ...YES, sbwWorkingOn: { site: 'c.com', pinned: false, locations: {} } } });
+    answers(STATUS);
+    await p.go(G);
+    expect(tab()).toBe('search');
+    expect(asked()).toEqual([[7, { action: 'serpStatus' }]]);
+    expect(sites()).toEqual(['c.com', 'b.com', 'a.com']);
+    expect(text('#spPanel')).toContain('AI Overview: on this page, 4 sources');
+    await p.go(G + '&start=10');
+    expect(asked()).toHaveLength(2);
+    // A pin, a saved page or a title is no reason to ask again.
+    await click('[data-act="pin"]');
+    p.ev.changed.fire({ sbwOpportunities: { newValue: [] } }, 'local');
+    p.ev.updated.fire(7, { title: 'New' }, p.io.tab);
+    await settle();
+    expect(asked()).toHaveLength(2);
+  });
+
+  it('asks nothing while another tab of the panel shows, or for a page nobody is looking at', async () => {
+    const p = await open({ url: G });
+    await click('#spTab-page');
+    chrome.tabs.sendMessage.mockClear();
+    await p.go(G + '&start=10');
+    p.ev.updated.fire(99, { url: G, status: 'complete' }, { id: 99, windowId: 1, url: G });
+    await settle();
+    expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('stores nothing about the page', async () => {
+    const p = await open({ local: YES });
+    answers(STATUS);
+    await p.go(G);
+    await click('#spPanel [data-act="table"]');
+    expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    expect(chrome.storage.session.set).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reads while the tab loads, and asks again when it has loaded', async () => {
+    const p = await open({ local: YES });
+    answers(GONE);
+    await load(p, G);
+    expect(text('#spPanel')).toBe('Reading the page…');
+    answers(STATUS);
+    await loaded(p);
+    expect(sites()).toEqual(['b.com', 'c.com', 'a.com']);
+    expect(asked()).toHaveLength(2);
+  });
+
+  it('asks for a reload only once the tab has loaded and nothing answered', async () => {
+    const p = await open();
+    answers(GONE);
+    await load(p, G);
+    expect(text('#spPanel')).not.toContain(RELOAD);
+    await loaded(p);
+    expect(text('#spPanel')).toBe(RELOAD);
+    // The same address loads again.
+    p.ev.committed.fire({ tabId: 7, frameId: 0, url: G });
+    await settle();
+    expect(text('#spPanel')).toBe('Reading the page…');
+    answers(STATUS);
+    await loaded(p);
+    expect(sites()).toHaveLength(3);
+  });
+
+  it('a late answer never paints over another page, or another tab of the panel', async () => {
+    const p = await open({ local: YES });
+    const late = [];
+    chrome.tabs.sendMessage.mockImplementation(() => new Promise((r) => late.push(r)));
+    await p.go(G);
+    expect(text('#spPanel')).toBe('Reading the page…');
+    await p.go(G + 'er');
+    late[1]({ ...STATUS, query: 'second' });
+    await settle();
+    late[0]({ ...STATUS, query: 'first' });
+    await settle();
+    expect(text('#spPanel')).toContain('Search: second');
+    await p.go(G + '2');
+    await click('#spTab-work');
+    late[2](STATUS);
+    await settle();
+    expect(text('#wkBody')).toContain('Nothing saved');
+  });
+
+  it('Show table says what happened, either way', async () => {
+    const p = await open({ local: YES });
+    answers(STATUS, { ok: true });
+    await p.go(G);
+    await click('#spPanel [data-act="table"]');
+    expect(chrome.tabs.sendMessage).toHaveBeenLastCalledWith(7, { action: 'serpShowTable' });
+    expect(text('#spPanel [role="status"]')).toBe('The table is open in the SEO Bandwagon panel on the page.');
+    answers(STATUS, { ok: false });
+    await click('#spPanel [data-act="table"]');
+    expect(text('#spPanel [role="status"]')).toBe('There is no table to open on this page.');
+    answers(STATUS, undefined);
+    await click('#spPanel [data-act="table"]');
+    expect(text('#spPanel [role="status"]')).toBe('Reload this page, then try again.');
+  });
+
+  it('figures not said yes to: Turn on figures opens their settings', async () => {
+    const p = await open({ key: KEY, local: VALID });
+    chrome.tabs.create = vi.fn();
+    // The page has not heard yet: the worker's answer is on its way to it.
+    answers({ ...STATUS, figures: { state: 'loading' } });
+    await p.go(G);
+    const b = $('#spPanel [data-act="settings"]');
+    expect(b.textContent).toBe('Turn on figures');
+    b.click();
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome-extension://ourid/src/options/options.html#google-results' });
+  });
+
+  it('signed out: the positions, and Connect', async () => {
+    const p = await open();
+    answers({ ...STATUS, figures: { state: 'loading' } });
+    await p.go(G);
+    expect(sites()).toHaveLength(3);
+    expect(text('#spPanel')).not.toContain('Turn on figures');
+    await click('#spPanel [data-act="connect"]');
+    expect(chrome.runtime.openOptionsPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a site added to the list is asked about', async () => {
+    const p = await open({ local: { ...typed('a.com'), ...YES } });
+    answers(STATUS);
+    await p.go(G);
+    p.data.serpSettings = { ownSites: ['a.com', 'd.com'] };
+    p.ev.changed.fire({ serpSettings: { newValue: p.data.serpSettings } }, 'local');
+    await settle();
+    expect(asked()).toHaveLength(2);
   });
 });
 
@@ -613,7 +783,7 @@ describe('Working on', () => {
     const p = await open({ key: KEY, local: { ...VALID, ...typed('typed.com') } });
     await choose('acme.com');
     expect(p.writes()).toEqual([{ site: 'acme.com', pinned: false, locations: {} }]);
-    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', kind: 'other', site: 'acme.com', businesses: BIZ, withoutSite: [], location: { status: 'one', business: BIZ[0] }, business: BIZ[0], siteSettled: true, account: 'connected', listed: { status: 'ready' } });
+    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', loading: false, kind: 'other', site: 'acme.com', businesses: BIZ, withoutSite: [], location: { status: 'one', business: BIZ[0] }, business: BIZ[0], siteSettled: true, account: 'connected', listed: { status: 'ready' } });
   });
 
   it('pinning the only site stores the site', async () => {
@@ -1245,7 +1415,7 @@ describe('Save opportunity', () => {
 
   it('is on every tab, and off with a reason where there is no page', async () => {
     const p = await start();
-    for (const t of ['page', 'local', 'work']) {
+    for (const t of ['page', 'search', 'local', 'work']) {
       await click(`#spTab-${t}`);
       expect($('#spSave').disabled, t).toBe(false);
     }

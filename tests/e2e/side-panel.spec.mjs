@@ -1,5 +1,5 @@
 // The one side panel in Chromium with the extension loaded: its header, PAGE,
-// LOCAL and WORK, and Save opportunity, each down to what is stored and sent.
+// SEARCH, LOCAL and WORK, and Save opportunity, each down to what is stored and sent.
 //
 // The panel page is opened as a tab, since Playwright can't click inside a
 // side panel (panels.spec.mjs opens the real one). It stays behind the page
@@ -7,7 +7,7 @@
 // the side panel does.
 //
 // Nothing leaves the runner. Pages on example hosts and seobandwagon.com's
-// answers are made here, every other request is aborted, and Chromium's
+// answers are made here, Google's results page is a saved one, every other request is aborted, and Chromium's
 // resolver points nowhere. The account is a stub and its key a made-up one.
 // The extension is a copy whose manifest adds <all_urls> to host_permissions,
 // so Scan can read a page without the toolbar click that grants activeTab;
@@ -21,6 +21,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 
 const EXTENSION = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'extension');
+const SERP = readFileSync(resolve(EXTENSION, '..', 'tests', 'fixtures', 'serp-google-commercial-query.html'), 'utf8');
 const KEY = 'sbw_' + '0123456789abcdef'.repeat(3);
 
 // Two locations of one business on one site, and a business on another.
@@ -65,6 +66,7 @@ async function withPanel({ key = '', businesses = BUSINESSES, links = [200, NO_L
       const title = `${url.hostname} ${url.pathname}`;
       return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head><title>${title}</title></head><body><h1>${title}</h1><p>${'Some words. '.repeat(60)}</p></body></html>` });
     }
+    if (url.href.startsWith('https://www.google.com/search?')) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: SERP });
     if (url.origin === 'https://seobandwagon.com' && url.pathname.startsWith('/api/')) {
       const path = url.pathname.slice(4);
       api.push(`${request.method()} ${path}`);
@@ -167,6 +169,9 @@ test('the header and tabs stay put while the content scrolls, and nothing is wid
       expect(await panel.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
 
       expect(await outside(), `PAGE, ${width}px`).toEqual([]);
+      await panel.locator('#spTab-search').click();
+      await expect(panel.locator('#spPanel')).toHaveText('Open a Google results page to see your positions here.');
+      expect(await outside(), `SEARCH, ${width}px`).toEqual([]);
       await panel.locator('#spTab-local').click();
       await expect(panel.locator('#spBody')).toContainText('Choose a location');
       expect(await outside(), `LOCAL, ${width}px`).toEqual([]);
@@ -283,6 +288,82 @@ test('PAGE: the line under Scan says where the analysis goes, and that is where 
       await panel.locator(SCAN).click();
       await expect.poll(() => api.filter(isUpload)).toHaveLength(1);
     });
+  });
+});
+
+test("SEARCH: the summary is the overlay's own rows, and Show table opens its table", async () => {
+  test.setTimeout(120_000);
+  await withPanel({}, async ({ context, worker, panel, openPanel, api, local }) => {
+    const google = 'https://www.google.com/search?q=best+crm+for+nonprofits';
+    const page = await visit(context, google);
+    const bars = page.locator('.sbw-serp-bar');
+    await expect(bars.first()).toBeVisible();
+    // The table's rows: each result's position, site and address.
+    const tableRows = page.locator('.sbw-serp-tools [data-role="table"] tbody tr');
+    await expect(tableRows).toHaveCount(await bars.count());
+    const rows = await tableRows.evaluateAll((trs) => trs.map((tr) => ({
+      position: tr.cells[0].textContent,
+      site: tr.querySelector('.sbw-table-host').textContent,
+      url: tr.querySelector('a').href
+    })));
+    const [first, last] = [rows[0], rows.at(-1)];
+    expect(first.site).not.toBe(last.site);
+
+    // Folded, with three sites listed; the working one is lowest on the page.
+    await worker.evaluate((o) => chrome.storage.local.set(o), {
+      serpSettings: { collapsed: true, ownSites: ['nowhere.example', first.site, last.site] },
+      sbwWorkingOn: { site: last.site, pinned: false, locations: {} }
+    });
+    const tools = page.locator('.sbw-serp-tools');
+    await expect(tools).toHaveAttribute('data-collapsed', 'true');
+    const before = await local(null);
+
+    await openPanel();
+    await expect(panel.locator('#spTab-search')).toHaveAttribute('aria-selected', 'true');
+    const line = (n) => panel.locator('#spPanel [data-site]').nth(n);
+    const matches = async (n, site) => {
+      await expect(line(n)).toHaveAttribute('data-site', site);
+      const own = rows.filter((r) => r.site === site || r.site.endsWith('.' + site));
+      expect(await line(n).locator('.se-at b').allTextContents()).toEqual(own.map((r) => '#' + r.position));
+      expect(await line(n).locator('.se-at [title]').evaluateAll((els) => els.map((e) => e.title))).toEqual(own.map((r) => r.url));
+    };
+    await matches(0, last.site);
+    await matches(1, first.site);
+    await expect(line(2)).toHaveText(/^\s*nowhere\.example\s+not on this page\s*$/);
+    await expect(panel.locator('#spPanel')).toContainText('Search: best crm for nonprofits');
+    await expect(panel.locator('#spPanel [data-act="connect"]')).toBeVisible();
+    for (const width of [320, 360]) {
+      await panel.setViewportSize({ width, height: 620 });
+      expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+
+    await panel.locator('#spPanel [data-act="table"]').click();
+    await expect(panel.locator('#spPanel [role="status"]')).toHaveText('The table is open in the SEO Bandwagon panel on the page.');
+    await expect(tools).toHaveAttribute('data-collapsed', 'false');
+    await expect(tools.locator('[data-role="table"] table')).toBeVisible();
+
+    await test.step('each new results page is read as it loads, with no reload asked for', async () => {
+      await panel.evaluate(() => {
+        window.said = [];
+        new MutationObserver(() => window.said.push(document.getElementById('spPanel').textContent)).observe(document.getElementById('spPanel'), { childList: true });
+      });
+      for (let i = 1; i <= 5; i++) {
+        await page.goto(`${google}+${i}`);
+        await expect(panel.locator('#spPanel')).toContainText(`Search: best crm for nonprofits ${i}`);
+        await matches(0, last.site);
+      }
+      await page.reload();
+      await panel.waitForTimeout(500);
+      await matches(0, last.site);
+      expect((await panel.evaluate(() => window.said)).filter((t) => t.includes('Reload'))).toEqual([]);
+    });
+
+    // Nothing about the page is kept, and nothing is sent to the account.
+    expect(await local(null)).toEqual(before);
+    // (The worker's own buffer of redirects, older than the panel, is not its.)
+    const session = await worker.evaluate(() => chrome.storage.session.get(null));
+    expect(Object.keys(session).filter((k) => !k.startsWith('redirects:') && JSON.stringify(session[k]).includes('nonprofits'))).toEqual([]);
+    expect(api).toEqual([]);
   });
 });
 

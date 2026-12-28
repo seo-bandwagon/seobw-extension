@@ -798,6 +798,13 @@ function handleMessage(msg) {
       return PREVIEW_STATE === 'nap-perfect' ? FX.napPerfect : FX.napDrift;
     case 'getCachedAnalysis': return PREVIEW_STATE === 'not-scanned' ? { hit: false } : { hit: true, data: SEO_FIXTURE };
     // The side panel's "Working on" list: the account's tracked sites.
+    // The overlay's answer to the side panel's SEARCH tab (state `serp-page`).
+    case 'serpStatus': return {
+      rows: 10, headings: 10, query: 'plumbers near austin', aiState: 'loaded', aiCitations: 5, figuresOn: true, study: false,
+      ownResults: [{ site: 'plumbingpros.com', position: 4, url: 'https://plumbingpros.com/austin/emergency-plumber' }],
+      ownAbsent: [{ site: 'northsidedental.com', results: 10 }], figures: { state: 'ok' }
+    };
+    case 'serpShowTable': return { ok: true };
     case 'accountSites': return { ok: true, sites: ['northsidedental.com', 'plumbingpros.com'] };
     case 'storeAnalysis': return { ok: true };
     // src/content/analyzer.js's collectLinks() reply, consumed by

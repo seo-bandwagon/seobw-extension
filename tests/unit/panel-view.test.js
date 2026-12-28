@@ -358,6 +358,103 @@ describe('the directory card', () => {
   });
 });
 
+describe('the summary of a Google results page', () => {
+  const STATUS = {
+    rows: 10, headings: 10, query: 'plumber tacoma',
+    ownResults: [
+      { site: 'acme.com', position: 3, url: 'https://www.acme.com/plumbing?x=1' },
+      { site: 'acme.com', position: 7, url: 'https://blog.acme.com/' }
+    ],
+    ownAbsent: [{ site: 'bolt.io', results: 10 }],
+    aiState: 'none', aiCitations: 0, figuresOn: true, study: false, figures: { state: 'ok' }
+  };
+  const card = (over, sites = ['acme.com', 'bolt.io']) => {
+    const div = document.createElement('div');
+    div.innerHTML = V.searchSummary(over === null ? null : { ...STATUS, ...over }, sites);
+    return div;
+  };
+  const words = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+  const siteRows = (d) => [...d.querySelectorAll('[data-site]')].map((li) => [li.dataset.site, words(li)]);
+  const acts = (d) => [...d.querySelectorAll('button')].map((b) => [b.dataset.act, b.textContent]);
+
+  it('names the search, and says it reads the page being viewed', () => {
+    expect(words(card())).toContain('Results page you are viewing');
+    expect(words(card())).toContain('Search: plumber tacoma');
+    expect(words(card({ query: '' }))).not.toContain('Search:');
+  });
+
+  it('gives each listed site its positions and addresses, or "not on this page", in the order given', () => {
+    expect(siteRows(card())).toEqual([
+      ['acme.com', 'acme.com #3 www.acme.com/plumbing #7 blog.acme.com'],
+      ['bolt.io', 'bolt.io not on this page']
+    ]);
+    expect(siteRows(card({}, ['bolt.io', 'acme.com'])).map(([s]) => s)).toEqual(['bolt.io', 'acme.com']);
+  });
+
+  it('says so when Google gave only the site and not the page', () => {
+    const d = card({ ownResults: [{ site: 'acme.com', position: 2, url: '' }] });
+    expect(siteRows(d)[0][1]).toBe('acme.com #2 page address not shown by Google');
+  });
+
+  it('with no listed site, offers the setting', () => {
+    const d = card({ ownResults: [], ownAbsent: [] }, []);
+    expect(siteRows(d)).toEqual([]);
+    expect(words(d)).toContain('None of your sites is listed yet.');
+    expect(acts(d)).toContainEqual(['settings', 'Add your site']);
+  });
+
+  it('claims no site is missing from a page with no results read', () => {
+    const d = card({ rows: 0, headings: 0, ownResults: [], ownAbsent: [] });
+    expect(words(d)).toContain('No web results to read on this page.');
+    expect(words(d)).not.toContain('not on this page');
+    expect(acts(d)).toEqual([]);
+    expect(words(card({ rows: 0, headings: 4, ownResults: [], ownAbsent: [] }))).toContain("Couldn't read the results on this page.");
+  });
+
+  it.each([
+    ['none', 0, 'AI Overview: none on this page'],
+    ['empty', 0, 'AI Overview: on this page, with no text loaded'],
+    ['empty', 2, 'AI Overview: on this page, with no text loaded, 2 sources'],
+    ['loaded', 0, 'AI Overview: on this page, 0 sources'],
+    ['loaded', 1, 'AI Overview: on this page, 1 source'],
+    ['loaded', 5, 'AI Overview: on this page, 5 sources']
+  ])('the AI Overview line is its state and its number of sources: %s, %i', (aiState, aiCitations, line) => {
+    const d = card({ aiState, aiCitations });
+    expect(words(d.querySelector('[data-role="ai"]'))).toBe(line);
+    // The owner's ruling: nothing about a site being in it, and no score.
+    expect(words(d)).not.toMatch(/\bcit(e|ed|es|ation|ations)\b|includ|mention|score/i);
+  });
+
+  it('with figures off, offers "Turn on figures"', () => {
+    expect(acts(card({ figuresOn: false }))).toContainEqual(['settings', 'Turn on figures']);
+    expect(words(card())).not.toContain('Turn on figures');
+  });
+
+  it('signed out, offers to connect and not the setting', () => {
+    const d = card({ figuresOn: false, figures: { state: 'no_key' } });
+    expect(acts(d)).toContainEqual(['connect', 'Connect free to see figures']);
+    expect(words(d)).not.toContain('Turn on figures');
+  });
+
+  it('in a study tab, says figures are off there and offers nothing to turn on', () => {
+    const d = card({ figuresOn: false, study: true, figures: { state: 'study_tab' } });
+    expect(words(d)).toContain('Figures are off in a study search.');
+    expect(acts(d)).toEqual([['table', 'Show table']]);
+  });
+
+  it('with no answer, asks for a reload and nothing else', () => {
+    expect(words(card(null))).toBe('Reload this page to read it.');
+    expect(card(null).querySelector('button')).toBeNull();
+  });
+
+  it('escapes the search, the sites and the addresses', () => {
+    const evil = '<img src=x onerror=alert(1)>"';
+    const d = card({ query: evil, ownResults: [{ site: evil, position: evil, url: `https://a.com/${evil}` }] }, [evil]);
+    expect(d.querySelector('img')).toBeNull();
+    expect(words(d)).toContain(evil);
+  });
+});
+
 describe('the citation for a directory', () => {
   const match = (url) => (/yelp\.com/.test(url) ? { name: 'Yelp', domain: 'yelp.com' } : /bbb\.org/.test(url) ? { name: 'BBB', domain: 'bbb.org' } : null);
   const yelp = { name: 'Yelp', domain: 'yelp.com' };

@@ -578,3 +578,99 @@ describe('the absent-site line, in the popup too', () => {
     expect(many).toContain('2 more of your sites are not in these results either.');
   });
 });
+
+describe('what the side panel reads of the page', () => {
+  const ask = (action) => {
+    let reply;
+    const kept = listeners.map((fn) => fn({ action }, {}, (r) => { reply = r; }));
+    return { get reply() { return reply; }, kept: kept.includes(true) };
+  };
+  const status = () => ask('serpStatus').reply;
+  const table = () => document.querySelector('.sbw-serp-tools');
+  const AI = '<div data-subtree="aimc"></div>';
+
+  it('the search, and each listed site\'s results with their addresses', async () => {
+    stored.serpSettings = { ownSites: ['beta.example', 'nowhere.example'] };
+    freshDom(SEARCH, DOMAINS);
+    await load();
+    const st = status();
+    expect(st.query).toBe(new URLSearchParams(SEARCH).get('q'));
+    expect(st.ownResults).toEqual([{ site: 'beta.example', position: 2, url: 'https://beta.example/page-1' }]);
+    expect(st.ownSites).toEqual([2]);
+  });
+
+  it('a result known only by its site has no address to give', async () => {
+    stored.serpSettings = { ownSites: ['beta.example'] };
+    freshDom(SEARCH, DOMAINS);
+    const link = document.querySelectorAll('#rso a')[1];
+    link.href = '/goto?url=opaque';
+    link.insertAdjacentHTML('beforeend', '<cite>https://beta.example</cite>');
+    await load();
+    expect(status().ownResults).toEqual([{ site: 'beta.example', position: 2, url: '' }]);
+  });
+
+  it("the AI Overview's state", async () => {
+    freshDom(SEARCH, DOMAINS);
+    await load();
+    expect(status().aiState).toBe('none');
+    document.getElementById('center_col').insertAdjacentHTML('afterbegin', AI);
+    expect(status().aiState).toBe('empty');
+    document.querySelector('[data-subtree="aimc"]').textContent = 'Plumbers fix pipes and drains.';
+    expect(status().aiState).toBe('loaded');
+  });
+
+  it.each([
+    ['on', {}, {}, true],
+    ['off in settings', { figuresOn: false }, {}, false],
+    ['with nothing shown on Google', { overlay: false }, {}, false],
+    ['not said yes to', {}, { serpFigures: { state: 'needs_consent' } }, false],
+    ['signed out', {}, { serpFigures: { state: 'no_key' } }, true],
+    ['in a study tab', {}, { aioStudyTab: { study: true, termId: 't', keyword: 'k', accepted: true, status: 'open', today: 'ready', page: { ok: true } } }, false]
+  ])('figures %s', async (name, settings, answers, on) => {
+    stored.serpSettings = settings;
+    Object.assign(replies, answers);
+    freshDom(SEARCH, DOMAINS);
+    await load();
+    expect(status().figuresOn).toBe(on);
+  });
+
+  it('asked before the settings are read, answers once they are', async () => {
+    stored.serpSettings = { ownSites: ['beta.example'] };
+    freshDom(SEARCH, DOMAINS);
+    const read = window.chrome.storage.local.get;
+    let go;
+    window.chrome.storage.local.get = vi.fn((k) => new Promise((r) => { go = () => r(read(k)); }));
+    await load();
+    const early = ask('serpStatus');
+    expect(early.reply).toBeUndefined();
+    expect(early.kept).toBe(true); // the channel is held open for the answer
+    window.chrome.storage.local.get = read;
+    go();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(early.reply.ownResults).toHaveLength(1);
+  });
+
+  it('serpShowTable opens the folded panel, and changes no setting', async () => {
+    stored.serpSettings = { collapsed: true };
+    freshDom(SEARCH, DOMAINS);
+    await load();
+    expect(table().getAttribute('data-collapsed')).toBe('true');
+    expect(ask('serpShowTable').reply).toEqual({ ok: true });
+    expect(table().getAttribute('data-collapsed')).toBe('false');
+    expect(table().querySelector('[data-role="body"]').hidden).toBe(false);
+    expect(table().querySelector('[data-role="table"] table')).not.toBeNull();
+    expect(window.chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('serpShowTable says when there is no table', async () => {
+    stored.serpSettings = { overlay: false };
+    freshDom(SEARCH, DOMAINS);
+    await load();
+    expect(ask('serpShowTable').reply).toEqual({ ok: false });
+    stored.serpSettings = { collapsed: true };
+    listeners.length = 0;
+    freshDom(SEARCH, []);
+    await load();
+    expect(ask('serpShowTable').reply).toEqual({ ok: false });
+  });
+});

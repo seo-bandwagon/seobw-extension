@@ -252,6 +252,63 @@
     </div>`;
   }
 
+  /** One listed site on the results page: where it is, or that it is not. */
+  function siteLine(site, results) {
+    const found = results.filter((r) => r.site === site).map((r) => {
+      const address = viewingText(r.url, VIEWING_MAX);
+      return `<span class="se-at"><b>#${esc(r.position)}</b> ${address
+        ? `<span title="${esc(r.url)}">${esc(address)}</span>` : 'page address not shown by Google'}</span>`;
+    });
+    return `<li data-site="${esc(site)}"><span class="se-site">${esc(site)}</span>
+          ${found.join('\n          ') || '<span class="se-at">not on this page</span>'}</li>`;
+  }
+
+  // The overview's state and its number of sources, and nothing about whose
+  // sites they are: the owner's ruling is no AI score and no citation claim.
+  function aiLine({ aiState, aiCitations }) {
+    if (aiState === 'none') return 'AI Overview: none on this page';
+    const n = Number(aiCitations) || 0;
+    const sources = `${n} source${n === 1 ? '' : 's'}`;
+    if (aiState === 'loaded') return `AI Overview: on this page, ${sources}`;
+    return `AI Overview: on this page, with no text loaded${n ? `, ${sources}` : ''}`;
+  }
+
+  /**
+   * SEARCH on a Google results page. `status` is the overlay's 'serpStatus'
+   * answer (src/overlay/serp-overlay.js), null when the page gave none.
+   * `sites`: the listed sites the overlay looked for, in the order to show.
+   * Its buttons (`data-act`): 'table', 'settings' and 'connect'.
+   */
+  function searchSummary(status, sites) {
+    if (!status) return '<p class="pg-line" role="status">Reload this page to read it.</p>';
+    const act = (name, label) => `<button type="button" class="sp-ctx-btn" data-act="${name}">${label}</button>`;
+    let where;
+    if (!status.rows) {
+      where = `<p class="pg-line">${status.headings
+        ? "Couldn't read the results on this page. Google may have changed its layout."
+        : 'No web results to read on this page.'}</p>`;
+    } else if (!sites.length) {
+      where = `<p class="pg-line">None of your sites is listed yet. ${act('settings', 'Add your site')}</p>`;
+    } else {
+      where = `<ul class="se-list">${sites.map((site) => siteLine(site, status.ownResults)).join('\n        ')}</ul>`;
+    }
+    let figures = '';
+    if (status.study) figures = 'Figures are off in a study search.';
+    else if (status.figures && status.figures.state === 'no_key') figures = act('connect', 'Connect free to see figures');
+    else if (!status.figuresOn) figures = `Figures are off. ${act('settings', 'Turn on figures')}`;
+    return `<section>
+        <h2 class="pg-eyebrow">Results page you are viewing</h2>
+        ${status.query ? `<p class="pg-line se-query">Search: <b>${esc(status.query)}</b></p>` : ''}
+        <p class="pg-line" data-role="ai">${aiLine(status)}</p>
+        ${figures ? `<p class="pg-line se-act">${figures}</p>` : ''}
+        ${status.rows ? `<p class="pg-line se-act">${act('table', 'Show table')} <span role="status"></span></p>` : ''}
+      </section>
+      <section>
+        <h2 class="pg-eyebrow">Your sites on this page</h2>
+        ${where}
+      </section>`;
+  }
+
   const MOVED = 'You have moved to another page. This saves the page above.';
   const NO_KIND = 'Choose at least one kind.';
 
@@ -462,7 +519,7 @@
 
   return {
     header, viewingText, viewingParts, scanLine, settled, tabFor, tabAfterKey,
-    paintTablist, bindTablist, localState, citationOn, directoryCard,
+    paintTablist, bindTablist, localState, citationOn, directoryCard, searchSummary,
     scannedLine, accountMark, locationText, isCurrent,
     saveForm, noteCount, MOVED, NO_KIND, viewSwitch, savedList, newestFirst, auditList, hasLinks,
     isConnected, pageName

@@ -1764,6 +1764,22 @@
     return sites.filter((site) => !rows.some((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, [site]))).map((site) => ({ site, results: rows.length }));
   }
 
+  // The listed sites that are in them, for the side panel: one entry a result
+  // and site. `url` is '' where Google gave only the result's site.
+  function ownResults(rows) {
+    const sites = ownSites();
+    return rows.filter((r) => !r.siteUnknown).flatMap((r) =>
+      sites.filter((site) => Settings.isOwnSite(r.domain, [site]))
+        .map((site) => ({ site, position: r.position, url: r.urlResolved === false ? '' : r.url })));
+  }
+
+  // Can figures show on this page? Not in a study tab, not with them or the
+  // bars switched off in settings, and not before the person said yes to them.
+  // Signed out is not "off": `figures.state` says no_key.
+  function figuresShow() {
+    return settings.overlay && settings.figuresOn && !studyInfo && !['study_tab', 'needs_consent'].includes(figState.state);
+  }
+
   // ---------- Analyze top 10, the table, AI Overview sources (1.12.0) ----------
 
   function currentRows() {
@@ -2027,6 +2043,17 @@
       toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       toggle.textContent = collapsed ? 'Show' : 'Hide';
     }
+  }
+
+  // The side panel's "Show table": this page only, so nothing is saved.
+  // False when the page has no table (no results read, or the panel is off).
+  function showTable() {
+    const box = toolbarEl && toolbarEl.isConnected && toolbarEl.querySelector('[data-role="table"]');
+    if (!box) return false;
+    if (!box.querySelector('table')) renderTable(); // may still be waiting its turn
+    if (!box.querySelector('table')) return false;
+    setCollapsed(false);
+    return true;
   }
 
   function renderToolbar() {
@@ -2339,9 +2366,16 @@
     observer.observe(target, { childList: true, subtree: true });
   }
 
+  // The settings and the listed sites are read. A panel that asks as the page
+  // finishes loading can be earlier than that.
+  let ready = false;
+  let markReady;
+  const whenReady = new Promise((resolve) => { markReady = () => { ready = true; resolve(); }; });
+
   async function init() {
     settings = await readSettings();
     accountSites = await readAccountSites();
+    markReady();
     processResults();
     startObserver();
     // The cached answer may be older than the account's newest tracker: the
@@ -2410,36 +2444,51 @@
         sendResponse({ ok: true });
         return;
       }
+      if (msg && msg.action === 'serpShowTable') {
+        sendResponse({ ok: showTable() });
+        return;
+      }
       if (!msg || msg.action !== 'serpStatus') return;
-      const root = document.querySelector('#rso') || document.querySelector('#search');
-      const rows = S.parseResults(document);
-      sendResponse({
-        rows: rows.length,
-        headings: root ? root.querySelectorAll('h3').length : 0,
-        questions: S.parsePaa(document).length,
-        checked: rows.filter((r) => (checksByKey.get(r._key) || {}).state === 'done').length,
-        features: S.detectFeatures(document),
-        aiCitations: S.aiOverviewCitations(document).length,
-        ownSites: rows.filter((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, ownSites())).map((r) => r.position),
-        // 1.15.0: the listed sites that are not in the results covered, each with
-        // how many results that is (the popup says so).
-        ownAbsent: absentSites(),
-        // 1.13.3: a tab the AI Overview study opened (the popup says figures
-        // and keyword data are off there, and offers no Load figures).
-        study: !!studyInfo,
-        figures: {
-          state: studyInfo ? 'study_tab' : figState.state,
-          code: figState.code || null,
-          loaded: rows.filter((r) => figuresByKey.has(r._key)).length,
-          plan: figState.plan || null,
-          allowance: figState.allowance || null,
-          lookups: figState.lookups || null,
-          notice: figState.notice || null
-        },
-        // 1.13.0: keyword data's state, for the popup.
-        keywords: keywordsView() ? keywordsView().status() : null
-      });
+      if (ready) { sendResponse(pageStatus()); return; }
+      whenReady.then(() => sendResponse(pageStatus()));
+      return true; // answered later
     });
+  }
+
+  function pageStatus() {
+    const root = document.querySelector('#rso') || document.querySelector('#search');
+    const rows = S.parseResults(document);
+    return {
+      rows: rows.length,
+      headings: root ? root.querySelectorAll('h3').length : 0,
+      questions: S.parsePaa(document).length,
+      checked: rows.filter((r) => (checksByKey.get(r._key) || {}).state === 'done').length,
+      features: S.detectFeatures(document),
+      aiCitations: S.aiOverviewCitations(document).length,
+      ownSites: rows.filter((r) => !r.siteUnknown && Settings.isOwnSite(r.domain, ownSites())).map((r) => r.position),
+      // 1.15.0: the listed sites that are not in the results covered, each with
+      // how many results that is (the popup says so).
+      ownAbsent: absentSites(),
+      // 1.13.3: a tab the AI Overview study opened (the popup says figures
+      // and keyword data are off there, and offers no Load figures).
+      study: !!studyInfo,
+      figures: {
+        state: studyInfo ? 'study_tab' : figState.state,
+        code: figState.code || null,
+        loaded: rows.filter((r) => figuresByKey.has(r._key)).length,
+        plan: figState.plan || null,
+        allowance: figState.allowance || null,
+        lookups: figState.lookups || null,
+        notice: figState.notice || null
+      },
+      // 1.13.0: keyword data's state, for the popup.
+      keywords: keywordsView() ? keywordsView().status() : null,
+      // For the side panel's SEARCH tab.
+      query: currentQuery(),
+      ownResults: ownResults(rows),
+      aiState: S.aiOverviewState(document),
+      figuresOn: figuresShow()
+    };
   }
 
   if (document.readyState === 'loading') {
