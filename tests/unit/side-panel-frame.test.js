@@ -394,7 +394,7 @@ describe('SEARCH', () => {
     const p = await open({ local: YES });
     answers(GONE);
     await load(p, G);
-    expect(text('#spPanel')).toBe('Reading the page…');
+    expect(text('#spPanel')).toBe('Reading the page… Read again');
     answers(STATUS);
     await loaded(p);
     expect(sites()).toEqual(['b.com', 'c.com', 'a.com']);
@@ -411,7 +411,7 @@ describe('SEARCH', () => {
     // The same address loads again.
     p.ev.committed.fire({ tabId: 7, frameId: 0, url: G });
     await settle();
-    expect(text('#spPanel')).toBe('Reading the page…');
+    expect(text('#spPanel')).toBe('Reading the page… Read again');
     answers(STATUS);
     await loaded(p);
     expect(sites()).toHaveLength(3);
@@ -524,6 +524,69 @@ describe('SEARCH', () => {
     expect(b.textContent).toBe('Turn on figures');
     b.click();
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome-extension://ourid/src/options/options.html#google-results' });
+  });
+
+  it('follows the figures setting and its yes, asking the page in front once a change', async () => {
+    const p = await open({ key: KEY, local: { ...VALID, ...typed('a.com') } });
+    answers(STATUS);
+    await p.go(G);
+    expect(text('#spPanel')).toContain('Turn on figures');
+    const before = asked().length;
+    const put = async (key, newValue) => {
+      const oldValue = p.data[key];
+      p.data[key] = newValue;
+      p.ev.changed.fire({ [key]: { oldValue, newValue } }, 'local');
+      await settle();
+    };
+    await put('sbwConsent', YES.sbwConsent);
+    expect(asked()).toHaveLength(before + 1);
+    expect(asked().at(-1)[0]).toBe(7);
+    expect(text('#spPanel')).not.toContain('Turn on figures');
+    answers({ ...STATUS, figuresOn: false });
+    await put('serpSettings', { ownSites: ['a.com'], figuresOn: false });
+    expect(asked()).toHaveLength(before + 2);
+    expect(text('#spPanel')).toContain('Turn on figures');
+    // Another setting or another yes says nothing about figures.
+    await put('serpSettings', { ownSites: ['a.com'], figuresOn: false, collapsed: true });
+    await put('sbwConsent', { ...YES.sbwConsent, keywordData: { acceptedAt: 2, version: 1 } });
+    expect(asked()).toHaveLength(before + 2);
+    expect(p.sets('sbwConsent')).toEqual([]);
+    expect(p.sets('serpSettings')).toEqual([]);
+  });
+
+  it('the figures setting repaints no other tab of the panel, and no rank changes', async () => {
+    const p = await open({ local: typed('a.com') });
+    const root = () => $('#spPanel').firstElementChild;
+    const accept = async (acceptedAt) => {
+      p.ev.changed.fire({ sbwConsent: { oldValue: {}, newValue: { serpFigures: { acceptedAt, version: 2 } } } }, 'local');
+      await settle();
+    };
+    const run = () => $('#spPanel').dataset.run;
+    for (const name of ['page', 'local', 'work', 'search']) {
+      await click(`#spTab-${name}`);
+      const [was, painted] = [root(), run()];
+      await accept(1);
+      expect([root(), run()], name).toEqual([was, painted]);
+    }
+    expect(asked()).toEqual([]);
+  });
+
+  it('Read again works while the page still loads', async () => {
+    const p = await open({ local: YES });
+    answers(GONE);
+    await load(p, G);
+    expect(asked()).toHaveLength(1);
+    $(READ).focus();
+    await click(READ);
+    expect(asked()).toHaveLength(2);
+    expect(text('#spPanel')).toBe('Reading the page… Read again Still no answer.');
+    expect(document.activeElement).toBe($(READ));
+    answers(STATUS);
+    await click(READ);
+    expect(sites()).toHaveLength(3);
+    // Loaded, the page is asked as before.
+    await loaded(p);
+    expect(asked()).toHaveLength(4);
   });
 
   it('signed out: the positions, and Connect', async () => {

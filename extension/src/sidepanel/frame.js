@@ -12,9 +12,10 @@
  *   watches                 optional: 'businesses' (and whether the site is
  *                           settled), 'opportunities' (the saved list),
  *                           'key' (another account), 'sites' (the site list),
- *                           'settled' (siteSettled) and 'loading' (the front
- *                           tab's page has loaded), what else it paints again
- *                           for.
+ *                           'settled' (siteSettled), 'loading' (the front
+ *                           tab's page has loaded) and 'figures' (on a Google
+ *                           page: figures were turned on or off), what else
+ *                           it paints again for.
  *
  * Under every tab, Save opportunity and its form (save-opportunity.js). The
  * form is outside the tab's body, so nothing that repaints the body or the
@@ -68,6 +69,7 @@ let account = null;      // accountState()'s last answer
 let loads = 0;           // the front tab started loading again
 let opportunities = 0;   // the saved list changed
 let keys = 0;            // the account's key changed
+let figures = 0;         // figures on Google were turned on or off
 
 // A website on a directory's host is a page there, not the business's site.
 const isShared = (host) => !!globalThis.matchDirectory(`https://${host}`);
@@ -155,6 +157,7 @@ function bodyKey() {
     sites: siteList,
     settled: () => ctx.siteSettled,
     loading: () => ctx.loading,
+    figures: () => ctx.kind === 'google' && figures,
   };
   return JSON.stringify([
     current, ctx.tabId, ctx.url, loads, ctx.kind, ctx.site,
@@ -415,6 +418,18 @@ export function retryAccount() {
 
 /* --------------------------------- storage --------------------------------- */
 
+/**
+ * Did this change turn figures on Google on or off? The overlay shows them
+ * with both its settings on and the person's yes; its other settings (folded,
+ * the columns) and the other flows' yeses are no reason to ask the page again.
+ */
+function figuresChanged(changes) {
+  const differs = (key, part) => !!changes[key] &&
+    JSON.stringify(part(changes[key].oldValue)) !== JSON.stringify(part(changes[key].newValue));
+  return differs(S.STORAGE_KEY, (raw) => { const s = S.normalize(raw); return [s.overlay, s.figuresOn]; }) ||
+    differs(globalThis.SBWConsent.STORAGE_KEY, (records) => (records && records.serpFigures) || null);
+}
+
 function watchStorage() {
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'sync' && changes.apiKey) {
@@ -440,8 +455,10 @@ function watchStorage() {
       working = W.isState(state) ? state : null;
     }
     if (changes.sbwOpportunities) opportunities++;
+    const turned = figuresChanged(changes);
+    if (turned) figures++;
     if (changes[S.STORAGE_KEY]) typedSites = (await S.load()).ownSites;
-    if (changes[W.STORAGE_KEY] || changes[S.STORAGE_KEY] || changes.sbwOpportunities) repaint();
+    if (changes[W.STORAGE_KEY] || changes[S.STORAGE_KEY] || changes.sbwOpportunities || turned) repaint();
   });
 }
 

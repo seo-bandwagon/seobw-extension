@@ -478,6 +478,13 @@ describe('the summary of a Google results page', () => {
     expect(acts(card(null))).toEqual([['read', 'Read again']]);
   });
 
+  it('while the page loads, says so and offers to read again', () => {
+    const d = document.createElement('div');
+    d.innerHTML = V.searchReading();
+    expect(words(d)).toBe('Reading the page… Read again');
+    expect(acts(d)).toEqual([['read', 'Read again']]);
+  });
+
   it('escapes the search, the sites and the addresses', () => {
     const evil = '<img src=x onerror=alert(1)>"';
     const d = card({ query: evil, ownResults: [{ site: evil, position: evil, url: `https://a.com/${evil}` }] }, [evil]);

@@ -282,6 +282,17 @@
     return `AI Overview: there when this page was read, with no text loaded${n ? `, ${sources}` : ''}`;
   }
 
+  const act = (name, label) => `<button type="button" class="sp-ctx-btn" data-act="${name}">${label}</button>`;
+  const actions = (...buttons) => `<p class="pg-line se-act">${buttons.join(' ')} <span data-role="note" role="status"></span></p>`;
+
+  /** SEARCH on a Google results page that has not answered and still loads. */
+  function searchReading() {
+    return `<section>
+        <p class="pg-line" role="status">Reading the page…</p>
+        ${actions(act('read', 'Read again'))}
+      </section>`;
+  }
+
   /**
    * SEARCH on a Google results page. `status` is the overlay's 'serpStatus'
    * answer (src/overlay/serp-overlay.js), null when the page gave none.
@@ -292,8 +303,6 @@
    * [data-role="note"] is for what a click on the first two came to.
    */
   function searchSummary(status, sites, working) {
-    const act = (name, label) => `<button type="button" class="sp-ctx-btn" data-act="${name}">${label}</button>`;
-    const actions = (...buttons) => `<p class="pg-line se-act">${buttons.join(' ')} <span data-role="note" role="status"></span></p>`;
     if (!status) {
       return `<section>
         <p class="pg-line">This page did not answer. If it was open before the extension was installed or updated, reload this page to read it.</p>
@@ -634,7 +643,7 @@
 
   return {
     header, viewingText, viewingParts, scanLine, settled, tabFor, tabAfterKey,
-    paintTablist, bindTablist, localState, citationOn, directoryCard, searchSummary,
+    paintTablist, bindTablist, localState, citationOn, directoryCard, searchReading, searchSummary,
     rankTrackers, rankState, rankView,
     scannedLine, accountMark, locationText, isCurrent,
     saveForm, noteCount, MOVED, NO_KIND, viewSwitch, savedList, newestFirst, auditList, hasLinks,

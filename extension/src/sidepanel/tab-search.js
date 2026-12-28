@@ -4,7 +4,8 @@
  * already on that page read them (serp-overlay.js, 'serpStatus'). The figures
  * and the table stay on the page; "Show table" opens it there.
  *
- * The page is asked when this tab is painted and on "Read again", so only
+ * The page is asked when this tab is painted, which a change of the figures
+ * setting or its yes also brings about, and on "Read again", so only
  * while SEARCH shows and only the tab in front, never on a timer. Google can
  * change the page after that, so what shows is worded as a reading. It is
  * kept nowhere but here on screen.
@@ -27,7 +28,7 @@ const V = globalThis.SBWPanelView;
 // The site list says which sites the overlay looks for; a page that has
 // loaded can answer where it could not before. Rank changes wait for the site
 // to be settled, and belong to one account.
-export const watches = ['sites', 'loading', 'settled', 'key'];
+export const watches = ['sites', 'loading', 'settled', 'key', 'figures'];
 
 function show(body, ctx, markup) {
   const root = document.createElement('div');
@@ -98,14 +99,11 @@ async function read(body, ctx, run, again = false) {
     globalThis.SBWConsent.acceptance('serpFigures').then(Boolean),
   ]);
   if (!V.isCurrent(body, run)) return;
-  if (!status && ctx.loading) {
-    // Asked again when the tab has loaded.
-    show(body, ctx, line('Reading the page…'));
-    return;
-  }
+  // Without an answer while the tab loads: it is asked again once loaded, and
+  // on a click, since the page may answer long before all of it is here.
   const root = show(body, ctx, status
     ? V.searchSummary(withAccount(status, ctx, accepted), sitesOf(status, ctx.site), ctx.site)
-    : V.searchSummary(null, []));
+    : ctx.loading ? V.searchReading() : V.searchSummary(null, []));
   root.addEventListener('click', (e) => onClick(e, body, ctx, run, root));
   if (!again) return;
   root.querySelector('[data-role="note"]').textContent = status ? 'The page was read again.' : 'Still no answer.';
