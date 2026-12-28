@@ -43,8 +43,9 @@ test.beforeAll(() => {
 });
 test.afterAll(() => rmSync(copy, { recursive: true, force: true }));
 
-/** Runs `body` with a fresh profile; `links`: what /link-building/results answers. */
-async function withPanel({ key = '', businesses = BUSINESSES, links = [200, NO_LINKS] } = {}, body) {
+/** Runs `body` with a fresh profile; `links`: what /link-building/results answers;
+ *  `google.html`: the results page, which a test may change. */
+async function withPanel({ key = '', businesses = BUSINESSES, links = [200, NO_LINKS], google = { html: SERP } } = {}, body) {
   const context = await chromium.launchPersistentContext('', {
     headless: false,
     acceptDownloads: true,
@@ -66,7 +67,7 @@ async function withPanel({ key = '', businesses = BUSINESSES, links = [200, NO_L
       const title = `${url.hostname} ${url.pathname}`;
       return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head><title>${title}</title></head><body><h1>${title}</h1><p>${'Some words. '.repeat(60)}</p></body></html>` });
     }
-    if (url.href.startsWith('https://www.google.com/search?')) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: SERP });
+    if (url.href.startsWith('https://www.google.com/search?')) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: google.html });
     if (url.origin === 'https://seobandwagon.com' && url.pathname.startsWith('/api/')) {
       const path = url.pathname.slice(4);
       api.push(`${request.method()} ${path}`);
@@ -293,7 +294,8 @@ test('PAGE: the line under Scan says where the analysis goes, and that is where 
 
 test("SEARCH: the summary is the overlay's own rows, and Show table opens its table", async () => {
   test.setTimeout(120_000);
-  await withPanel({}, async ({ context, worker, panel, openPanel, api, local }) => {
+  const served = { html: SERP };
+  await withPanel({ google: served }, async ({ context, worker, panel, openPanel, api, local }) => {
     const google = 'https://www.google.com/search?q=best+crm+for+nonprofits';
     const page = await visit(context, google);
     const bars = page.locator('.sbw-serp-bar');
@@ -329,7 +331,7 @@ test("SEARCH: the summary is the overlay's own rows, and Show table opens its ta
     };
     await matches(0, last.site);
     await matches(1, first.site);
-    await expect(line(2)).toHaveText(/^\s*nowhere\.example\s+not on this page\s*$/);
+    await expect(line(2)).toHaveText(new RegExp(`^\\s*nowhere\\.example\\s+not in the ${rows.length} web results read\\s*$`));
     await expect(panel.locator('#spPanel')).toContainText('Search: best crm for nonprofits');
     await expect(panel.locator('#spPanel [data-act="connect"]')).toBeVisible();
     for (const width of [320, 360]) {
@@ -352,10 +354,20 @@ test("SEARCH: the summary is the overlay's own rows, and Show table opens its ta
         await expect(panel.locator('#spPanel')).toContainText(`Search: best crm for nonprofits ${i}`);
         await matches(0, last.site);
       }
+      // The same address with other results: only asking again can tell.
+      served.html = `<!doctype html><title>Results</title><div id="center_col"><div id="search"><div id="rso"><div class="g"><div>
+        <a href="https://only.example/page"><h3>The only result</h3></a><div>${'Some words. '.repeat(10)}</div></div></div></div></div></div>`;
       await page.reload();
-      await panel.waitForTimeout(500);
-      await matches(0, last.site);
-      expect((await panel.evaluate(() => window.said)).filter((t) => t.includes('Reload'))).toEqual([]);
+      await expect(line(0)).toHaveText(/not in the 1 web result read\s*$/);
+      expect((await panel.evaluate(() => window.said)).filter((t) => t.includes('did not answer'))).toEqual([]);
+    });
+
+    await test.step('an AI Overview that comes later is told on Read again, and only then', async () => {
+      const ai = panel.locator('#spPanel [data-role="ai"]');
+      await expect(ai).toHaveText('AI Overview: none when this page was read');
+      await page.evaluate(() => document.getElementById('center_col').insertAdjacentHTML('afterbegin', '<div data-subtree="aimc">An answer that came late.</div>'));
+      await panel.locator('#spPanel [data-act="read"]').click();
+      await expect(ai).toHaveText('AI Overview: there when this page was read, 0 sources');
     });
 
     // Nothing about the page is kept, and nothing is sent to the account.

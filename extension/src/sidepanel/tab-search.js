@@ -4,9 +4,10 @@
  * already on that page read them (serp-overlay.js, 'serpStatus'). The figures
  * and the table stay on the page; "Show table" opens it there.
  *
- * The page is asked when this tab is painted, so only while SEARCH shows and
- * only the tab in front, never on a timer. The answer, the search among it,
- * is what the panel shows and is kept nowhere else.
+ * The page is asked when this tab is painted and on "Read again", so only
+ * while SEARCH shows and only the tab in front, never on a timer. Google can
+ * change the page after that, so what shows is worded as a reading. It is
+ * kept nowhere but here on screen.
  *
  * render(body, ctx, run) is called by frame.js; after its await it checks
  * that `run` is still current, so a late answer never paints over another
@@ -58,22 +59,31 @@ function withAccount(status, ctx, accepted) {
   return { ...status, figures, figuresOn: status.figuresOn && accepted };
 }
 
-async function onClick(e, ctx, root) {
+async function onClick(e, body, ctx, run, root) {
   const act = e.target.closest('[data-act]')?.dataset.act;
+  // One question at a time: the answer replaces `root`, and this button.
+  if (act === 'read' && !root.dataset.reading) {
+    root.dataset.reading = 'true';
+    await read(body, ctx, run, true);
+  }
   if (act === 'connect') chrome.runtime.openOptionsPage();
   else if (act === 'settings') chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#google-results') });
   else if (act === 'table') {
     const reply = await ask(ctx.tabId, 'serpShowTable');
-    root.querySelector('[role="status"]').textContent = !reply ? 'Reload this page, then try again.'
+    root.querySelector('[data-role="note"]').textContent = !reply ? 'Reload this page, then try again.'
       : reply.ok ? 'The table is open in the SEO Bandwagon panel on the page.' : 'There is no table to open on this page.';
   }
 }
 
-async function googlePage(body, ctx, run) {
+function googlePage(body, ctx, run) {
   // The same page keeps what it shows until the answer is here.
   const shown = body.firstElementChild;
   if (!shown || shown.dataset.page !== `${ctx.tabId} ${ctx.url}`) show(body, ctx, line('Reading the page…'));
+  return read(body, ctx, run);
+}
 
+/** One question to the page, and its answer painted. `again`: from the button. */
+async function read(body, ctx, run, again = false) {
   const [status, accepted] = await Promise.all([
     ask(ctx.tabId, 'serpStatus'),
     globalThis.SBWConsent.acceptance('serpFigures').then(Boolean),
@@ -87,7 +97,11 @@ async function googlePage(body, ctx, run) {
   const root = show(body, ctx, status
     ? V.searchSummary(withAccount(status, ctx, accepted), sitesOf(status, ctx.site))
     : V.searchSummary(null, []));
-  root.addEventListener('click', (e) => onClick(e, ctx, root));
+  root.addEventListener('click', (e) => onClick(e, body, ctx, run, root));
+  if (!again) return;
+  root.querySelector('[data-role="note"]').textContent = status ? 'The page was read again.' : 'Still no answer.';
+  // show() left the keyboard on the body if it was on the old button.
+  if (document.activeElement === body) root.querySelector('[data-act="read"]').focus({ preventScroll: true });
 }
 
 function awayFromGoogle(body, ctx) {

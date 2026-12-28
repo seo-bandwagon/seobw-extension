@@ -327,7 +327,7 @@ describe('SEARCH', () => {
     return m.action === 'serpShowTable' ? table : PAGE;
   });
   const GONE = new Error('Could not establish connection. Receiving end does not exist.');
-  const RELOAD = 'Reload this page to read it.';
+  const RELOAD = 'reload this page to read it.';
   const sites = () => [...document.querySelectorAll('#spPanel [data-site]')].map((n) => n.dataset.site);
   /** Moves the front tab to a Google page, still loading. */
   const load = async (p, url) => {
@@ -357,7 +357,7 @@ describe('SEARCH', () => {
     expect(tab()).toBe('search');
     expect(asked()).toEqual([[7, { action: 'serpStatus' }]]);
     expect(sites()).toEqual(['c.com', 'b.com', 'a.com']);
-    expect(text('#spPanel')).toContain('AI Overview: on this page, 4 sources');
+    expect(text('#spPanel')).toContain('AI Overview: there when this page was read, 4 sources');
     await p.go(G + '&start=10');
     expect(asked()).toHaveLength(2);
     // A pin, a saved page or a title is no reason to ask again.
@@ -405,7 +405,7 @@ describe('SEARCH', () => {
     await load(p, G);
     expect(text('#spPanel')).not.toContain(RELOAD);
     await loaded(p);
-    expect(text('#spPanel')).toBe(RELOAD);
+    expect(text('#spPanel')).toContain(RELOAD);
     // The same address loads again.
     p.ev.committed.fire({ tabId: 7, frameId: 0, url: G });
     await settle();
@@ -432,6 +432,69 @@ describe('SEARCH', () => {
     late[2](STATUS);
     await settle();
     expect(text('#wkBody')).toContain('Nothing saved');
+  });
+
+  const READ = '#spPanel [data-act="read"]';
+
+  it('Read again asks once a click, and paints what the page says now', async () => {
+    const p = await open({ local: YES });
+    answers({ ...STATUS, aiState: 'none', aiCitations: 0 });
+    await p.go(G);
+    expect(text('#spPanel')).toContain('AI Overview: none when this page was read');
+    expect(asked()).toHaveLength(1);
+    answers(STATUS);
+    $(READ).focus();
+    await click(READ);
+    expect(asked()).toHaveLength(2);
+    expect(asked()[1]).toEqual([7, { action: 'serpStatus' }]);
+    expect(text('#spPanel')).toContain('AI Overview: there when this page was read, 4 sources');
+    expect(text('#spPanel [role="status"]')).toBe('The page was read again.');
+    expect(document.activeElement).toBe($(READ));
+    await click(READ);
+    expect(asked()).toHaveLength(3);
+  });
+
+  it('Read again while an answer is awaited asks nothing more', async () => {
+    const p = await open({ local: YES });
+    answers(STATUS);
+    await p.go(G);
+    let answer;
+    chrome.tabs.sendMessage.mockImplementation(() => new Promise((r) => { answer = r; }));
+    await click(READ);
+    await click(READ);
+    expect(asked()).toHaveLength(2);
+    answer(STATUS);
+    await settle();
+    expect(sites()).toHaveLength(3);
+  });
+
+  it('Read again works where the page had not answered, and says when it still does not', async () => {
+    const p = await open({ local: YES });
+    answers(GONE);
+    await p.go(G);
+    expect(text('#spPanel')).toContain(RELOAD);
+    await click(READ);
+    expect(text('#spPanel')).toContain('Still no answer.');
+    answers(STATUS);
+    await click(READ);
+    expect(sites()).toHaveLength(3);
+    expect(asked()).toHaveLength(3);
+  });
+
+  it('a late answer to Read again never paints over another tab', async () => {
+    const p = await open({ local: YES });
+    answers(STATUS);
+    await p.go(G);
+    let answer;
+    chrome.tabs.sendMessage.mockImplementation(() => new Promise((r) => { answer = r; }));
+    await click(READ);
+    const late = answer;
+    answers({ ...STATUS, query: 'second' });
+    await p.go(G + '&start=10', 8);
+    late({ ...STATUS, query: 'first' });
+    await settle();
+    expect(text('#spPanel')).toContain('Search: second');
+    expect(text('#spPanel')).not.toContain('first');
   });
 
   it('Show table says what happened, either way', async () => {

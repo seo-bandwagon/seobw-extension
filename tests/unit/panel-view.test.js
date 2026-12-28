@@ -383,11 +383,15 @@ describe('the summary of a Google results page', () => {
     expect(words(card({ query: '' }))).not.toContain('Search:');
   });
 
-  it('gives each listed site its positions and addresses, or "not on this page", in the order given', () => {
+  it('gives each listed site its positions and addresses, or how many web results it is not in, in the order given', () => {
     expect(siteRows(card())).toEqual([
       ['acme.com', 'acme.com #3 www.acme.com/plumbing #7 blog.acme.com'],
-      ['bolt.io', 'bolt.io not on this page']
+      ['bolt.io', 'bolt.io not in the 10 web results read']
     ]);
+    // The overlay's own count for that site, not a claim about the whole page.
+    const one = card({ ownAbsent: [{ site: 'bolt.io', results: 1 }] });
+    expect(siteRows(one)[1][1]).toBe('bolt.io not in the 1 web result read');
+    expect(words(one)).not.toContain('not on this page');
     expect(siteRows(card({}, ['bolt.io', 'acme.com'])).map(([s]) => s)).toEqual(['bolt.io', 'acme.com']);
   });
 
@@ -405,19 +409,19 @@ describe('the summary of a Google results page', () => {
 
   it('claims no site is missing from a page with no results read', () => {
     const d = card({ rows: 0, headings: 0, ownResults: [], ownAbsent: [] });
-    expect(words(d)).toContain('No web results to read on this page.');
-    expect(words(d)).not.toContain('not on this page');
-    expect(acts(d)).toEqual([]);
+    expect(words(d)).toContain('No web results were read on this page.');
+    expect(words(d)).not.toContain('not in the');
+    expect(acts(d)).toEqual([['read', 'Read again']]);
     expect(words(card({ rows: 0, headings: 4, ownResults: [], ownAbsent: [] }))).toContain("Couldn't read the results on this page.");
   });
 
   it.each([
-    ['none', 0, 'AI Overview: none on this page'],
-    ['empty', 0, 'AI Overview: on this page, with no text loaded'],
-    ['empty', 2, 'AI Overview: on this page, with no text loaded, 2 sources'],
-    ['loaded', 0, 'AI Overview: on this page, 0 sources'],
-    ['loaded', 1, 'AI Overview: on this page, 1 source'],
-    ['loaded', 5, 'AI Overview: on this page, 5 sources']
+    ['none', 0, 'AI Overview: none when this page was read'],
+    ['empty', 0, 'AI Overview: there when this page was read, with no text loaded'],
+    ['empty', 2, 'AI Overview: there when this page was read, with no text loaded, 2 sources'],
+    ['loaded', 0, 'AI Overview: there when this page was read, 0 sources'],
+    ['loaded', 1, 'AI Overview: there when this page was read, 1 source'],
+    ['loaded', 5, 'AI Overview: there when this page was read, 5 sources']
   ])('the AI Overview line is its state and its number of sources: %s, %i', (aiState, aiCitations, line) => {
     const d = card({ aiState, aiCitations });
     expect(words(d.querySelector('[data-role="ai"]'))).toBe(line);
@@ -439,12 +443,17 @@ describe('the summary of a Google results page', () => {
   it('in a study tab, says figures are off there and offers nothing to turn on', () => {
     const d = card({ figuresOn: false, study: true, figures: { state: 'study_tab' } });
     expect(words(d)).toContain('Figures are off in a study search.');
-    expect(acts(d)).toEqual([['table', 'Show table']]);
+    expect(acts(d)).toEqual([['read', 'Read again'], ['table', 'Show table']]);
   });
 
-  it('with no answer, asks for a reload and nothing else', () => {
-    expect(words(card(null))).toBe('Reload this page to read it.');
-    expect(card(null).querySelector('button')).toBeNull();
+  it('says it is a reading, and offers another', () => {
+    expect(words(card())).toContain('What this page showed when the panel read it.');
+    expect(acts(card())).toContainEqual(['read', 'Read again']);
+  });
+
+  it('with no answer, offers to read again and says when a reload is what helps', () => {
+    expect(words(card(null))).toBe('This page did not answer. If it was open before the extension was installed or updated, reload this page to read it. Read again');
+    expect(acts(card(null))).toEqual([['read', 'Read again']]);
   });
 
   it('escapes the search, the sites and the addresses', () => {
