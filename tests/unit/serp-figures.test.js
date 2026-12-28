@@ -79,6 +79,22 @@ describe('what a bar says', () => {
     expect(age.title).toBe('alpha.example: Registered 1998-09-15, registrar Example Registrar, Inc., expires 2028-09-14. From RDAP, the domain registries’ own record.');
   });
 
+  it('gives Domain Rating on its own, 0 included, and never as a ranking claim', () => {
+    const { rating } = F.barItems(F.resultFigures(done.results[0]), ALL, row({}));
+    expect(rating.text).toBe('78.4');
+    expect(rating.title).toMatch(/Ahrefs’ 0 to 100 scale\. As of 2026-12-28\. It does not predict/);
+    expect(F.barItems(F.resultFigures(done.results[1]), ALL, row({})).rating.text).toBe('0');
+    expect(F.barItems(F.resultFigures(done.results[0]), Object.assign({}, ALL, { domainRating: false }), row({})).rating).toBeNull();
+  });
+
+  it('a rating alone is something to show, and a site without one (or an older website) shows none', () => {
+    const only = F.barItems(F.resultFigures({ domainRating: { rating: 12 } }), ALL, row({}));
+    expect(F.isEmpty(only)).toBe(false);
+    [{}, { domainRating: null }, { domainRating: { rating: '46' } }].forEach((entry) => {
+      expect(F.resultFigures(entry).domainRating).toBeNull();
+    });
+  });
+
   it('calls the score the person\'s own on-page checklist, never a ranking factor', () => {
     const { checklist } = F.barItems(F.resultFigures(done.results[0]), ALL, row({}));
     expect(checklist.text).toBe('your checklist 92/100');
@@ -105,7 +121,7 @@ describe('what a bar says', () => {
 
   it('keeps nothing from an answer that is not the route\'s shape', () => {
     expect(F.resultFigures({ page: { rank: '99', backlinks: 5 }, whois: 'x', checklist: { score: 'high' } }))
-      .toEqual({ page: { referringDomains: null, backlinks: 5, rank: null, etv: null, keywords: null, fetchedAt: null }, domain: null, whois: null, checklist: null });
+      .toEqual({ page: { referringDomains: null, backlinks: 5, rank: null, etv: null, keywords: null, fetchedAt: null }, domain: null, whois: null, domainRating: null, checklist: null });
   });
 
   it('writes counts short', () => {

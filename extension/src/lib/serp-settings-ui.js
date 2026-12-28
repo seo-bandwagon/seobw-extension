@@ -96,7 +96,7 @@
       const input = h(doc, 'input', { type: 'checkbox', id: prefix + 'Fig_' + f.key, 'data-figure': f.key });
       list.appendChild(h(doc, 'div', { class: 'checkbox-row sr-row' }, input, h(doc, 'label', { for: prefix + 'Fig_' + f.key, text: f.label })));
     });
-    const note = h(doc, 'p', { class: 'sr-note', text: 'Link and traffic figures are DataForSEO’s; rank is on its 0 to 100 scale. Domain age is from RDAP. Your on-page checklist is a checklist, not a ranking factor.' });
+    const note = h(doc, 'p', { class: 'sr-note', text: 'Link and traffic figures are DataForSEO’s; rank is on its 0 to 100 scale. Domain Rating is Ahrefs’. Domain age is from RDAP. Your on-page checklist is a checklist, not a ranking factor.' });
     if (o.compact) {
       root.appendChild(h(doc, 'details', { class: 'sr-details' }, h(doc, 'summary', { text: 'Which figures show' }), list, note));
     } else {

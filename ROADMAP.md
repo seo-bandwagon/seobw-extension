@@ -1,6 +1,6 @@
 # SEO Bandwagon Extension — Roadmap
 
-**Current version: 1.24.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Current version: 1.26.0** (the Chrome Web Store served 1.15.0 on 2026-12-05) · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation management (NAP checks, proof
 screenshots, campaign triggers), and link-building review, synced to your SEO
@@ -610,6 +610,30 @@ Overview's sources on a results page a person opened, shown with GEO and saved
 by the AI Overview reading. AI visibility across ChatGPT, Perplexity and
 Gemini, any score, and any claim about what gets a page cited stay after
 "Later".
+
+---
+
+## Changelog — v1.26.0 (2026-12-28)
+
+Domain Rating by Ahrefs on Google's results pages. It comes with the figures
+the overlay already asks seobandwagon.com for, so there is no new request, key
+or permission, and it uses none of the plan's allowance. 1.25.0 is the side
+panel's search tab, on its own branch.
+
+- **Under each result**: "Domain Rating by Ahrefs 46", with "Ahrefs" a link.
+  Ahrefs' license (`ahrefs.com/legal/domain-rating-license`) wants those words
+  and that link beside every rating shown, so they are drawn with the number
+  and cannot be switched off apart from it.
+- **In the results table and the AI Overview sources**: a Domain Rating
+  column, its heading linked the same way.
+- **Never exported or sent on**: the same license bars passing ratings on, so
+  they are left out of every CSV, the copied table and study sends.
+- **Settings**: "Domain Rating by Ahrefs (0 to 100)", on by default.
+- No rating, or a website that does not send one yet, shows nothing.
+- No score of our own: that non-goal stands. This is Ahrefs' figure under
+  Ahrefs' name, as the link figures are DataForSEO's.
+- **Tests**: `serp-figures`, `serp-table`, `serp-overlay`, `serp-settings` and
+  `tests/e2e/serp-figures.spec.mjs`.
 
 ---
 

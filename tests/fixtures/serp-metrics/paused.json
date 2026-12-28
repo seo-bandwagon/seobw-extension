@@ -1,5 +1,6 @@
 {
   "source": "DataForSEO",
+  "domainRatingSource": { "source": "Ahrefs", "text": "Domain Rating by Ahrefs", "url": "https://ahrefs.com/", "license": "https://ahrefs.com/legal/domain-rating-license" },
   "rankScale": "one_hundred",
   "market": { "locationCode": 2840, "languageCode": "en" },
   "plan": "pro",

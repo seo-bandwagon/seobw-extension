@@ -204,6 +204,24 @@
   cursor: help;
 }
 
+.sbw-fig-rating {
+  gap: 0 4px;
+}
+
+.sbw-rating-source,
+.sbw-rating-source:visited {
+  color: var(--sbw-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.sbw-th-by,
+.sbw-table th .sbw-rating-source {
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .sbw-fig-source {
   order: 1;
   margin-left: auto;

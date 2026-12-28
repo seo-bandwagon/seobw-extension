@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.24.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.26.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -317,7 +317,8 @@ and ad labels are read in each Google's own language (1.11.0).
   domain age, words, schema and checklist. Cells are marked ▲ above or ▼
   below the search's median, or your pinned page (settings); only columns
   where higher is better are marked. Columns are chosen in settings and
-  sorted by a click; **Export table CSV** carries the same columns.
+  sorted by a click; **Export table CSV** carries the same columns,
+  except Domain Rating, which is never exported.
 - **Your page pinned** (1.12.0): type its address in the table and Pin; it
   becomes the first row, checked from its HTML and, with figures on, given
   its figures (its address goes to SEO Bandwagon for them on that click).
@@ -327,7 +328,8 @@ and ad labels are read in each Google's own language (1.11.0).
 - **Figures** (1.11.0, the owner's "metrics on the SERP page"): the bar's
   second row, with the figures chosen in settings: the **page**'s referring
   domains, backlinks, rank, estimated traffic and ranking keywords; the
-  **site**'s rank, referring domains, traffic and ranking keywords; **domain
+  **site**'s rank, referring domains, traffic and ranking keywords, and its **Domain
+  Rating by Ahrefs** (1.26.0), linked to them and never exported; **domain
   age**, with registrar, created and expiry dates on hover; and **your own
   on-page checklist** where you captured that page. Link and traffic figures
   are DataForSEO's, its rank on a 0 to 100 scale, labelled so; domain age is
