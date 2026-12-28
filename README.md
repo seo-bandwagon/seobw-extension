@@ -89,10 +89,10 @@ bar and the tab it follows; each tab is a module):
   sites are among the web results and whether there was an AI Overview, as the
   page showed them when the panel read it; **Read again** and **Show table**.
   The panel asks the results already on the page and never Google. On any
-  other page, with an account connected and sync on, the drops and gains of the
-  rank trackers on the site you work on, each a link to seobandwagon.com. They
-  come from the same answer as the new tab's Rank changes, asked for only while
-  SEARCH shows.
+  other page, with an account connected and sync on, the biggest changes of
+  the rank trackers on the site you work on, down and up, each a link to
+  seobandwagon.com. They come from the same answer as the new tab's Rank
+  changes, asked for only while SEARCH shows.
 - **LOCAL** (`tab-local.js`): the citations and campaigns of the business
   location that belongs to the site you work on. With several locations it
   asks which one first, and remembers it. A business with no website of its

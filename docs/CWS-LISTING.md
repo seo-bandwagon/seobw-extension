@@ -801,9 +801,9 @@ one typed into Chrome's own new tab would.
 ```
 - Search in the side panel: on a Google results page, a new SEARCH tab shows
   where your sites are among the web results.
-- On any other page, SEARCH shows which keywords fell and rose for the site
-  you are working on, each linked to your rank tracker. Needs a free account
-  and a rank tracker for the site.
+- On any other page, SEARCH shows the biggest rank changes, down and up, for
+  the site you are working on, each linked to your rank tracker. Needs a free
+  account and a rank tracker for the site.
 ```
 
 ### What's new in 1.24.0

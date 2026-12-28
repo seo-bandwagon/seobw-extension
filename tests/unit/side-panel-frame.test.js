@@ -707,6 +707,46 @@ describe('SEARCH away from Google', () => {
     expect($('#spPanel [data-act="connect"]').textContent).toBe('Connect');
   });
 
+  describe('another account, with a working key too', () => {
+    const OTHER = 'sbw_' + 'b'.repeat(48);
+    const NEXT = { ...OK, data: { ...DATA, rankTracking: { trackers: [tracker('new', 'a.com')], movers: [], drops: [] } } };
+    const swap = async (p) => {
+      p.io.key = OTHER;
+      p.ev.changed.fire({ apiKey: { oldValue: KEY, newValue: OTHER } }, 'sync');
+      await settle();
+    };
+
+    it("takes the last one's trackers off the screen before its own answer, whatever was kept", async () => {
+      const p = await search();
+      expect(trackers()).toEqual(['t1', 't3']);
+      expect(p.session.sbwProgress).toBeTruthy();
+      let answer;
+      p.asks.mockImplementation(() => new Promise((r) => { answer = r; }));
+      await swap(p);
+      expect(trackers()).toEqual([]);
+      expect(text('#spPanel')).toContain('Loading rank changes…');
+      answer(NEXT);
+      await settle();
+      expect(trackers()).toEqual(['new']);
+    });
+
+    it("does not show the last one's answer when it comes after the switch", async () => {
+      const p = await open({ key: KEY, local: LOCAL });
+      const answers = [];
+      const asks = vi.spyOn(globalThis.SBW, 'progress').mockImplementation(() => new Promise((r) => answers.push(r)));
+      await click('#spTab-search');
+      await swap(p);
+      answers[0](OK);
+      await settle();
+      expect(trackers()).toEqual([]);
+      expect(asks).toHaveBeenCalledTimes(2);
+      answers[1](NEXT);
+      await settle();
+      expect(trackers()).toEqual(['new']);
+      expect(JSON.stringify(p.session.sbwProgress)).not.toContain('not-mine');
+    });
+  });
+
   it('a key that cannot be checked is asked about once, whatever pages go by', async () => {
     const p = await open({ key: KEY, local: { ...typed('a.com'), ...site('a.com') } });
     globalThis.SBW.verifyKey.mockImplementation(async () => ({ ok: false, code: 'network' }));
@@ -1021,7 +1061,7 @@ describe('Working on', () => {
     const p = await open({ key: KEY, local: { ...VALID, ...typed('typed.com') } });
     await choose('acme.com');
     expect(p.writes()).toEqual([{ site: 'acme.com', pinned: false, locations: {} }]);
-    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', loading: false, kind: 'other', site: 'acme.com', businesses: BIZ, withoutSite: [], location: { status: 'one', business: BIZ[0] }, business: BIZ[0], siteSettled: true, account: 'connected', listed: { status: 'ready' } });
+    expect(p.frame.spCtx()).toEqual({ tabId: 7, url: 'https://other.example/a', title: 'A page', loading: false, kind: 'other', site: 'acme.com', businesses: BIZ, withoutSite: [], location: { status: 'one', business: BIZ[0] }, business: BIZ[0], siteSettled: true, account: 'connected', accountKey: 0, listed: { status: 'ready' } });
   });
 
   it('pinning the only site stores the site', async () => {

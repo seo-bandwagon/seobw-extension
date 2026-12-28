@@ -626,13 +626,17 @@ second of the sidebar redesign's releases.
   Google. Show table opens the overlay's table (`serpShowTable`). When the
   site under "Working on" was not among the sites checked, a line says so and
   links to Your sites in Settings.
-- **On any other page**: the drops and gains of the rank trackers on the site
-  under "Working on", and on no other, each a link to seobandwagon.com. They
-  come from the answer the new tab reads (`accountProgress()`, at most one
-  request in ten minutes), asked for only while SEARCH shows. That answer
-  holds the account's five biggest changes over every site, so a line says how
-  many more keywords rose. No site chosen, no tracker, sync off, a rejected
-  or old key, no answer and signed out each say why and what to do next.
+- **On any other page**: the biggest changes of the rank trackers on the site
+  under "Working on", and of no other, each a link to seobandwagon.com. They
+  come from the answer the new tab reads (`accountProgress()`), asked for only
+  while SEARCH shows: one answer is reused for ten minutes, and a failed
+  request is retried after a minute at the earliest. That answer holds at most
+  five drops a tracker, those that left the top 10 or the checked results
+  first, so they are headed "Biggest drops"; and the account's five biggest
+  moves over every site, so a line says how many more keywords rose. Another
+  account's changes leave the screen as soon as the key changes. No site
+  chosen, no tracker, sync off, a rejected or old key, no answer and signed
+  out each say why and what to do next.
 - **Kept and sent**: nothing new. No page address goes with the request, and
   Your data needs no new row.
 - **Tagged links**: `progressLink()` and `dropView()` take the surface, so

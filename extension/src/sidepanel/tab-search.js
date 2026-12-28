@@ -10,8 +10,9 @@
  * kept nowhere but here on screen.
  *
  * Anywhere else: the working site's rank changes, from the answer the new tab
- * reads too (accountProgress: one request in ten minutes, for a connected
- * account with sync on). It is about the site in the header and says nothing
+ * reads too (accountProgress, for a connected account with sync on: one answer
+ * is reused for ten minutes, and a failed request is retried after a minute at
+ * the earliest). It is about the site in the header and says nothing
  * of the page in the tab, which is neither read nor sent.
  *
  * render(body, ctx, run) is called by frame.js; after its await it checks
@@ -165,9 +166,27 @@ function rankAnswer(answer, site) {
   };
 }
 
+// The last question: with which key, what it waited for, and its answer.
+let question = { key: 0, ready: Promise.resolve(), answer: null };
+
+/**
+ * accountProgress(), never with another key's answer. It shares a request
+ * that is out and keeps its answer whatever key it was sent with, so after a
+ * change of key the last question is waited for and its answer forgotten.
+ */
+function askRanks(key) {
+  if (key !== question.key) {
+    const ready = Promise.resolve(question.answer).catch(() => {})
+      .then(() => chrome.storage.session.remove('sbwProgress')).catch(() => {});
+    question = { key, ready, answer: null };
+  }
+  question.answer = question.ready.then(() => accountProgress());
+  return question.answer;
+}
+
 async function awayFromGoogle(body, ctx, run) {
-  const { account, site } = ctx;
-  const subject = `${account} ${site}`;
+  const { account, accountKey, site } = ctx;
+  const subject = `${accountKey} ${account} ${site}`;
   const state = V.rankState(ctx);
   if (state !== 'ask') {
     showRanks(body, ctx, subject, { state });
@@ -181,7 +200,7 @@ async function awayFromGoogle(body, ctx, run) {
   if (!same) showRanks(body, ctx, subject, { state: 'loading' });
   let answer;
   try {
-    answer = await accountProgress();
+    answer = await askRanks(accountKey);
   } catch (e) {
     console.error('[SBW] rank changes failed', e);
     answer = { state: 'unavailable' };

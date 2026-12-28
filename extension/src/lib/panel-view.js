@@ -286,7 +286,8 @@
    * SEARCH on a Google results page. `status` is the overlay's 'serpStatus'
    * answer (src/overlay/serp-overlay.js), null when the page gave none.
    * `sites`: the listed sites the overlay looked for, in the order to show;
-   * `working`: the site in the header, named when it is not one of them.
+   * `working`: the site in the header, named when it is neither one of them
+   * nor under one.
    * Its buttons (`data-act`): 'read', 'table', 'settings' and 'connect'.
    * [data-role="note"] is for what a click on the first two came to.
    */
@@ -299,7 +300,7 @@
         ${actions(act('read', 'Read again'))}
       </section>`;
     }
-    const unchecked = working && !sites.includes(working)
+    const unchecked = working && !settings.isOwnSite(working, sites)
       ? `<p class="pg-line">${esc(working)}, the site you are working on, was not among the sites checked on this page. ${act('settings', 'Add it to Your sites')}</p>`
       : '';
     let where;
@@ -375,6 +376,8 @@
             ${c.out ? '<span class="se-at">Out of the checked results now</span>' : ''}</li>`;
   }
 
+  // "Biggest drops": the account sends at most five a tracker, and no count of
+  // the rest (its `movedDown` leaves out keywords that are no longer ranked).
   function trackerPart({ tracker: t, drops, gains, moreGains }, days) {
     const list = (head, rows) => `<h4 class="se-kind">${head}</h4>
           <ul class="se-list se-changes">${rows.map(changeRow).join('')}</ul>`;
@@ -382,7 +385,7 @@
     return `<div class="se-tracker" data-tracker="${esc(t.id)}">
           <h3 class="se-site">${esc(t.domain)}</h3>
           <p class="pg-line">${esc(`${t.top10} of ${t.keywords} in the top 10 · ${t.top3} in the top 3 · ${t.market}${t.status === 'paused' ? ' · paused' : ''}`)}</p>
-          ${drops.length ? list('Drops', drops) : `<p class="pg-line">No keyword on ${esc(t.domain)} fell in the last ${esc(days)} days.</p>`}
+          ${drops.length ? list('Biggest drops', drops) : `<p class="pg-line">No keyword on ${esc(t.domain)} fell in the last ${esc(days)} days.</p>`}
           ${gains.length ? list('Gains', gains) : ''}
           ${moreGains > 0 ? `<p class="pg-line">${moreGains}${gains.length ? ' more' : ''} keyword${one ? '' : 's'} rose and ${one ? 'is' : 'are'} not listed here.</p>` : ''}
         </div>`;

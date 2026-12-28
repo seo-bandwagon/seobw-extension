@@ -424,6 +424,9 @@ describe('the summary of a Google results page', () => {
       expect(words(quiet)).not.toContain('not among the sites');
     }
     expect(card({}, undefined, '<img src=x>').querySelector('img')).toBeNull();
+    // A listed site covers what is under it, as on the page; not the other way round.
+    expect(words(card({}, undefined, 'shop.acme.com'))).not.toContain('not among the sites');
+    expect(words(card({}, ['shop.acme.com'], 'acme.com'))).toContain('acme.com, the site you are working on, was not among');
   });
 
   it('claims no site is missing from a page with no results read', () => {
@@ -573,7 +576,7 @@ describe('SEARCH away from Google', () => {
     expect([...d.querySelectorAll('.se-changes')].map(words)).toEqual([
       'plumber 6 → 12 boiler 9 → out Out of the checked results now', 'drains 14 → 8'
     ]);
-    expect([...d.querySelectorAll('.se-kind')].map(words)).toEqual(['Drops', 'Gains']);
+    expect([...d.querySelectorAll('.se-kind')].map(words)).toEqual(['Biggest drops', 'Gains']);
     expect(links(d)).toEqual([
       ['plumber', 'https://sbw.test/drop'], ['drains', 'https://sbw.test/tracker'], ['Open the rank tracker →', 'https://sbw.test/tracker']
     ]);
@@ -588,6 +591,15 @@ describe('SEARCH away from Google', () => {
     // The account's answer lists only its five biggest changes, over every site.
     expect(words(view({ trackers: [row({ moreGains: 4 })] }))).toContain('4 keywords rose and are not listed here.');
     expect(words(view({ trackers: [row({ moreGains: 1, gains: [{ keyword: 'a', from: 3, to: 2 }] })] }))).toContain('1 more keyword rose and is not listed here.');
+  });
+
+  it('never reads as every drop, and gives no number the account did not count', () => {
+    // The answer has at most five drops a tracker, and its movedDown leaves
+    // out the keywords that are no longer in the checked results.
+    const drops = [1, 2, 3, 4, 5].map((n) => ({ ...DROP, keyword: `k${n}`, to: null, out: true }));
+    const d = view({ trackers: [row({ tracker: { ...T, movedDown: 12 }, drops })] });
+    expect(words(d.querySelector('.se-kind'))).toBe('Biggest drops');
+    expect(words(d)).not.toMatch(/keywords? fell/);
   });
 
   it('keeps several trackers of one site apart, and marks a paused one', () => {

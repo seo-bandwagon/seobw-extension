@@ -87,6 +87,7 @@ const locationOf = (site) => W.locationFor(working, site, businesses, isShared, 
  *   siteSettled false while the site is only the first of the lists to answer:
  *               the others may bring more sites, and then none is chosen
  *   account     accountState()'s state, or null while it is being read
+ *   accountKey  another number for another key: another account, maybe
  *   listed      { status: 'loading' | 'ready' | 'failed', error } for the
  *               account's list of businesses
  */
@@ -108,6 +109,7 @@ export function spCtx() {
     location: { status: business && !here.includes(business) ? 'no-website' : several, business },
     business,
     account: account && account.state,
+    accountKey: keys,
     listed,
   };
 }
