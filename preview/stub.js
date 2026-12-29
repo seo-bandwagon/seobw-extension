@@ -738,7 +738,7 @@ function serpFiguresReply(msg) {
   const whois = { domain: 'example.com', createdDate: '1998-09-15', registrar: 'Example Registrar, Inc.', expiresDate: '2028-09-14', age: '28y 1m' };
   const results = {};
   (msg.items || []).forEach((item, i) => {
-    results[item.key] = { page: item.url ? page : null, domain, whois, checklist: i === 0 ? { score: 92, capturedAt: '2026-10-28T09:30:00Z' } : null };
+    results[item.key] = { page: item.url ? page : null, domain, whois, domainRating: { rating: 78.4, fetchedAt: '2026-12-28T12:00:00.000Z' }, checklist: i === 0 ? { score: 92, capturedAt: '2026-10-28T09:30:00Z' } : null };
   });
   return { state: 'ok', results, plan: 'free', allowance: { limit: 20, used: 3, remaining: 17 }, lookups: 'done', notice: null };
 }

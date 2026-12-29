@@ -17,7 +17,9 @@
 //
 // Copy rules (vault Extension_Roadmap_To_2_0_Design, 1.11.0): link and
 // traffic figures are labeled as DataForSEO's, on its 0 to 100 rank scale;
-// no authority score of our own; the checklist is the person's "on-page
+// no authority score of our own; Ahrefs' Domain Rating (1.26.0) is always
+// "Domain Rating by Ahrefs" with "Ahrefs" linked beside the number, as its
+// license asks, and is never exported; the checklist is the person's "on-page
 // checklist", never worded or placed as a ranking factor.
 //
 // Dual-export pattern (see src/lib/sync-state.js): attaches to
@@ -37,6 +39,11 @@
 
   const MAX_PER_CALL = 10;
   const SOURCE = 'DataForSEO';
+  // ahrefs.com/legal/domain-rating-license: these words and this link go
+  // beside every rating shown, so both are fixed here, not read from an answer.
+  const RATING_LABEL = 'Domain Rating by';
+  const RATING_SOURCE = 'Ahrefs';
+  const RATING_URL = 'https://ahrefs.com/';
 
   // ---------- the request ----------
 
@@ -157,6 +164,7 @@
   function resultFigures(entry) {
     const e = entry && typeof entry === 'object' ? entry : {};
     const w = e.whois && typeof e.whois === 'object' ? e.whois : null;
+    const r = e.domainRating && typeof e.domainRating === 'object' ? num(e.domainRating.rating) : null;
     const c = e.checklist && typeof e.checklist === 'object' && num(e.checklist.score) !== null ? e.checklist : null;
     return {
       page: figuresBlock(e.page),
@@ -168,6 +176,7 @@
         expiresDate: str(w.expiresDate),
         age: str(w.age)
       } : null,
+      domainRating: r === null ? null : { rating: r, fetchedAt: str(e.domainRating.fetchedAt) },
       checklist: c ? { score: num(c.score), capturedAt: str(c.capturedAt) } : null
     };
   }
@@ -218,6 +227,11 @@
     return fmt(v / 1e9, 'B');
   }
 
+  // One decimal at most, as the website shows it: 46, 45.5, 0.
+  function ratingText(rating) {
+    return String(Number(rating.toFixed(1)));
+  }
+
   function day(iso) {
     return typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : '';
   }
@@ -250,14 +264,15 @@
 
   /**
    * What one bar shows, as groups of `{ key, text, title }` items:
-   *   { page: [...], site: [...], age: item|null, checklist: item|null,
+   *   { page: [...], site: [...], rating: item|null, age: item|null, checklist: item|null,
    *     notes: ['sign in to Google to see page figures'] }
+   * `rating` is drawn with its own source link (RATING_LABEL, RATING_SOURCE).
    * `choice` is the settings' `figures`; `row` the parsed result.
    */
   function barItems(figures, choice, row) {
     const f = figures || {};
     const on = choice || {};
-    const out = { page: [], site: [], age: null, checklist: null, notes: [] };
+    const out = { page: [], site: [], rating: null, age: null, checklist: null, notes: [] };
     const hiddenPage = !!(row && row.urlResolved === false);
     Object.keys(FIGURE_WORDS).forEach((key) => {
       if (!on[key]) return;
@@ -274,6 +289,14 @@
     });
     if (hiddenPage && Object.keys(FIGURE_WORDS).some((k) => on[k] && FIGURE_WORDS[k].block === 'page')) {
       out.notes.push('sign in to Google to see page figures');
+    }
+    if (on.domainRating && f.domainRating) {
+      const when = day(f.domainRating.fetchedAt);
+      out.rating = {
+        key: 'domainRating',
+        text: ratingText(f.domainRating.rating),
+        title: `How strong the links to this site are, on Ahrefs’ 0 to 100 scale.${when ? ` As of ${when}.` : ''} It does not predict where a page ranks.`
+      };
     }
     if (on.domainAge && f.whois && f.whois.age) {
       const w = f.whois;
@@ -300,7 +323,7 @@
 
   /** True when `items` from barItems has nothing to show. */
   function isEmpty(items) {
-    return !items || (!items.page.length && !items.site.length && !items.age && !items.checklist);
+    return !items || (!items.page.length && !items.site.length && !items.rating && !items.age && !items.checklist);
   }
 
   // The allowance's words by its period: the UTC day unless it is the month.
@@ -373,6 +396,10 @@
   return {
     MAX_PER_CALL,
     SOURCE,
+    RATING_LABEL,
+    RATING_SOURCE,
+    RATING_URL,
+    ratingText,
     LOOKUPS,
     FIGURE_WORDS,
     requestItem,

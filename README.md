@@ -1,6 +1,6 @@
 # SEO Bandwagon Chrome Extension
 
-**Version 1.25.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
+**Version 1.27.0** · Manifest V3 · vanilla JS, zero dependencies, no build step
 
 Instant on-page SEO analysis, local-SEO citation checks, and link-building review, in one toolbar icon. Works fully offline; connect an SEO Bandwagon account to sync captures, check citations, and manage outreach without leaving the page.
 
@@ -85,7 +85,7 @@ bar and the tab it follows; each tab is a module):
   read a tab after you've clicked the toolbar icon there; for other tabs it
   offers "Allow access to analyze other tabs", Chrome's prompt for the optional
   access to all sites.
-- **SEARCH** (`tab-search.js`, 1.25.0): on a Google results page, where your
+- **SEARCH** (`tab-search.js`, 1.27.0): on a Google results page, where your
   sites are among the web results and whether there was an AI Overview, as the
   page showed them when the panel read it; **Read again** and **Show table**.
   The panel asks the results already on the page and never Google. On any
@@ -325,7 +325,8 @@ and ad labels are read in each Google's own language (1.11.0).
   domain age, words, schema and checklist. Cells are marked ▲ above or ▼
   below the search's median, or your pinned page (settings); only columns
   where higher is better are marked. Columns are chosen in settings and
-  sorted by a click; **Export table CSV** carries the same columns.
+  sorted by a click; **Export table CSV** carries the same columns,
+  except Domain Rating, which is never exported.
 - **Your page pinned** (1.12.0): type its address in the table and Pin; it
   becomes the first row, checked from its HTML and, with figures on, given
   its figures (its address goes to SEO Bandwagon for them on that click).
@@ -335,7 +336,8 @@ and ad labels are read in each Google's own language (1.11.0).
 - **Figures** (1.11.0, the owner's "metrics on the SERP page"): the bar's
   second row, with the figures chosen in settings: the **page**'s referring
   domains, backlinks, rank, estimated traffic and ranking keywords; the
-  **site**'s rank, referring domains, traffic and ranking keywords; **domain
+  **site**'s rank, referring domains, traffic and ranking keywords, and its **Domain
+  Rating by Ahrefs** (1.26.0), linked to them and never exported; **domain
   age**, with registrar, created and expiry dates on hover; and **your own
   on-page checklist** where you captured that page. Link and traffic figures
   are DataForSEO's, its rank on a 0 to 100 scale, labelled so; domain age is

@@ -64,6 +64,9 @@
   // `value(rec)` is what sorts and compares (a number or null); `text(rec)`
   // what shows; `better` says which way is good for the marks ('high', or
   // null for no good or bad). `source` names where a figure comes from.
+  // `sourceUrl` links that name in the heading; `exported: false` keeps a column
+  // out of the CSV (both for Ahrefs' license, which wants its link beside every
+  // rating and bars passing ratings on).
   const COLUMNS = [
     { key: 'pos', label: '#', title: 'Organic position on this page', value: (r) => r.row.position, better: null },
     { key: 'overall', label: 'On page', title: 'Position counting everything on the page (ads, AI Overview, People also ask, maps…)', value: (r) => r.row.pagePosition || null, better: null },
@@ -83,6 +86,7 @@
     { key: 'siteRD', label: 'Site ref. domains', source: 'DataForSEO', value: fig('domain', 'referringDomains'), better: 'high' },
     { key: 'siteTraffic', label: 'Site traffic', source: 'DataForSEO', title: 'Estimated organic visits a month to the site', value: fig('domain', 'etv'), better: 'high' },
     { key: 'siteKW', label: 'Site keywords', source: 'DataForSEO', value: fig('domain', 'keywords'), better: 'high' },
+    { key: 'domainRating', label: 'Domain Rating', source: 'Ahrefs', sourceUrl: 'https://ahrefs.com/', exported: false, title: 'How strong the links to the site are, 0 to 100. It does not predict where a page ranks', value: (r) => (r.figures && r.figures.domainRating ? r.figures.domainRating.rating : null), text: (r) => (r.figures && r.figures.domainRating ? String(Number(r.figures.domainRating.rating.toFixed(1))) : ''), better: 'high' },
     { key: 'age', label: 'Domain age', source: 'RDAP', value: (r) => ageYears(r.figures && r.figures.whois && r.figures.whois.age), text: (r) => (r.figures && r.figures.whois && r.figures.whois.age) || '', better: 'high' },
     { key: 'words', label: 'Words', title: "Words on the page, from its HTML", value: (r) => (r.check && typeof r.check.words === 'number' ? r.check.words : null), better: null },
     { key: 'schema', label: 'Schema', title: 'Structured-data types on the page', value: (r) => (r.check ? r.check.schema.length : null), text: (r) => (r.check ? r.check.schema.join(', ') || 'none' : ''), better: null },
@@ -202,7 +206,7 @@
    * Result column as its title and its URL), numbers as numbers.
    */
   function toCsv(recs, choice, ctx) {
-    const cols = columnsChosen(choice);
+    const cols = columnsChosen(choice).filter((c) => c.exported !== false);
     const head = ['Query'];
     cols.forEach((c) => { if (c.key === 'result') head.push('Title', 'URL'); else head.push(header(c)); });
     const lines = [head.map(csvCell).join(',')];

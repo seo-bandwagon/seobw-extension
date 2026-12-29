@@ -349,8 +349,16 @@
     return b;
   }
 
-  const SOURCE_TITLE = 'Link and traffic figures are DataForSEO’s, rank on its 0 to 100 scale; domain age is from RDAP. ' +
+  const SOURCE_TITLE = 'Link and traffic figures are DataForSEO’s, rank on its 0 to 100 scale; Domain Rating is Ahrefs’; domain age is from RDAP. ' +
     'Figures, not a score of ours.';
+
+  function ratingSourceLink() {
+    const a = el('a', 'sbw-rating-source', F.RATING_SOURCE);
+    a.href = F.RATING_URL;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  }
 
   // The figures part of one bar, from what is known now.
   function renderFigures(bar, row) {
@@ -382,6 +390,18 @@
       group('page', items.page);
       group('site', items.site);
       if (source && (items.page.length || items.site.length)) source.hidden = false;
+      if (items.rating) {
+        // "Domain Rating by Ahrefs 46", the source a link: one span, so the
+        // number never stands without it.
+        const f = el('span', 'sbw-fig sbw-fig-solo sbw-fig-rating');
+        f.title = items.rating.title;
+        f.setAttribute('data-figure', items.rating.key);
+        const by = el('span', '', F.RATING_LABEL + ' ');
+        by.appendChild(ratingSourceLink());
+        f.appendChild(by);
+        f.appendChild(el('span', '', items.rating.text));
+        box.appendChild(f);
+      }
       [items.age, items.checklist].forEach((it) => {
         if (!it) return;
         const f = el('span', 'sbw-fig sbw-fig-solo', it.text);
@@ -738,12 +758,13 @@
     if (settings.figuresOn && (settings.load === 'auto' || figuresWanted)) loadFigures(false);
   }
 
-  // The rows as exported: each with the figures it was given and whether
-  // it is one of the person's sites (Options).
+  // The rows as exported: each with the figures it was given, less its
+  // Domain Rating (Ahrefs' license bars passing ratings on), and whether it
+  // is one of the person's sites (Options).
   function exportRows(rows) {
     const kv = keywordsView();
     return rows.map((r) => Object.assign({}, r, {
-      figures: figuresByKey.get(r._key) || undefined,
+      figures: figuresByKey.has(r._key) ? Object.assign({}, figuresByKey.get(r._key), { domainRating: undefined }) : undefined,
       ownSite: !r.siteUnknown && Settings.isOwnSite(r.domain, ownSites()),
       // 1.13.0: where the person's rank tracker last saw this site.
       trackedPosition: kv && !r.siteUnknown ? kv.trackedPositionFor(r.domain) : null
@@ -1807,6 +1828,13 @@
     tableTimer = setTimeout(() => { tableTimer = null; renderTable(); renderSources(); }, 60);
   }
 
+  // The columns the settings leave on. Domain Rating also goes when its
+  // figure is switched off: one switch, wherever the rating shows.
+  function tableChoice() {
+    return settings.figures.domainRating === false
+      ? Object.assign({}, settings.tableColumns, { domainRating: false }) : settings.tableColumns;
+  }
+
   function figuresOf(key) { return figuresByKey.get(key) || null; }
   function checkOf(key) { const c = checksByKey.get(key); return c && c.state === 'done' ? c.row : null; }
 
@@ -1829,8 +1857,9 @@
     const b = typeof base !== 'number' ? ''
       : col.key === 'age' ? `${Math.round(base)}y`
         : /^in[A-Z]/.test(col.key) ? `${Math.round(base * 100)}% of the words`
-          : F.compact(base);
-    return `${v} is ${mark === 'above' ? 'above' : 'below'} ${against}${b ? ` (${b})` : ''}.`;
+          : col.key === 'domainRating' ? F.ratingText(base)
+            : F.compact(base);
+    return `${col.key === 'domainRating' ? 'Domain Rating by Ahrefs: ' : ''}${v} is ${mark === 'above' ? 'above' : 'below'} ${against}${b ? ` (${b})` : ''}.`;
   }
 
   // One table: `recs` its records, `cols` its columns, `pin` the pinned
@@ -1858,6 +1887,10 @@
         scheduleTable();
       });
       th.appendChild(b);
+      if (col.sourceUrl) {
+        th.appendChild(el('span', 'sbw-th-by', ' by '));
+        th.appendChild(ratingSourceLink());
+      }
       hr.appendChild(th);
     });
     thead.appendChild(hr);
@@ -1907,7 +1940,7 @@
     if (!box) return;
     const rows = currentRows();
     const recs = T.records(rows, currentQuery(), figuresOf, checkOf);
-    const cols = T.columnsChosen(settings.tableColumns);
+    const cols = T.columnsChosen(tableChoice());
     box.textContent = '';
     if (!rows.length) return;
     const scroll = el('div', 'sbw-table-wrap');
@@ -1918,7 +1951,7 @@
     box.appendChild(scroll);
     const legend = el('p', 'sbw-table-note',
       `▲ above and ▼ below ${settings.compareTo === 'pinned' && pinned ? 'your pinned page' : 'the median of these results'}. ` +
-      'Link and traffic figures are DataForSEO’s (rank 0 to 100), domain age RDAP’s; Words, Schema and Checklist come from Analyze.');
+      'Link and traffic figures are DataForSEO’s (rank 0 to 100), Domain Rating Ahrefs’, domain age RDAP’s; Words, Schema and Checklist come from Analyze.');
     box.appendChild(legend);
   }
 
@@ -1977,7 +2010,7 @@
     });
   }
 
-  const SOURCE_COLUMNS = ['pos', 'result', 'pageRD', 'pageRank', 'pageTraffic', 'siteRank', 'siteRD', 'age', 'words', 'schema', 'checklist'];
+  const SOURCE_COLUMNS = ['pos', 'result', 'pageRD', 'pageRank', 'pageTraffic', 'siteRank', 'siteRD', 'domainRating', 'age', 'words', 'schema', 'checklist'];
 
   function renderSources() {
     if (!toolbarEl) return;
@@ -1989,7 +2022,7 @@
     box.textContent = '';
     if (!rows.length) return;
     const recs = T.records(rows, currentQuery(), figuresOf, checkOf);
-    const cols = SOURCE_COLUMNS.map((k) => T.COLUMNS.find((c) => c.key === k)).filter((c) => settings.tableColumns[c.key] !== false || c.key === 'result');
+    const cols = SOURCE_COLUMNS.map((k) => T.COLUMNS.find((c) => c.key === k)).filter((c) => tableChoice()[c.key] !== false || c.key === 'result');
     const scroll = el('div', 'sbw-table-wrap');
     scroll.setAttribute('tabindex', '0');
     scroll.setAttribute('role', 'region');

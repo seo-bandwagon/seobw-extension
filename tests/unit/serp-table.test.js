@@ -72,6 +72,14 @@ describe('the results table', () => {
     expect(first).toContain('https://a.example/emergency-plumber-austin');
   });
 
+  it('shows Domain Rating with Ahrefs linked in its heading, and never exports it', () => {
+    const rated = T.records([rows[0]], 'x', () => ({ domainRating: { rating: 78.4 } }), () => null);
+    expect(T.cellText(col('domainRating'), rated[0])).toBe('78.4');
+    expect(col('domainRating')).toMatchObject({ source: F.RATING_SOURCE, sourceUrl: F.RATING_URL });
+    const csv = T.toCsv(rated, { domainRating: true }, { query: 'x' });
+    expect(csv).not.toMatch(/Domain Rating|Ahrefs|78\.4/);
+  });
+
   it('every figure column names DataForSEO or RDAP, and the checklist is never a ranking factor', () => {
     T.COLUMNS.filter((c) => /^(page|site)/.test(c.key)).forEach((c) => expect(c.source).toBe('DataForSEO'));
     expect(col('checklist').title).toMatch(/Not a ranking factor/);

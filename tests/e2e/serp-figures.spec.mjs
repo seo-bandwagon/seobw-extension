@@ -140,6 +140,10 @@ test('figures under Google results: signed out, accepted, cached, every refusal,
       await expect(figures(1)).toContainText('412 ref. domains');
       await expect(bars.nth(1).locator('.sbw-fig-source')).toHaveText('DataForSEO');
       await expect(figures(1)).toContainText('age 28y 1m');
+      const rating = figures(1).locator('[data-figure="domainRating"]');
+      await expect(rating).toHaveText('Domain Rating by Ahrefs78.4');
+      await expect(rating.getByRole('link', { name: 'Ahrefs' })).toHaveAttribute('href', 'https://ahrefs.com/');
+      await expect(rating.getByRole('link', { name: 'Ahrefs' })).toBeVisible();
       await expect(page.locator('[data-role="figures-line"]')).toContainText('Free plan: 17 of 20 searches with new figures left today');
       expect(metricsCalls).toHaveLength(1);
       expect(metricsCalls[0].results).toHaveLength(6);

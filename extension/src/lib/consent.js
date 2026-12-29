@@ -63,7 +63,7 @@
     serpFigures: {
       title: 'Figures under Google results',
       sends: 'The address of each result on a Google results page you open, up to 10 at a time, with its site, and of a page you pin to compare with them or of the pages an AI Overview cites, when you ask for their figures. Never your search terms with them, and never a request to Google.',
-      why: 'So SEO Bandwagon can answer with each result’s link, traffic and domain-age figures and your own on-page checklist for it.',
+      why: 'So SEO Bandwagon can answer with each result’s link, traffic and domain-age figures, its site’s Domain Rating from Ahrefs and your own on-page checklist for it.',
       firefox: ['websiteContent', 'searchTerms'],
       chromeSwitch: { area: 'local', key: 'serpSettings', on: (v) => !(v && (v.overlay === false || v.figuresOn === false)) },
       acceptedBy: 'action',
