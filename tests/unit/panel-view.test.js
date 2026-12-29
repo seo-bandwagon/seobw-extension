@@ -6,6 +6,7 @@ import * as D from '../../extension/src/lib/sbw-data.js';
 await import('../../extension/src/lib/sync-state.js');
 await import('../../extension/src/lib/consent.js');
 await import('../../extension/src/lib/api.js');
+await import('../../extension/src/lib/serp-settings.js');
 await import('../../extension/src/lib/page-kind.js');
 await import('../../extension/src/lib/opportunities.js');
 await import('../../extension/src/lib/panel-view.js');
@@ -355,6 +356,273 @@ describe('the directory card', () => {
   it('escapes every value', () => {
     const bad = '"><img onerror=alert(1)>';
     expect(card({ name: bad, citation: { status: bad }, business: { name: bad } }).querySelector('img')).toBeNull();
+  });
+});
+
+describe('the summary of a Google results page', () => {
+  const STATUS = {
+    rows: 10, headings: 10, query: 'plumber tacoma',
+    ownResults: [
+      { site: 'acme.com', position: 3, url: 'https://www.acme.com/plumbing?x=1' },
+      { site: 'acme.com', position: 7, url: 'https://blog.acme.com/' }
+    ],
+    ownAbsent: [{ site: 'bolt.io', results: 10 }],
+    aiState: 'none', aiCitations: 0, figuresOn: true, study: false, figures: { state: 'ok' }
+  };
+  const card = (over, sites = ['acme.com', 'bolt.io'], working) => {
+    const div = document.createElement('div');
+    div.innerHTML = V.searchSummary(over === null ? null : { ...STATUS, ...over }, sites, working);
+    return div;
+  };
+  const words = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+  const siteRows = (d) => [...d.querySelectorAll('[data-site]')].map((li) => [li.dataset.site, words(li)]);
+  const acts = (d) => [...d.querySelectorAll('button')].map((b) => [b.dataset.act, b.textContent]);
+
+  it('names the search, and says it reads the page being viewed', () => {
+    expect(words(card())).toContain('Results page you are viewing');
+    expect(words(card())).toContain('Search: plumber tacoma');
+    expect(words(card({ query: '' }))).not.toContain('Search:');
+  });
+
+  it('gives each listed site its positions and addresses, or how many web results it is not in, in the order given', () => {
+    expect(siteRows(card())).toEqual([
+      ['acme.com', 'acme.com #3 www.acme.com/plumbing #7 blog.acme.com'],
+      ['bolt.io', 'bolt.io not in the 10 web results read']
+    ]);
+    // The overlay's own count for that site, not a claim about the whole page.
+    const one = card({ ownAbsent: [{ site: 'bolt.io', results: 1 }] });
+    expect(siteRows(one)[1][1]).toBe('bolt.io not in the 1 web result read');
+    expect(words(one)).not.toContain('not on this page');
+    expect(siteRows(card({}, ['bolt.io', 'acme.com'])).map(([s]) => s)).toEqual(['bolt.io', 'acme.com']);
+  });
+
+  it('says so when Google gave only the site and not the page', () => {
+    const d = card({ ownResults: [{ site: 'acme.com', position: 2, url: '' }] });
+    expect(siteRows(d)[0][1]).toBe('acme.com #2 page address not shown by Google');
+  });
+
+  it('with no listed site, offers the setting', () => {
+    const d = card({ ownResults: [], ownAbsent: [] }, []);
+    expect(siteRows(d)).toEqual([]);
+    expect(words(d)).toContain('None of your sites is listed yet.');
+    expect(acts(d)).toContainEqual(['settings', 'Add your site']);
+  });
+
+  it('says when the site worked on was not among those checked, and links to Your sites', () => {
+    const LINE = 'shop.io, the site you are working on, was not among the sites checked on this page. Add it to Your sites';
+    const d = card({}, undefined, 'shop.io');
+    expect(words(d)).toContain(LINE);
+    expect(acts(d)).toContainEqual(['settings', 'Add it to Your sites']);
+    expect(siteRows(d)).toHaveLength(2);
+    // With no site listed at all, one line and one button say it.
+    const none = card({ ownResults: [], ownAbsent: [] }, [], 'shop.io');
+    expect(words(none)).toContain(LINE);
+    expect(words(none)).not.toContain('None of your sites is listed yet.');
+    // Nothing to say for a checked site, for no site, or where nothing was read.
+    for (const quiet of [card({}, undefined, 'acme.com'), card({}, undefined, null),
+      card({ rows: 0, headings: 0, ownResults: [], ownAbsent: [] }, [], 'shop.io')]) {
+      expect(words(quiet)).not.toContain('not among the sites');
+    }
+    expect(card({}, undefined, '<img src=x>').querySelector('img')).toBeNull();
+    // A listed site covers what is under it, as on the page; not the other way round.
+    expect(words(card({}, undefined, 'shop.acme.com'))).not.toContain('not among the sites');
+    expect(words(card({}, ['shop.acme.com'], 'acme.com'))).toContain('acme.com, the site you are working on, was not among');
+  });
+
+  it('claims no site is missing from a page with no results read', () => {
+    const d = card({ rows: 0, headings: 0, ownResults: [], ownAbsent: [] });
+    expect(words(d)).toContain('No web results were read on this page.');
+    expect(words(d)).not.toContain('not in the');
+    expect(acts(d)).toEqual([['read', 'Read again']]);
+    expect(words(card({ rows: 0, headings: 4, ownResults: [], ownAbsent: [] }))).toContain("Couldn't read the results on this page.");
+  });
+
+  it.each([
+    ['none', 0, 'AI Overview: none when this page was read'],
+    ['empty', 0, 'AI Overview: there when this page was read, with no text loaded'],
+    ['empty', 2, 'AI Overview: there when this page was read, with no text loaded, 2 sources'],
+    ['loaded', 0, 'AI Overview: there when this page was read, 0 sources'],
+    ['loaded', 1, 'AI Overview: there when this page was read, 1 source'],
+    ['loaded', 5, 'AI Overview: there when this page was read, 5 sources']
+  ])('the AI Overview line is its state and its number of sources: %s, %i', (aiState, aiCitations, line) => {
+    const d = card({ aiState, aiCitations });
+    expect(words(d.querySelector('[data-role="ai"]'))).toBe(line);
+    // The owner's ruling: nothing about a site being in it, and no score.
+    expect(words(d)).not.toMatch(/\bcit(e|ed|es|ation|ations)\b|includ|mention|score/i);
+  });
+
+  it('with figures off, offers "Turn on figures"', () => {
+    expect(acts(card({ figuresOn: false }))).toContainEqual(['settings', 'Turn on figures']);
+    expect(words(card())).not.toContain('Turn on figures');
+  });
+
+  it('signed out, offers to connect and not the setting', () => {
+    const d = card({ figuresOn: false, figures: { state: 'no_key' } });
+    expect(acts(d)).toContainEqual(['connect', 'Connect free to see figures']);
+    expect(words(d)).not.toContain('Turn on figures');
+  });
+
+  it('in a study tab, says figures are off there and offers nothing to turn on', () => {
+    const d = card({ figuresOn: false, study: true, figures: { state: 'study_tab' } });
+    expect(words(d)).toContain('Figures are off in a study search.');
+    expect(acts(d)).toEqual([['read', 'Read again'], ['table', 'Show table']]);
+  });
+
+  it('says it is a reading, and offers another', () => {
+    expect(words(card())).toContain('What this page showed when the panel read it.');
+    expect(acts(card())).toContainEqual(['read', 'Read again']);
+  });
+
+  it('with no answer, offers to read again and says when a reload is what helps', () => {
+    expect(words(card(null))).toBe('This page did not answer. If it was open before the extension was installed or updated, reload this page to read it. Read again');
+    expect(acts(card(null))).toEqual([['read', 'Read again']]);
+  });
+
+  it('while the page loads, says so and offers to read again', () => {
+    const d = document.createElement('div');
+    d.innerHTML = V.searchReading();
+    expect(words(d)).toBe('Reading the page… Read again');
+    expect(acts(d)).toEqual([['read', 'Read again']]);
+  });
+
+  it('escapes the search, the sites and the addresses', () => {
+    const evil = '<img src=x onerror=alert(1)>"';
+    const d = card({ query: evil, ownResults: [{ site: evil, position: evil, url: `https://a.com/${evil}` }] }, [evil]);
+    expect(d.querySelector('img')).toBeNull();
+    expect(words(d)).toContain(evil);
+  });
+});
+
+describe('SEARCH away from Google', () => {
+  const words = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+  const view = (over) => {
+    const div = document.createElement('div');
+    div.innerHTML = V.rankView({ state: 'ok', site: 'acme.com', days: 7, trackers: [], trackerUrl: 'https://sbw.test/tracker', ...over });
+    return div;
+  };
+  const acts = (d) => [...d.querySelectorAll('button')].map((b) => [b.dataset.act, b.textContent]);
+  const links = (d) => [...d.querySelectorAll('a')].map((a) => [a.textContent, a.href]);
+  const GOOGLE = 'Open a Google results page to see your positions here.';
+  const T = { id: 't1', domain: 'acme.com', market: 'United States', status: 'active', keywords: 42, top10: 9, top3: 3 };
+  const row = (over) => ({ tracker: T, drops: [], gains: [], moreGains: 0, ...over });
+  const DROP = { keyword: 'plumber', from: 6, to: 12, out: false, since: '2026-12-20', href: 'https://sbw.test/drop' };
+
+  describe('rankTrackers', () => {
+    const of = (domains, site) => V.rankTrackers(domains.map((domain, id) => ({ id, domain })), site).map((t) => t.domain);
+    it("keeps the site's own, by the rules the rest of the panel matches a site with", () => {
+      expect(of(['acme.com', 'www.acme.com', 'shop.acme.com', 'https://acme.com/', 'notacme.com', 'bolt.io'], 'acme.com'))
+        .toEqual(['acme.com', 'www.acme.com', 'shop.acme.com', 'https://acme.com/']);
+      // The parent site's tracker is not the subdomain's.
+      expect(of(['acme.com', 'shop.acme.com'], 'shop.acme.com')).toEqual(['shop.acme.com']);
+    });
+    it('has none without a site, whatever is tracked', () => {
+      expect(of(['acme.com'], null)).toEqual([]);
+      expect(V.rankTrackers(undefined, 'acme.com')).toEqual([]);
+    });
+  });
+
+  it.each([
+    [{ account: 'no_key', site: null, siteSettled: true }, 'signed_out'],
+    [{ account: 'invalid', site: 'acme.com', siteSettled: true }, 'rejected'],
+    [{ account: 'collection_off', site: 'acme.com', siteSettled: true }, 'sync_off'],
+    [{ account: 'unknown', site: 'acme.com', siteSettled: true }, 'unread'],
+    [{ account: null, site: 'acme.com', siteSettled: true }, 'loading'],
+    [{ account: 'connected', site: 'acme.com', siteSettled: false }, 'sites'],
+    [{ account: 'connected', site: null, siteSettled: false }, 'sites'],
+    [{ account: 'connected', site: null, siteSettled: true }, 'no_site'],
+    [{ account: 'connected', site: 'acme.com', siteSettled: true }, 'ask'],
+    [{ account: 'unverified', site: 'acme.com', siteSettled: true }, 'ask']
+  ])('%j is %s', (ctx, state) => expect(V.rankState(ctx)).toBe(state));
+
+  it.each([
+    ['signed_out', 'Rank changes come from your SEO Bandwagon account.', [['connect', 'Connect free']]],
+    ['rejected', 'Your API key was rejected. Reconnect in settings to see rank changes.', [['connect', 'Reconnect']]],
+    ['sync_off', 'Connected, but capture sync is off in settings. Turn it on to see rank changes.', [['connect', 'Open settings']]],
+    ['unread', 'Your account could not be read on this device. Close the panel and open it again.', []],
+    ['unchecked', 'Your API key has not been checked yet. Open SEARCH again later, or check your account in settings.', [['connect', 'Connect']]],
+    ['loading', 'Loading rank changes…', []],
+    ['sites', 'Loading your sites… Rank changes are for the site chosen at the top of this panel, under Working on.', []],
+    ['no_site', 'Choose a site at the top of this panel, under Working on, to see its rank changes.', []]
+  ])('%s says why in one line, and the next step', (state, line, buttons) => {
+    const d = view({ state, trackers: [row()] });
+    expect(words(d)).toBe(['Rank changes', line, ...buttons.map((b) => b[1]), GOOGLE].join(' '));
+    expect(acts(d)).toEqual(buttons);
+    expect(links(d)).toEqual([]);
+  });
+
+  it('reconnect links to a new key, or to settings when there is no link', () => {
+    const LINE = 'Reconnect to see rank changes: your key was made before rank changes existed.';
+    const d = view({ state: 'reconnect', reconnectUrl: 'https://sbw.test/keys' });
+    expect(words(d)).toContain(LINE);
+    expect(links(d)).toEqual([['Reconnect →', 'https://sbw.test/keys']]);
+    const none = view({ state: 'reconnect', reconnectUrl: null });
+    expect(words(none)).toContain(LINE);
+    expect(acts(none)).toEqual([['connect', 'Reconnect']]);
+  });
+
+  it('unavailable gives the reason, and Connect', () => {
+    const d = view({ state: 'unavailable', problem: "Can't reach SEO Bandwagon — check your connection" });
+    expect(words(d)).toContain("Can't reach SEO Bandwagon — check your connection. Open SEARCH again later, or check your account in settings. Connect");
+    expect(acts(d)).toEqual([['connect', 'Connect']]);
+    expect(words(view({ state: 'unavailable' }))).toContain('Rank changes could not be loaded. Open SEARCH again later');
+  });
+
+  it('a site with no tracker says so, with the way to add one', () => {
+    const d = view({});
+    expect(words(d)).toContain('No rank tracker for this site yet.');
+    expect(links(d)).toEqual([['Track keywords →', 'https://sbw.test/tracker']]);
+    expect(links(view({ trackerUrl: null }))).toEqual([]);
+  });
+
+  it('lists what fell and what rose, each a link', () => {
+    const d = view({ trackers: [row({
+      drops: [DROP, { ...DROP, keyword: 'boiler', from: 9, to: null, out: true, href: null }],
+      gains: [{ keyword: 'drains', from: 14, to: 8, since: '2026-12-20', href: 'https://sbw.test/tracker' }]
+    })] });
+    expect(words(d)).toContain('Rank changes · last 7 days acme.com 9 of 42 in the top 10 · 3 in the top 3 · United States');
+    expect([...d.querySelectorAll('.se-changes')].map(words)).toEqual([
+      'plumber 6 → 12 boiler 9 → out Out of the checked results now', 'drains 14 → 8'
+    ]);
+    expect([...d.querySelectorAll('.se-kind')].map(words)).toEqual(['Biggest drops', 'Gains']);
+    expect(links(d)).toEqual([
+      ['plumber', 'https://sbw.test/drop'], ['drains', 'https://sbw.test/tracker'], ['Open the rank tracker →', 'https://sbw.test/tracker']
+    ]);
+    expect([...d.querySelectorAll('a')].every((a) => a.target === '_blank' && a.rel.includes('noopener'))).toBe(true);
+    expect(d.querySelector('.se-pos').title).toBe('Position 6 on 2026-12-20, 12 now');
+  });
+
+  it('with no drop says so, and never that nothing rose when something did', () => {
+    const quiet = words(view({ trackers: [row()] }));
+    expect(quiet).toContain('No keyword on acme.com fell in the last 7 days.');
+    expect(quiet).not.toContain('Gains');
+    // The account's answer lists only its five biggest changes, over every site.
+    expect(words(view({ trackers: [row({ moreGains: 4 })] }))).toContain('4 keywords rose and are not listed here.');
+    expect(words(view({ trackers: [row({ moreGains: 1, gains: [{ keyword: 'a', from: 3, to: 2 }] })] }))).toContain('1 more keyword rose and is not listed here.');
+  });
+
+  it('never reads as every drop, and gives no number the account did not count', () => {
+    // The answer has at most five drops a tracker, and its movedDown leaves
+    // out the keywords that are no longer in the checked results.
+    const drops = [1, 2, 3, 4, 5].map((n) => ({ ...DROP, keyword: `k${n}`, to: null, out: true }));
+    const d = view({ trackers: [row({ tracker: { ...T, movedDown: 12 }, drops })] });
+    expect(words(d.querySelector('.se-kind'))).toBe('Biggest drops');
+    expect(words(d)).not.toMatch(/keywords? fell/);
+  });
+
+  it('keeps several trackers of one site apart, and marks a paused one', () => {
+    const d = view({ trackers: [row({ drops: [DROP] }), row({ tracker: { ...T, id: 't2', market: 'Canada', status: 'paused' } })] });
+    expect(d.querySelectorAll('[data-tracker]')).toHaveLength(2);
+    expect(words(d)).toContain('Canada · paused');
+  });
+
+  it('claims nothing about being cited, and escapes every value', () => {
+    const bad = '"><img src=x onerror=alert(1)>';
+    const d = view({ site: bad, problem: bad, trackerUrl: `https://a.test/${bad}`, trackers: [row({
+      tracker: { ...T, id: bad, domain: bad, market: bad }, drops: [{ ...DROP, keyword: bad, since: bad, href: bad }], gains: [{ keyword: bad, from: bad, to: bad, href: bad }]
+    })] });
+    expect(d.querySelector('img')).toBeNull();
+    expect(view({ state: 'unavailable', problem: bad }).querySelector('img')).toBeNull();
+    expect(words(view({ trackers: [row({ drops: [DROP] })] }))).not.toMatch(/\bcit(e|ed|es|ation|ations)\b/i);
   });
 });
 

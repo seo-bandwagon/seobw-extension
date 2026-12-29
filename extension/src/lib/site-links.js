@@ -41,7 +41,7 @@
     'popup',          // the toolbar popup's own links
     'options',        // the options page
     'citations_tab',  // the popup's Citations tab
-    'side_panel',     // the Citations / Link Building side panel
+    'side_panel',     // the side panel
     'serp_overlay',   // "Connect your account" under a Google result
     'bing_panel',     // the panel on Bing's AI Performance page
     'search_console', // Add to rank tracker on Search Console's rows (1.22.0)

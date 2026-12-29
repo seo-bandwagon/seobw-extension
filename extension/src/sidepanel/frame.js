@@ -10,9 +10,12 @@
  *                           SBWPanelView.isCurrent(body, run).
  *   leave()                 optional: called before another tab takes `body`.
  *   watches                 optional: 'businesses' (and whether the site is
- *                           settled), 'opportunities' (the saved list) and
- *                           'key' (another account), what else it paints
- *                           again for.
+ *                           settled), 'opportunities' (the saved list),
+ *                           'key' (another account), 'sites' (the site list),
+ *                           'settled' (siteSettled), 'loading' (the front
+ *                           tab's page has loaded) and 'figures' (on a Google
+ *                           page: figures were turned on or off), what else
+ *                           it paints again for.
  *
  * Under every tab, Save opportunity and its form (save-opportunity.js). The
  * form is outside the tab's body, so nothing that repaints the body or the
@@ -29,6 +32,7 @@
 import { bindControl } from '../lib/theme-sync.js';
 import { accountState, hostOf } from '../lib/sbw-data.js';
 import * as pageTab from './tab-page.js';
+import * as searchTab from './tab-search.js';
 import * as localTab from './tab-local.js';
 import * as workTab from './tab-work.js';
 import * as saving from './save-opportunity.js';
@@ -41,12 +45,12 @@ const $ = (id) => document.getElementById(id);
 
 /* ----------------------------------- tabs ---------------------------------- */
 
-const MODULES = { page: pageTab, local: localTab, work: workTab };
+const MODULES = { page: pageTab, search: searchTab, local: localTab, work: workTab };
 const TABS = Object.keys(MODULES);
 
 /* ---------------------------------- state ---------------------------------- */
 
-let front = { tabId: null, windowId: null, url: '', title: '' };
+let front = { tabId: null, windowId: null, url: '', title: '', loading: false };
 let kind = 'none';
 let paintedPage = null;  // the page of the last repaint
 let current = 'page';
@@ -65,6 +69,7 @@ let account = null;      // accountState()'s last answer
 let loads = 0;           // the front tab started loading again
 let opportunities = 0;   // the saved list changed
 let keys = 0;            // the account's key changed
+let figures = 0;         // figures on Google were turned on or off
 
 // A website on a directory's host is a page there, not the business's site.
 const isShared = (host) => !!globalThis.matchDirectory(`https://${host}`);
@@ -73,6 +78,8 @@ const locationOf = (site) => W.locationFor(working, site, businesses, isShared, 
 
 /**
  * What a tab module is told: the page being viewed and the working site.
+ *   loading     the tab is still loading that page; true to false repaints
+ *               only a tab that watches 'loading'
  *   businesses  the account's businesses on that site
  *   withoutSite its businesses that belong to no site, for the person to choose
  *   location    { status, business }: 'none'; 'one', that one; 'several',
@@ -82,6 +89,7 @@ const locationOf = (site) => W.locationFor(working, site, businesses, isShared, 
  *   siteSettled false while the site is only the first of the lists to answer:
  *               the others may bring more sites, and then none is chosen
  *   account     accountState()'s state, or null while it is being read
+ *   accountKey  another number for another key: another account, maybe
  *   listed      { status: 'loading' | 'ready' | 'failed', error } for the
  *               account's list of businesses
  */
@@ -94,6 +102,7 @@ export function spCtx() {
     tabId: front.tabId,
     url: front.url,
     title: front.title,
+    loading: front.loading,
     kind,
     site,
     siteSettled: lists.asked || (status !== 'only' && status !== 'none'),
@@ -102,6 +111,7 @@ export function spCtx() {
     location: { status: business && !here.includes(business) ? 'no-website' : several, business },
     business,
     account: account && account.state,
+    accountKey: keys,
     listed,
   };
 }
@@ -144,6 +154,10 @@ function bodyKey() {
     businesses: () => [ctx.businesses, ctx.withoutSite, ctx.location, ctx.listed, ctx.siteSettled],
     opportunities: () => opportunities,
     key: () => keys,
+    sites: siteList,
+    settled: () => ctx.siteSettled,
+    loading: () => ctx.loading,
+    figures: () => ctx.kind === 'google' && figures,
   };
   return JSON.stringify([
     current, ctx.tabId, ctx.url, loads, ctx.kind, ctx.site,
@@ -206,7 +220,7 @@ function repaint() {
 /* ------------------------------- the front tab ----------------------------- */
 
 function setFront(tab) {
-  front = { tabId: tab.id, windowId: tab.windowId, url: tab.url || '', title: tab.title || '' };
+  front = { tabId: tab.id, windowId: tab.windowId, url: tab.url || '', title: tab.title || '', loading: tab.status === 'loading' };
 }
 
 let asking = 0;
@@ -249,7 +263,9 @@ function watchTabs() {
     if (tabId !== front.tabId) return;
     loads++;
     // For another address, tabs.onUpdated brings the tab and paints.
-    if (url === front.url) repaint();
+    if (url !== front.url) return;
+    front.loading = true; // until tabs.onUpdated says 'complete'
+    repaint();
   });
   chrome.tabs.onRemoved.addListener((tabId) => pageTab.closed(tabId));
 }
@@ -402,6 +418,18 @@ export function retryAccount() {
 
 /* --------------------------------- storage --------------------------------- */
 
+/**
+ * Did this change turn figures on Google on or off? The overlay shows them
+ * with both its settings on and the person's yes; its other settings (folded,
+ * the columns) and the other flows' yeses are no reason to ask the page again.
+ */
+function figuresChanged(changes) {
+  const differs = (key, part) => !!changes[key] &&
+    JSON.stringify(part(changes[key].oldValue)) !== JSON.stringify(part(changes[key].newValue));
+  return differs(S.STORAGE_KEY, (raw) => { const s = S.normalize(raw); return [s.overlay, s.figuresOn]; }) ||
+    differs(globalThis.SBWConsent.STORAGE_KEY, (records) => (records && records.serpFigures) || null);
+}
+
 function watchStorage() {
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'sync' && changes.apiKey) {
@@ -427,8 +455,10 @@ function watchStorage() {
       working = W.isState(state) ? state : null;
     }
     if (changes.sbwOpportunities) opportunities++;
+    const turned = figuresChanged(changes);
+    if (turned) figures++;
     if (changes[S.STORAGE_KEY]) typedSites = (await S.load()).ownSites;
-    if (changes[W.STORAGE_KEY] || changes[S.STORAGE_KEY] || changes.sbwOpportunities) repaint();
+    if (changes[W.STORAGE_KEY] || changes[S.STORAGE_KEY] || changes.sbwOpportunities || turned) repaint();
   });
 }
 

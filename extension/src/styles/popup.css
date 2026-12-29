@@ -2088,6 +2088,22 @@ button.sp-row .sp-row-t, button.sp-row .sp-row-s { display: block; }
 .so-actions { display: flex; align-items: center; gap: 8px; }
 .so-actions [data-do='delete'] { margin-left: auto; }
 
+/* SEARCH (src/sidepanel/tab-search.js), with PAGE's .pg parts */
+.se-query { overflow-wrap: anywhere; }
+.pg-line.se-act { margin-top: 8px; }
+.se-list { list-style: none; }
+.se-list li { padding: 8px 0; border-bottom: 1px solid var(--hairline); font-size: 11.5px; line-height: 1.5; color: var(--paper-70); overflow-wrap: anywhere; }
+.se-list li:last-child { border-bottom: none; }
+.se-site { font-weight: 700; color: var(--ink); }
+.se-at { display: block; }
+.se-at b, .se-pos { color: var(--accent-text); }
+.se-pos { white-space: nowrap; }
+.se-tracker { margin-bottom: 14px; }
+.se-tracker .se-site { font-size: 12px; overflow-wrap: anywhere; }
+.se-kind { margin-top: 10px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.pg .se-changes a, .se-act a { color: var(--accent-text); }
+.pg .se-changes a:focus-visible, .se-act a:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+
 /* WORK (src/sidepanel/tab-work.js) */
 .wk-site { padding: 12px 14px 4px; font-size: 13px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .wk-list { list-style: none; }

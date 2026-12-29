@@ -798,6 +798,13 @@ function handleMessage(msg) {
       return PREVIEW_STATE === 'nap-perfect' ? FX.napPerfect : FX.napDrift;
     case 'getCachedAnalysis': return PREVIEW_STATE === 'not-scanned' ? { hit: false } : { hit: true, data: SEO_FIXTURE };
     // The side panel's "Working on" list: the account's tracked sites.
+    // The overlay's answer to the side panel's SEARCH tab (state `serp-page`).
+    case 'serpStatus': return {
+      rows: 10, headings: 10, query: 'plumbers near austin', aiState: 'loaded', aiCitations: 5, figuresOn: true, study: false,
+      ownResults: [{ site: 'plumbingpros.com', position: 4, url: 'https://plumbingpros.com/austin/emergency-plumber' }],
+      ownAbsent: [{ site: 'northsidedental.com', results: 10 }], figures: { state: 'ok' }
+    };
+    case 'serpShowTable': return { ok: true };
     case 'accountSites': return { ok: true, sites: ['northsidedental.com', 'plumbingpros.com'] };
     case 'storeAnalysis': return { ok: true };
     // src/content/analyzer.js's collectLinks() reply, consumed by
@@ -872,12 +879,13 @@ function installSbwStubs() {
   const delay = (v, ms = 120) => new Promise(r => setTimeout(() => r(v), ms));
   // Never let the real network-hitting bits fire in a preview.
   SBW.verifyKey = () => delay({ ok: true, status: 200, data: FX.user, code: 'ok' });
-  // The new tab's account cards (GET /api/extension/progress). `newtab-audits`
-  // answers a summary with drops on two trackers (1.10.0); `newtab-reconnect`
+  // The new tab's account cards, and the side panel's SEARCH away from Google
+  // (GET /api/extension/progress). `newtab-audits` and `search-ranks`
+  // answer a summary with drops on two trackers (1.10.0); `newtab-reconnect`
   // a key from before the scope (403); anything else a site without the route
   // yet (404), so only local cards show.
   SBW.progress = () => delay(
-    PREVIEW_STATE === 'newtab-audits'
+    PREVIEW_STATE === 'newtab-audits' || PREVIEW_STATE === 'search-ranks'
       ? { ok: true, status: 200, code: 'ok', data: {
           generatedAt: '2026-10-18T16:00:00.000Z', windowDays: 7,
           rankTracking: {

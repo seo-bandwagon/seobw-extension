@@ -288,7 +288,7 @@ const CASES = [
     text: ['Saved for northsidedental.com', 'No site (1)', 'All 2', 'Runs a dentist column every spring.'] },
   { q: 'sidepanel.html?state=work-form',
     need: ['#soForm', '#soSave:enabled', '#soMoved[hidden]'], text: ['For northsidedental.com', 'Research reference', '0 of 500'] },
-  // The one side panel's frame: both header lines, three tabs, and PAGE
+  // The one side panel's frame: both header lines, four tabs, and PAGE
   // before a scan, with what a scan keeps under its button.
   { q: 'sidepanel.html?state=not-scanned',
     need: ['#spTab-page[aria-selected="true"]', '#spContext select', '.pg-scan button', '.pg-tags a'],
@@ -297,8 +297,12 @@ const CASES = [
   { q: 'sidepanel.html?state=domain-history',
     need: ['.pg-list li', '.pg-dot'], no: ['.pg-scan'], text: ['15 of 18 passed'] },
   { q: 'sidepanel.html?state=serp-page',
-    need: ['#spTab-page[aria-selected="true"]'], no: ['.pg-scan', '.pg-list'],
-    text: ['Google results', 'Google results pages are not analyzed'] },
+    need: ['#spTab-search[aria-selected="true"]', '[data-site="northsidedental.com"]', '[data-act="table"]'], no: ['.pg-scan', '.pg-list'],
+    text: ['Google results', 'plumbers near austin', '#4', 'not in the 10 web results read', 'AI Overview: there when this page was read, 5 sources', 'Read again'] },
+  // Away from Google: the working site's tracker, and not the other one.
+  { q: 'sidepanel.html?state=search-ranks',
+    need: ['#spTab-search[aria-selected="true"]', '[data-tracker="t1"]', '.se-changes a'], no: ['[data-tracker="t2"]', '[data-act="read"]'],
+    text: ['Rank changes · last 7 days', 'emergency dentist austin', '9 → out', 'Biggest drops', 'Gains', '2 more keywords rose and are not listed here.', 'Open the rank tracker →'] },
   { q: 'options.html?theme=light',
     need: ['html[data-theme="light"]', '#optAppearance button[data-mode="light"][aria-pressed="true"]',
            // Both theme items are published, so the links unhide and carry the
