@@ -889,10 +889,33 @@ describe('1.11.0: figures under each result', () => {
     expect(source.textContent).toBe('DataForSEO');
     expect(text).toContain('age 28y 1m');
     expect(text).toContain('your checklist 92/100');
+    // Ahrefs' license: its name, linked, beside every rating, on the bar and
+    // over the table's column.
+    ['alpha.example', 'beta.example'].forEach((domain) => {
+      const rating = barFor(domain).querySelector('[data-figure="domainRating"]');
+      expect(rating.textContent).toBe(`Domain Rating by Ahrefs${domain === 'alpha.example' ? '78.4' : '0'}`);
+      expect(rating.querySelector('a').href).toBe('https://ahrefs.com/');
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    const heading = Array.from(document.querySelectorAll('.sbw-table th')).find((th) => /Domain Rating/.test(th.textContent));
+    expect(heading.textContent).toBe('Domain Rating by Ahrefs');
+    expect(heading.querySelector('a').href).toBe('https://ahrefs.com/');
     const age = barFor('alpha.example').querySelector('[data-figure="domainAge"]');
     expect(age.title).toMatch(/Registered 1998-09-15, registrar Example Registrar, Inc\., expires 2028-09-14/);
     expect(source.title).toMatch(/0 to 100/);
     expect(document.querySelector('[data-role="figures-line"]').textContent).toMatch(/Free plan: 17 of 20 searches with new figures left today/);
+  });
+
+  it('Domain Rating switched off is gone from the bars and the table', async () => {
+    const S = globalThis.SBWSerpSettings;
+    storageLocal(S.normalize({ figures: { domainRating: false } }));
+    figuresReply((msg) => okReply('done', msg));
+    freshDom(['alpha.example', 'beta.example']);
+    await loadOverlay();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(figuresText('alpha.example')).toContain('rank 61');
+    expect(document.querySelectorAll('.sbw-table th').length).toBeGreaterThan(5);
+    expect(document.body.textContent).not.toMatch(/Domain Rating by/);
   });
 
   it('signed out of Google, a row known only by its site: the site\'s figures and "sign in to Google to see page figures"', async () => {

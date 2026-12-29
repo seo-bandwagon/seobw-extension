@@ -99,7 +99,7 @@
 
   const TO = {
     captureSync: 'seobandwagon.com, into your account',
-    serpFigures: 'seobandwagon.com, which looks the figures up with DataForSEO',
+    serpFigures: 'seobandwagon.com, which looks the figures up with DataForSEO and Ahrefs',
     keywordData: 'seobandwagon.com, which looks the figures up with DataForSEO',
     rankReading: 'seobandwagon.com, into your account',
     rowKeywords: 'seobandwagon.com, into your account',

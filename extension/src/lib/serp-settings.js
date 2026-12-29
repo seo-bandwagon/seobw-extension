@@ -60,6 +60,8 @@
     { key: 'siteReferringDomains', group: 'site', label: 'Referring domains to the site', on: true },
     { key: 'siteTraffic', group: 'site', label: 'Estimated traffic to the site', on: false },
     { key: 'siteKeywords', group: 'site', label: 'Keywords the site ranks for', on: false },
+    // 1.26.0: Ahrefs' free Domain Rating.
+    { key: 'domainRating', group: 'site', label: 'Domain Rating by Ahrefs (0 to 100)', on: true },
     { key: 'domainAge', group: 'age', label: 'Domain age, with registrar and dates', on: true },
     { key: 'checklist', group: 'checklist', label: 'Your on-page checklist, where you captured the page', on: true }
   ];

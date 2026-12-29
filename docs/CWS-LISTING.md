@@ -685,7 +685,9 @@ with the reasoning behind each:
   addresses and show figures" in the extension's settings, which say what is
   sent before anything is. Never the search terms with them. seobandwagon.com
   looks the figures up with DataForSEO by those addresses and caches each address with
-  its figures for 30 days, without who asked; the account keeps only its
+  its figures for 30 days, without who asked; from 1.26.0 it also sends the
+  sites' names, not who asked, to Ahrefs for their Domain Rating, and keeps
+  each rating for 30 days; the account keeps only its
   count of searches with new figures that day, and the call's path in its
   activity record. The user's own checklist score comes from the user's own
   captures. From 1.12.0, on the user's click, also the address of a page the
@@ -794,7 +796,15 @@ one typed into Chrome's own new tab would.
 
 ---
 
-## 6. What's new in 1.24.0 (release notes, ≤ 10 lines)
+## 6. What's new in 1.26.0 (release notes, ≤ 10 lines)
+
+```
+- Google results now show each site's Domain Rating by Ahrefs beside the other
+  figures, and in the results table. It needs a free account and uses none of
+  your plan's allowance. Turn it off in Settings under Which figures show.
+```
+
+### What's new in 1.24.0
 
 ```
 - One side panel that follows your tab: the page's checks, your citations,

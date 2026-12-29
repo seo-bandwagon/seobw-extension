@@ -12,7 +12,7 @@ describe('defaults', () => {
 
   it('shows the figures the study supports and fits one line: keywords and site traffic start off', () => {
     const on = Object.entries(S.defaults().figures).filter(([, v]) => v).map(([k]) => k);
-    expect(on).toEqual(['pageReferringDomains', 'pageBacklinks', 'pageRank', 'pageTraffic', 'siteRank', 'siteReferringDomains', 'domainAge', 'checklist']);
+    expect(on).toEqual(['pageReferringDomains', 'pageBacklinks', 'pageRank', 'pageTraffic', 'siteRank', 'siteReferringDomains', 'domainRating', 'domainAge', 'checklist']);
   });
 });
 
